@@ -4,6 +4,9 @@
 #[derive(Default)]
 pub struct Computer {
     pub card: Option<String>,
+    pub card_gb: Option<u64>,
+    /// Its generation (`setup/card.rs`).
+    pub card_level: Option<(i32, i32)>,
     pub processor: Option<String>,
     pub threads: Option<usize>,
     pub ram_gb: Option<u64>,
@@ -11,12 +14,36 @@ pub struct Computer {
 
 impl Computer {
     pub fn this() -> Self {
+        let (card, card_bytes, card_level) = parts::card().map_or((None, None, None), |(name, bytes, level)| (Some(name), bytes, level));
         Self {
-            card: parts::card(),
+            card,
+            card_gb: card_bytes.map(|bytes| rounded(bytes, 1 << 30)),
+            card_level,
             processor: parts::processor().map(|name| tidy(&name)).filter(|name| !name.is_empty()),
             threads: std::thread::available_parallelism().ok().map(usize::from),
             ram_gb: parts::ram_kib().map(|kib| rounded(kib, 1 << 20)),
         }
+    }
+
+    /// To try the window: a laptop, or `ANVILLM_TUNE_COMPUTER=<GB of RAM>,<GB of the card>`.
+    pub fn made_up() -> Self {
+        let sizes = std::env::var("ANVILLM_TUNE_COMPUTER").unwrap_or_default();
+        let sizes = sizes.split_once(',').and_then(|(ram, card)| Some((ram.parse().ok()?, card.parse().ok()?)));
+        let (ram, card) = sizes.unwrap_or((16, 6));
+        let name = (card > 0).then(|| "NVIDIA GeForce GTX 1660 Ti".to_owned());
+        Self { card: name, card_gb: (card > 0).then_some(card), ram_gb: Some(ram), ..Self::default() }
+    }
+
+    pub fn card_with_size(&self) -> Option<String> {
+        let card = self.card.as_ref()?;
+        Some(self.card_gb.map_or_else(|| card.clone(), |gb| format!("{card}, {gb} GB")))
+    }
+
+    /// What matters for a model.
+    pub fn in_short(&self) -> String {
+        let card = self.card_with_size().unwrap_or_else(|| "No NVIDIA graphics card".to_owned());
+        let ram = self.ram_gb.map(|gb| format!("{gb} GB of RAM"));
+        [Some(card), ram].into_iter().flatten().collect::<Vec<_>>().join("\n")
     }
 }
 
@@ -64,11 +91,12 @@ mod parts {
         (unsafe { GetPhysicallyInstalledSystemMemory(&mut kib) } != 0 && kib > 0).then_some(kib)
     }
 
-    /// The first card of the NVIDIA driver, which is the one that the engine uses.
-    pub fn card() -> Option<String> {
+    /// The first card of the NVIDIA driver, which is the one that the engine uses, its bytes and its generation.
+    pub fn card() -> Option<(String, Option<u64>, Option<(i32, i32)>)> {
         type Init = unsafe extern "system" fn(u32) -> c_int;
         type Get = unsafe extern "system" fn(*mut c_int, c_int) -> c_int;
         type Name = unsafe extern "system" fn(*mut c_char, c_int, c_int) -> c_int;
+        type Attribute = unsafe extern "system" fn(*mut c_int, c_int, c_int) -> c_int;
         type Memory = unsafe extern "system" fn(*mut usize, c_int) -> c_int;
         // SAFETY: the types are those of the driver's own header. The library stays loaded, and
         // every pointer is to something here that is there until the call returns.
@@ -82,16 +110,20 @@ mod parts {
             let get: Get = std::mem::transmute(find(s!("cuDeviceGet"))?);
             let name_of: Name = std::mem::transmute(find(s!("cuDeviceGetName"))?);
             let memory_of: Memory = std::mem::transmute(find(s!("cuDeviceTotalMem_v2"))?);
+            let attribute: Attribute = std::mem::transmute(find(s!("cuDeviceGetAttribute"))?);
             let (mut card, mut name, mut bytes) = (0, [0; 128], 0);
             let found = init(0) == 0 && get(&mut card, 0) == 0 && name_of(name.as_mut_ptr(), 127, card) == 0;
             if !found {
                 return None;
             }
             let name = CStr::from_ptr(name.as_ptr()).to_string_lossy().into_owned();
-            Some(match memory_of(&mut bytes, card) {
-                0 => format!("{name}, {} GB", super::rounded(bytes as u64, 1 << 30)),
-                _ => name,
-            })
+            // CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR and _MINOR.
+            let part = |which| {
+                let mut value = 0;
+                (attribute(&mut value, which, card) == 0).then_some(value)
+            };
+            let level = part(75).zip(part(76));
+            Some((name, (memory_of(&mut bytes, card) == 0).then_some(bytes as u64), level))
         }
     }
 }
@@ -113,7 +145,7 @@ mod parts {
         value("/proc/meminfo", "MemTotal")?.split(' ').next()?.parse().ok()
     }
 
-    pub fn card() -> Option<String> {
+    pub fn card() -> Option<(String, Option<u64>, Option<(i32, i32)>)> {
         None
     }
 }
@@ -126,6 +158,13 @@ mod tests {
     fn names_and_sizes_are_tidy() {
         assert_eq!(tidy("AMD Ryzen 5 4600H with Radeon Graphics         "), "AMD Ryzen 5 4600H with Radeon Graphics");
         assert_eq!((rounded(6143 << 20, 1 << 30), rounded(16 << 20, 1 << 20)), (6, 16));
+    }
+
+    #[test]
+    fn says_what_matters_for_a_model() {
+        let computer = Computer { card: Some("Card".into()), card_gb: Some(6), ram_gb: Some(16), ..Computer::default() };
+        assert_eq!(computer.in_short(), "Card, 6 GB\n16 GB of RAM");
+        assert_eq!(Computer::default().in_short(), "No NVIDIA graphics card");
     }
 
     #[test]

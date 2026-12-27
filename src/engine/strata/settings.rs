@@ -12,7 +12,7 @@ impl Settings {
         let options = Options::read()?;
         match options.get("model") {
             Some(_) => Ok(Self(options)),
-            None => Err("No model is chosen yet. Open the menu at the top left, File, Settings, and choose a GGUF file".into()),
+            None => Err("No model is chosen yet. Auto tune at the lower left finds one for this computer and sets it up. Or choose a GGUF file yourself in Settings (Ctrl+,)".into()),
         }
     }
 

@@ -13,6 +13,9 @@ $env:RUSTUP_TOOLCHAIN = "stable-x86_64-pc-windows-msvc"
 # Keep the target folder in this folder: only then its path stays out of the program too.
 $env:CARGO_ENCODED_RUSTFLAGS = @("-C", "target-cpu=x86-64-v3", "-C", "target-feature=+crt-static",
     "--remap-path-prefix", "$env:USERPROFILE=home", "--remap-path-prefix", "$PSScriptRoot=anvillm") -join [char]0x1f
+# The same for the C code of the libraries (aws-lc, for downloads), which Rust's setting doesn't reach.
+$env:CC_SHELL_ESCAPED_FLAGS = "1"
+$env:CFLAGS = "'/d1trimfile:$env:USERPROFILE'"
 
 # RustingStrata compiles its CUDA code while it runs, with NVRTC of the CUDA toolkit.
 if (-not $env:CUDA_PATH) {

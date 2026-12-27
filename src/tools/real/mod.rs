@@ -20,7 +20,9 @@ use parts::{key, Parts, Step};
 
 mod change;
 mod command;
+mod edit;
 mod inside;
+mod instead;
 mod launch;
 mod look;
 mod open;

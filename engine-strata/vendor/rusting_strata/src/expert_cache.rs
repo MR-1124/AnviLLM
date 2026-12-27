@@ -374,8 +374,9 @@ impl ExpertCache {
         // RAM otherwise pushes out the experts the last prompt read, and the next prompt reads them from disk again.
         // The coldest third stays cached, since `swap` moves those off the card and decode then misses on them.
         // Gyro-S 54.5 GB, 30 GB RAM, second process after a cold one: first pp512 5.5 s -> 1.6 s, decode unchanged.
-        let hot = order.len() * 2 / 3;
+        let (hot, total) = (order.len() * 2 / 3, order.len());
         for (k, i) in order.into_iter().enumerate() {
+            if load && k % 16 == 0 { crate::load_watch::at(crate::load_watch::Step::Experts { done: k, total })?; }
             let p = self.layers[i / n].as_ref().unwrap().pool;
             let slot = self.pools[p].owner.len();
             self.pools[p].owner.push((i / n, i % n));

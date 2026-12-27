@@ -21,22 +21,38 @@ The first line builds the window, the second one Auto tune (see [its page](../tu
 everything into a folder that can be started as it is. `<folder>` is any new folder, such as `C:\AnviLLM\program`.
 `<first GGUF file>` is the model file that ends in `-00001-of-00002.gguf`, with its whole path. The model file
 and the file for pictures can be left out and chosen in the settings later. If PowerShell says that running scripts is disabled, enter
-`Set-ExecutionPolicy -Scope Process Bypass` first. That is only for this one window. The first start makes the code for the graphics card, which takes longer.
+`Set-ExecutionPolicy -Scope Process Bypass` first. That is only for this one window. Without the finished code for the graphics card (below), the first
+start makes it, which takes about 5 minutes.
 
 Without the model and without a graphics card, `cargo run --release` shows the window with prepared replies, on
 Linux too. Its tools work on a few made-up files in memory. Tests: `cargo test`. With `--features strata`
 two of them need the model file, named in `ANVILLM_TEST_MODEL`.
 
+RustingStrata needs code made for the kind of graphics card. A package can bring it for GTX 10, GTX 16 and RTX 20, 30,
+40 and 50. Build the maker once, and `package-strata.ps1` runs it (4 to 6 minutes, then again only when the code changes):
+
+    .\build-strata.ps1 build --release --manifest-path engine-strata\Cargo.toml --example card_code --target-dir target-strata
+
+Without it, for another card, or with another type of K/V than `q8`, AnviLLM builds the code itself at the first
+start. That takes about 5 minutes on one processor core, happens once, and starts over when AnviLLM is closed
+meanwhile. The window says so and shows the time.
+
+GTX 10 cards (Pascal) can't build it themselves, because the compiler of CUDA 13 dropped them. They need the finished
+code, and so K/V `q8`. `package-strata.ps1` makes it with the compiler of CUDA 12, which `get-nvrtc12.ps1` downloads from
+NVIDIA's package on PyPI once (76 MB). That compiler isn't packed. AnviLLM hasn't been tried on a GTX 10 card yet.
 
 An installer (.msi) for the build with RustingStrata, without a model in it:
 
     .\package-strata.ps1 <folder>
     .\make-installer.ps1 <folder> <new .msi file>
 
-It installs for one user, in `%LOCALAPPDATA%\Programs\AnviLLM`, without administrator rights, and puts AnviLLM in
+It installs for one user, normally in `%LOCALAPPDATA%\Programs\AnviLLM`, without administrator rights, and puts AnviLLM in
 the Start menu. The script needs nothing but Windows. The installer isn't signed, so Windows may warn about an
-unknown publisher. It shows only a progress bar. A newer version replaces the old one. Uninstalling, in the
+unknown publisher. Its first page has the folder, lets people change it and asks for an icon on the desktop, and its
+last page says that AnviLLM is installed and can open it. A newer version replaces the old one in the same folder and remembers
+the answer about the icon. Uninstalling, in the
 settings of Windows, leaves the chats (`%LOCALAPPDATA%\AnviLLM`) and the chosen settings where they are.
+`msiexec /i <.msi file> /qn INSTALLFOLDER=<folder> DESKTOPICON=0` installs without any page and without the icon. The pages are in `installer/pages.ps1`.
 `msiexec /a <.msi file> /qn TARGETDIR=<empty folder>` unpacks it without installing anything.
 
 ## Measure it
@@ -94,6 +110,8 @@ that AnviLLM's process also holds the model.
 | `src/markdown/table.rs`, `src/transcript/table.rs` | Tables: reading them, and columns, rows and lines. Every cell is a block of its own |
 | `src/tools/` | Reading, approving and following tool calls. Knows nothing about the window |
 | `src/tools/real/` | The tools that really read, change and run things. `open.rs` opens a file, `launch.rs` hands it to the system, `page.rs` finds the scripts of a page for `verify_file`, `rules.rs` says which commands may run, `inside.rs` keeps their paths in the folder, `parts.rs` holds long files that come in parts |
+| `src/tools/real/edit.rs`, `src/tools/real/edit/` | `edit_file`: `loose.rs` finds a piece whose spaces are a little wrong, if only one place fits, `closest.rs` shows the model what the file really has |
+| `src/tools/real/instead.rs` | Which tool does the work of `sed`, `grep` and the like |
 | `src/tools/opening.rs`, `src/settings/results.rs`, `ui/settings/results.slint` | Auto, Ask or Off for opening files, and what counts as harmless |
 | `src/tools/early.rs` | Stops a `write_file` before its text when the file is there already and no mode says to replace it |
 | `src/transcript/added.rs` | The cards of files and pasted texts. A click shows what is in them |
@@ -117,6 +135,7 @@ that AnviLLM's process also holds the model.
 | `src/message_bar.rs`, `editing.rs`, `exchange.rs`, `clock.rs`, `ui/message_bar.slint` | The bar on a message, and what its buttons do |
 | `src/thinking.rs`, `stats.rs`, `menus/context.rs` | How long the model thought, and the numbers behind the ring |
 | `src/loading.rs` | What the window says while the model loads |
+| `src/unloading.rs`, `ui/unload_button.slint`, `src/engine/connection/unloaded.rs` | The button that takes the model out of the memory, and what holds its place meanwhile |
 | `src/pulse.rs`, `ui/pulse.slint` | The nine squares while you wait, and the words beside them. Text that is being written needs none |
 | `src/menus/modes.rs` | The menu of the shield: when tools ask |
 | `src/menus/leaving.rs` | Closes the menu when another chat comes on screen, because it belongs to the old one |

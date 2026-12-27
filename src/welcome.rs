@@ -12,6 +12,8 @@ unless you pick a cloud model yourself.
 
 ## Things to try
 
+- No model yet? Press *Auto tune* at the lower left. It finds one for this computer, downloads \
+it and sets everything up.
 - Ask something. While the model is still loading, your message waits for it.
 - Add a project with the plus beside *Projects*, and ask about the files in its folder. Chats \
 without a project have a sandbox folder of their own.

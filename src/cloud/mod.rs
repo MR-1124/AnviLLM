@@ -75,7 +75,9 @@ fn connect(service: Service) -> Box<dyn Model> {
 
 /// Change to a cloud model, or back to the one on this computer.
 pub fn use_model(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, which: Option<usize>) {
-    if app.borrow().cloud.active != which {
+    // The one on this computer can be chosen and still not be loaded.
+    let unloaded = which.is_none() && app.borrow().model.is_unloaded();
+    if app.borrow().cloud.active != which || unloaded {
         change(ui, app, timers, which);
     }
 }

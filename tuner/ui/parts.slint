@@ -1,0 +1,57 @@
+// Pieces that the pages of Auto tune share.
+
+import { Theme } from "../../ui/widgets.slint";
+
+export component Words inherits Text {
+    color: Theme.soft;
+    font-size: 13.5px;
+    wrap: word-wrap;
+}
+
+export component Point inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> text;
+    spacing: 12px;
+    VerticalLayout {
+        padding-top: 7px;
+        alignment: start;
+        Rectangle { width: 5px; height: 5px; border-radius: 2.5px; background: Theme.accent-text; }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Text { text: root.title; color: Theme.text; font-size: 13.5px; font-weight: 600; wrap: word-wrap; }
+        Words { text: root.text; color: Theme.muted; font-size: 13px; }
+    }
+}
+
+export component Speed inherits Rectangle {
+    in property <string> name;
+    in property <string> before;
+    in property <string> after;
+    in property <bool> better;
+    background: Theme.card;
+    border-radius: 10px;
+    horizontal-stretch: 1;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 5px;
+        Text { text: root.name; color: Theme.muted; font-size: 12.5px; }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            Text { text: root.after; color: Theme.text; font-size: 22px; font-weight: 600; }
+            VerticalLayout { alignment: end; padding-bottom: 3px; Text { text: "tok/s"; color: Theme.muted; font-size: 12.5px; } }
+        }
+        if root.better: Text { text: "Before: " + root.before; color: Theme.muted; font-size: 12.5px; }
+    }
+}
+
+// `part` from 0 to 1.
+export component Bar inherits Rectangle {
+    in property <float> part;
+    height: 6px;
+    border-radius: 3px;
+    background: Theme.line;
+    Rectangle { x: 0; width: parent.width * clamp(root.part, 0.02, 1); border-radius: 3px; background: Theme.accent; }
+}

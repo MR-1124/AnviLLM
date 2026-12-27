@@ -8,6 +8,7 @@ import { MessageBar } from "message_bar.slint";
 import { Strip } from "strip.slint";
 import { ContextRing } from "context_ring.slint";
 import { ModelChip } from "model_chip.slint";
+import { Unload, UnloadButton, UnloadChip } from "unload_button.slint";
 import { SendButton } from "send_button.slint";
 import { Tip } from "tip.slint";
 
@@ -32,6 +33,10 @@ export component Composer inherits Rectangle {
     callback take-back;
     property <length> strip-height: root.waiting != "" || MessageBar.editing != "" ? 40px : 0px;
     property <length> strip: root.strip-height + (root.attached.length > 0 ? 76px : 0px);
+
+    property <length> model-room: root.width - mode-chip.x - mode-chip.width - 80px;
+    // In a very narrow window the menu of the model still has a line for it.
+    property <length> unload-room: Unload.button != UnloadButton.hidden && root.model-room >= 106px ? 28px : 0px;
 
     in property <string> folder;
     in property <string> folder-path;
@@ -178,13 +183,18 @@ export component Composer inherits Rectangle {
         Tip { text: "The folder the model works in. Click for another one"; hot: folder-area.has-hover; }
     }
     model-chip := ModelChip {
-        x: parent.width - self.width - 76px;
+        x: parent.width - self.width - 76px - root.unload-room;
         y: mode-chip.y;
         name: root.model-name;
         in-cloud: root.in-cloud;
         effort: root.effort;
         // It never covers the mode.
-        room: parent.width - mode-chip.x - mode-chip.width - 80px;
+        room: root.model-room - root.unload-room;
+    }
+    // Beside the ring and not before the name, so it stays where it is when the name changes.
+    if root.unload-room > 0px: UnloadChip {
+        x: parent.width - 101px;
+        y: mode-chip.y;
     }
     SendButton {
         x: parent.width - self.width - 10px;

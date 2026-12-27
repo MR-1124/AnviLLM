@@ -2,7 +2,7 @@
 name = "anvillm-tune"
 version = "0.1.0"
 edition = "2021"
-description = "Finds the fastest settings for AnviLLM on this computer. A program of its own"
+description = "Finds a model and the fastest settings for AnviLLM on this computer. A program of its own"
 publish = false
 
 # On its own, so that nothing of it is built into the window.
@@ -14,13 +14,18 @@ strata = ["dep:anvillm-engine-strata", "dep:anyhow"]
 
 [dependencies]
 slint = { version = "~1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software"] }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# To load a model, as RustingStrata does. Both libraries come along with it anyway.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 anyhow = { version = "1", optional = true }
 anvillm-engine-strata = { path = "../engine-strata", optional = true }
 
 [target.'cfg(windows)'.dependencies]
-slint = { version = "~1.19.1", default-features = false, features = ["backend-winit"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation"] }
+slint = { version = "~1.19.1", default-features = false, features = ["backend-winit", "raw-window-handle-06"] }
+rfd = { version = "0.18", default-features = false }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation"] }
 
 [target.'cfg(not(windows))'.dependencies]
 slint = { version = "~1.19.1", default-features = false, features = ["backend-winit-x11"] }

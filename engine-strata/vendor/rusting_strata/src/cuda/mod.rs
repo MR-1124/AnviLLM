@@ -15,6 +15,8 @@ use std::time::{Duration, SystemTime};
 
 mod host_share;
 mod nvrtc;
+pub mod cannot_run;
+pub mod shipped;
 mod ring_size;
 
 pub(crate) const QTYPES: [GgmlType; 30] = {
@@ -646,6 +648,14 @@ fn device_source(k_mode: u32, v_mode: u32, gemm_tc: bool, mma_fma: bool) -> Stri
     if mma_fma { format!("#define MMA_FMA 1\n{src}") } else { src }
 }
 
+/// The kernel source for the card `name` with compute capability `cc`.
+fn card_source(name: &str, cc: (i32, i32), k_mode: u32, v_mode: u32) -> String {
+    let gemm_fma = gemm_fma();
+    let mma_fma = turing_fma(name, cc, gemm_fma, std::env::var_os("STRATA_GEMM_TC").is_some());
+    // Volta without STRATA_GEMM_FMA compiles the m8n8k4 path; Pascal and Turing the CUDA-core one (GEMM_TC 0).
+    device_source(k_mode, v_mode, !gemm_fma && (cc >= (7, 0) && cc < (7, 5)), mma_fma)
+}
+
 /// Whether the device has int8 tensor cores, i.e. whether the `gemmi_*`/`gemmis_*` prefill GEMM exists in its cubin
 /// and may be launched. Volta (sm_70) does not: the s8 `mma` shapes need sm_80, so the kernels are compiled out of
 /// the sm_70 build (see the `#if __CUDA_ARCH__ >= 800` guards in kernels.cu) and dropped from the loaded name list.
@@ -854,7 +864,11 @@ fn ptx(src: &str, arch: &'static str, cc: (i32, i32)) -> anyhow::Result<Ptx> {
     // A device/NVRTC mismatch is fatal: no "CUDA init" context, or `backend::open` and the tests swallow it as a skip.
     if let Some(nv) = nvrtc {
         if let Some(msg) = arch_support_error(cc, nv) {
-            return Err(anyhow::anyhow!("{msg}"));
+            // Finished kernels don't need this NVRTC (shipped.rs).
+            return match shipped::read(src, arch, cc, &nvrtc_tag(nvrtc, &nvrtc::extra_opts())) {
+                Some(b) => Ok(Ptx::from_binary(b)),
+                None => Err(cannot_run::CannotRun::NoKernels(msg).into()),
+            };
         }
     }
     let tag = nvrtc_tag(nvrtc, &nvrtc::extra_opts());
@@ -862,11 +876,12 @@ fn ptx(src: &str, arch: &'static str, cc: (i32, i32)) -> anyhow::Result<Ptx> {
     // compiled again on every start. The override below keeps that directory separate from routing/calibration.
     let dir = cubin_cache_dir();
     let path = cubin_path(&dir, src, arch, &tag);
-    if let Some(b) = read_cached_cubin(&path) { return Ok(Ptx::from_binary(b)); }
+    if let Some(b) = read_cached_cubin(&path).or_else(|| shipped::read(src, arch, cc, &tag)) { return Ok(Ptx::from_binary(b)); }
     // "CUDA init" lets `backend::open` fall back to Vulkan.
     if !nvrtc::present() { return Err(nvrtc::missing()).context("CUDA init"); }
     prune_ptx(&dir, Duration::from_secs(7 * 86400));
     crate::say!("compiling CUDA kernels for {arch} with NVRTC {tag} (first run only)");
+    crate::load_watch::at(crate::load_watch::Step::CardCode)?;
     let b = nvrtc::cubin(src, arch)?;
     // Publication is atomic and rechecks first, so two processes that miss the same key only waste a compile.
     let b = cached_or_publish(&dir, &path, b);
@@ -1000,7 +1015,7 @@ impl Gpu {
         let (maj, min) = ctx.compute_capability()?;
         // "CUDA init" so that `backend::open` falls back to Vulkan (naming this error) and the tests skip the backend.
         if let Some(msg) = min_arch_error(&ctx.name().unwrap_or_default(), (maj, min)) {
-            return Err(anyhow::anyhow!("{msg}")).context("CUDA init");
+            return Err(cannot_run::CannotRun::TooOld(msg)).context("CUDA init");
         }
         let int8_mma = maj >= 8;
         let pascal = maj < 7;
@@ -1013,11 +1028,10 @@ impl Gpu {
         let fma_path = if pascal || (maj, min) >= (7, 5) { mma_fma } else { gemm_fma };  // the branch actually compiled
         crate::say!("{}", device_log(device, &name, arch, (maj, min), fma_path));
         let stream = ctx.new_stream()?;
-        // Volta without STRATA_GEMM_FMA compiles the m8n8k4 path; Pascal and Turing the CUDA-core one (GEMM_TC 0).
-        let src = device_source(kv_k_mode, kv_v_mode, !gemm_fma && ((maj, min) >= (7, 0) && (maj, min) < (7, 5)), mma_fma);
+        let src = card_source(&name, (maj, min), kv_k_mode, kv_v_mode);
         let chain = chain_requested(std::env::var("STRATA_DS_PREFILL_CHAIN").ok().as_deref());
         let src = if chain { format!("#define STRATA_DS_PREFILL_CHAIN 1\n{src}") } else { src };
-        let module = ctx.load_module(ptx(&src, arch, (maj, min))?).context("load cubin")?;
+        let module = ctx.load_module(ptx(&src, arch, (maj, min))?).context(cannot_run::CannotRun::Refused)?;
         let i8_gemm = int8_gemm_arch((maj, min));
         let dp4a_gemm = mma_fma && std::env::var_os("STRATA_NO_DP4A").is_none();
         if dp4a_gemm {

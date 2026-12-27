@@ -16,7 +16,7 @@ pub fn text(computer: &Computer, now: Choice, outcome: &Outcome, simulated: bool
     let speed = |speed: f64| format!("{speed:.1} tok/s");
     [
         format!("AnviLLM Auto tune (beta){}", if simulated { ", made-up speeds" } else { "" }),
-        format!("Graphics card: {}", computer.card.clone().unwrap_or_else(unknown)),
+        format!("Graphics card: {}", computer.card_with_size().unwrap_or_else(unknown)),
         format!("Processor: {processor}{threads}"),
         format!("RAM: {}", computer.ram_gb.map_or_else(unknown, |size| format!("{size} GB"))),
         line("Settings", settings(outcome.choice), settings(now)),
@@ -44,7 +44,9 @@ mod tests {
 
     fn computer() -> Computer {
         Computer {
-            card: Some("NVIDIA GeForce GTX 1660 Ti, 6 GB".into()),
+            card: Some("NVIDIA GeForce GTX 1660 Ti".into()),
+            card_gb: Some(6),
+            card_level: Some((7, 5)),
             processor: Some("AMD Ryzen 5 4600H".into()),
             threads: Some(12),
             ram_gb: Some(16),

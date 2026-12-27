@@ -4,6 +4,7 @@ use super::*;
 use crate::tools::{advance, answer, parse, Activity, Answer, Approvals, Change, Mode, Progress, State};
 
 mod early;
+mod edits;
 mod inside;
 mod pages;
 mod parts;
@@ -130,7 +131,7 @@ fn edits_only_what_is_clear_and_keeps_line_ends() {
     assert_eq!((changed(Change::Added), changed(Change::Removed)), (2, 1));
     assert_eq!(project.read("a.txt"), "\u{feff}ONE\r\nand\r\ntwo\r\ntwo\r\n");
     assert!(project.bad("edit_file", &edit("two", "2")).contains("2 times, at lines 3, 4"));
-    assert!(project.bad("edit_file", &edit("  ONE", "1")).contains("Line 1 is similar"));
+    assert!(project.bad("edit_file", &edit("  ONE", "1")).contains("differs first at line 1"));
     assert!(project.bad("edit_file", &edit("", "1")).contains("empty"));
     assert!(project.bad("edit_file", &edit("ONE", "ONE")).contains("nothing"));
     project.good("edit_file", &[("path", "mixed.txt"), ("old_string", "c"), ("new_string", "d")]);

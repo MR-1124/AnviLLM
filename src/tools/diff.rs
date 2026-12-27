@@ -39,8 +39,8 @@ pub fn compare(old: &str, new: &str) -> Vec<Line> {
     shorten(lines)
 }
 
-/// Compare the part between the common start and end by its longest common lines.
-fn middle(old: &[&str], new: &[&str], first: usize) -> Vec<Line> {
+/// Compare the part between the common start and end by its longest common lines. Leaves out nothing.
+pub fn middle(old: &[&str], new: &[&str], first: usize) -> Vec<Line> {
     let width = new.len() + 1;
     let small = old.len() * new.len() <= MOST_PAIRS;
     // How many lines the two rests have in common, from every pair of places.

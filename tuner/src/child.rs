@@ -13,6 +13,9 @@ const VARIABLE: &str = "ANVILLM_TUNE_RUN";
 const LOOK: Duration = Duration::from_millis(100);
 /// Settings that take longer are of no use.
 const TOO_LONG: Duration = Duration::from_secs(10 * 60);
+/// The first one may have to build the code for the graphics card (`engine-strata/src/card_code.rs`). That is
+/// only saved at its end, so ending it early would make every try begin from nothing.
+const TOO_LONG_AT_FIRST: Duration = Duration::from_secs(30 * 60);
 
 pub fn is_one() -> bool {
     std::env::var_os(VARIABLE).is_some()
@@ -63,7 +66,7 @@ fn flags(choice: Choice) -> Vec<String> {
     flags
 }
 
-pub fn measure(choice: Choice, stop: &AtomicBool) -> Measured {
+pub fn measure(choice: Choice, first: bool, stop: &AtomicBool) -> Measured {
     let failed = |problem: String| Problem::Failed(problem);
     let program = std::env::current_exe().map_err(|error| failed(error.to_string()))?;
     let mut child = Command::new(program)
@@ -76,7 +79,7 @@ pub fn measure(choice: Choice, stop: &AtomicBool) -> Measured {
         .stderr(Stdio::null())
         .spawn()
         .map_err(|error| failed(error.to_string()))?;
-    let ended = wait(&mut child, stop);
+    let ended = wait(&mut child, if first { TOO_LONG_AT_FIRST } else { TOO_LONG }, stop);
     if !matches!(ended, Ok(true)) {
         let _ = child.kill();
         // So that the graphics card is empty for whatever comes next.
@@ -91,9 +94,9 @@ pub fn measure(choice: Choice, stop: &AtomicBool) -> Measured {
 }
 
 /// `Ok(false)` when it took too long.
-fn wait(child: &mut Child, stop: &AtomicBool) -> Result<bool, Problem> {
+fn wait(child: &mut Child, too_long: Duration, stop: &AtomicBool) -> Result<bool, Problem> {
     let started = Instant::now();
-    while started.elapsed() < TOO_LONG {
+    while started.elapsed() < too_long {
         if stop.load(Ordering::Relaxed) {
             return Err(Problem::Stopped);
         }

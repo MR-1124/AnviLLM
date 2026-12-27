@@ -201,7 +201,7 @@ threads off. With the brain closed, nothing of this is collected or drawn.
 
 ## Settings
 
-Ctrl+, or `/settings`, or File, Settings in the menu at the top left. The sections are Model, Other models,
+Ctrl+, or `/settings`, or Settings in the menu at the top left. The sections are Model, Other models,
 Appearance, Notifications, Results and Advanced. In Model, each change is saved at once. Those under "Answers" are used from the next answer
 on. All others wait until the model is loaded again, and a button at the bottom does that. The words beside
 a changed setting take it back to its default.
@@ -227,6 +227,21 @@ into `anvillm-model.json` beside the program:
 - A path in the file starts in the folder of the file, a path after a flag where the program was started.
 - How much of the model lies on the graphics card is chosen at the start, by what is free there. `expert-room-mib`
   sets a fixed size instead. Too much makes prefill several times slower.
+
+## Unload the model
+
+The button to the right of the model's name takes the model out of RAM and off the graphics card. The window stays
+open: chats, search and settings work without a model. The name then reads "Model unloaded". The same button loads
+the model again, and so does a new message, which waits until the model is loaded. The model's menu has a line for
+both.
+
+- During an answer the button does nothing but say so. Stop the answer first.
+- While the model loads, the button stops the loading. Only the preparation for the graphics card at the first start
+  can't be stopped.
+- The model comes back as at a start of the program: with the start text and the experts it used most. The first message
+  in a long chat takes longer, because the model has to read the chat again.
+- What you allowed for the chat is asked again. The mode (Default, Auto, Yolo) stays.
+- The next start of AnviLLM loads the model as usual.
 
 ## Cloud models and other local engines
 

@@ -18,7 +18,7 @@ use crate::stats::Stats;
 use crate::tooling;
 use crate::tools::{self, Activity};
 use crate::transcript::Message;
-use crate::{attaching, clock, editing, exchange, status, AppWindow};
+use crate::{attaching, clock, editing, exchange, status, unloading, AppWindow};
 
 /// As often as the brain moves, so both can share a repaint.
 const STREAM_FRAME: Duration = Duration::from_millis(50);
@@ -76,6 +76,7 @@ pub fn ask(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, text: &str, items:
 /// The chat on screen ends with a question, or with tools after which the model paused. Give it to
 /// the model.
 pub fn begin(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
+    unloading::load_if_needed(ui, app, timers);
     {
         let app = &mut *app.borrow_mut();
         // The chat that was used last comes first.

@@ -1,5 +1,7 @@
 # Makes an installer (.msi) out of a folder from package-strata.ps1, with nothing but what is in Windows.
 # It installs for one user and needs no administrator rights. No model and no settings go into it.
+# The choice of the folder is in installer\folder.ps1, the desktop icon in installer\desktop.ps1,
+# and the pages are in installer\parts.ps1 and installer\pages.ps1.
 #
 # Usage: .\make-installer.ps1 <folder> <new .msi file>
 param([Parameter(Mandatory)][string]$Folder, [Parameter(Mandatory)][string]$Installer)
@@ -17,6 +19,9 @@ if (Test-Path $Installer) { throw "$Installer is there already" }
 $files = @(Get-ChildItem $Folder -File | Where-Object Name -ne "anvillm-model.json" | Sort-Object Name)
 foreach ($name in "anvillm-gui.exe", "LICENSE.txt", "RUSTINGSTRATA-LICENSE.md") {
     if ($files.Name -notcontains $name) { throw "$name is not in $Folder" }
+}
+if (-not ($files | Where-Object Name -like "card-*.cubin")) {
+    Write-Warning "No finished code for graphics cards in $Folder. Every first start will take about 5 minutes (package-strata.ps1)"
 }
 if ($files | Where-Object Extension -eq ".gguf") { throw "There is a model in $Folder" }
 $details = (Get-Item (Join-Path $Folder "anvillm-gui.exe")).VersionInfo
@@ -77,21 +82,23 @@ $tables = @(
     "Shortcut (Shortcut CHAR(72) NOT NULL, Directory_ CHAR(72) NOT NULL, Name CHAR(128) NOT NULL LOCALIZABLE, Component_ CHAR(72) NOT NULL, Target CHAR(72) NOT NULL, Arguments CHAR(255), Description CHAR(255) LOCALIZABLE, Hotkey SHORT, Icon_ CHAR(72), IconIndex SHORT, ShowCmd SHORT, WkDir CHAR(72) PRIMARY KEY Shortcut)"
     "Upgrade (UpgradeCode CHAR(38) NOT NULL, VersionMin CHAR(20), VersionMax CHAR(20), Language CHAR(255), Attributes LONG NOT NULL, Remove CHAR(255), ActionProperty CHAR(72) NOT NULL PRIMARY KEY UpgradeCode, VersionMin, VersionMax, Language, Attributes)"
     "LaunchCondition (Condition CHAR(255) NOT NULL, Description CHAR(255) NOT NULL LOCALIZABLE PRIMARY KEY Condition)"
+    "CustomAction (Action CHAR(72) NOT NULL, Type SHORT NOT NULL, Source CHAR(72), Target CHAR(255) PRIMARY KEY Action)"
 )
 $sequences = "InstallExecuteSequence", "InstallUISequence", "AdminExecuteSequence", "AdminUISequence"
 foreach ($name in $sequences) { $tables += "$name (Action CHAR(72) NOT NULL, Condition CHAR(255), Sequence SHORT PRIMARY KEY Action)" }
-foreach ($table in $tables) {
+function Add-Table([string]$table) {
     # Some of these names are words of the query language, so every name gets its marks.
     $marked = [regex]::Replace($table, '(?<=^|\(|, |KEY )([A-Z][A-Za-z_]*)(?= \(| [A-Z]+[ (,)]|,|\)$)', '`$1`')
     Invoke-Sql "CREATE TABLE $marked"
 }
+foreach ($table in $tables) { Add-Table $table }
 
 $properties = [ordered]@{
     ProductCode = "{" + [guid]::NewGuid().ToString().ToUpper() + "}"; ProductLanguage = "1033"; ProductName = "AnviLLM"
     ProductVersion = $version; Manufacturer = $maker; UpgradeCode = $upgradeCode; ARPPRODUCTICON = "anvillm.ico"
     ARPNOMODIFY = "1"; ARPNOREPAIR = "1"; ARPURLINFOABOUT = "https://github.com/r00tw00t/AnviLLM"
     # For one user, and every file is written anew, also when its version is the same.
-    MSIINSTALLPERUSER = "1"; REINSTALLMODE = "amus"; SecureCustomProperties = "OLDVERSION;NEWERVERSION"
+    MSIINSTALLPERUSER = "1"; REINSTALLMODE = "amus"; SecureCustomProperties = "DESKTOPICON;INSTALLFOLDER;NEWERVERSION;OLDVERSION"
 }
 foreach ($name in $properties.Keys) { Add-Row Property Property, Value $name, $properties[$name] }
 $place = "Directory", "Directory_Parent", "DefaultDir"
@@ -120,7 +127,8 @@ Add-Stream Icon "anvillm.ico" (Join-Path $PSScriptRoot "assets\logo\anvillm.ico"
 Add-Row Shortcut "Shortcut", "Directory_", "Name", "Component_", "Target", "WkDir" "Start", "ProgramMenuFolder", "AnviLLM", "AnviLLM", "[INSTALLFOLDER]anvillm-gui.exe", "INSTALLFOLDER"
 # The folder goes when it is empty. The user's settings beside the program stay.
 Add-Row RemoveFile "FileKey", "Component_", "DirProperty", "InstallMode" "Folder", "AnviLLM", "INSTALLFOLDER", 2
-Add-Row Upgrade "UpgradeCode", "VersionMax", "Attributes", "ActionProperty" $upgradeCode, $version, 0, "OLDVERSION"
+# 512: also the same version, so that a new installer for the same program replaces it too.
+Add-Row Upgrade "UpgradeCode", "VersionMax", "Attributes", "ActionProperty" $upgradeCode, $version, 512, "OLDVERSION"
 Add-Row Upgrade "UpgradeCode", "VersionMin", "Attributes", "ActionProperty" $upgradeCode, $version, 2, "NEWERVERSION"
 Add-Row LaunchCondition "Condition", "Description" "Installed OR NOT NEWERVERSION", "A newer version of AnviLLM is installed already."
 
@@ -135,6 +143,8 @@ $orders = @{ InstallExecuteSequence = $find, $start, $install, $copy; InstallUIS
 foreach ($name in $sequences) {
     foreach ($part in $orders[$name]) { foreach ($action in $part.Keys) { Add-Row $name "Action", "Sequence" $action, ([int]$part[$action]) } }
 }
+
+foreach ($part in "folder", "parts", "desktop", "pages") { . (Join-Path $PSScriptRoot "installer\$part.ps1") }
 
 # What Windows shows in the details of the file. 15 = 2 (packed files) + 8 (no administrator rights).
 $summary = Use-Member $database "SummaryInformation" "GetProperty" @(20)

@@ -15,7 +15,8 @@ use crate::side_panel::refresh_sidebar;
 use crate::transcript::Action;
 use crate::{
     attaching, brain_panel, cloud, context, finishing, keys, logo, menus, message_bar, notes, pasting, project_settings, projects,
-    results, search, settings, side_panel, status, tips, tooling, tune, undoing, viewer, waiting, AppWindow,
+    results, search, settings, side_panel, status, tips, tooling, tune, undoing, unloading, viewer, waiting,
+    AppWindow,
 };
 
 pub fn connect(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
@@ -37,6 +38,7 @@ pub fn connect(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
     menus::connect(&handles);
     side_panel::connect(&handles);
     tune::connect(&handles);
+    unloading::connect(&handles);
     brain_panel::connect(&handles);
     connect_chats(&handles);
     connect_conversation(&handles);

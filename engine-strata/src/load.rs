@@ -12,8 +12,10 @@ use rusting_strata::tokenizer::Tokenizer;
 use rusting_strata::{backend, cpu_worker, host_attn};
 
 use crate::families::{self, Family};
-use crate::room::{free_vram_mib, load_with_room};
-use crate::{measured, Config};
+use crate::free_vram::free_vram_mib;
+use crate::loading::{self, Step};
+use crate::room::load_with_room;
+use crate::{card_code, measured, Config};
 
 /// What a loaded model is made of.
 pub struct Loaded<'l, 'm> {
@@ -65,6 +67,7 @@ fn prepare(config: &Config) {
         std::env::set_var("STRATA_KV_Q8", "1");
     }
     std::env::set_var("STRATA_NO_UPDATE_CHECK", "1");
+    card_code::look_beside_program();
     std::env::remove_var("STRATA_SPEC_SNAP");
     host_attn::set_kv_host(None);
     cpu_worker::set_tail_skip(0);
@@ -103,6 +106,16 @@ fn meta_strings_bytes(file: &Gguf) -> usize {
 
 /// Loads the model and calls `work` with it. Everything is given back when `work` returns.
 pub fn with_model<T>(config: &Config, work: impl FnOnce(Loaded<'_, '_>) -> Result<T>) -> Result<T> {
+    with_model_watched(config, |_| true, work)
+}
+
+/// The same, and `watch` hears how loading goes on. When it answers `false`, loading is given up
+/// (`loading.rs`).
+pub fn with_model_watched<T>(
+    config: &Config,
+    watch: impl Fn(Step) -> bool + 'static,
+    work: impl FnOnce(Loaded<'_, '_>) -> Result<T>,
+) -> Result<T> {
     ensure!(config.model.is_file(), "the model file was not found");
     prepare(config);
     // Only the first call in a process counts.
@@ -124,6 +137,7 @@ pub fn with_model<T>(config: &Config, work: impl FnOnce(Loaded<'_, '_>) -> Resul
     let free_before = free_vram_mib();
     let mut cuda_before: Option<usize> = None;
     let (mut open_time, mut gpu_time) = (Duration::ZERO, Duration::ZERO);
+    let watching = loading::tell(watch);
     let (mut gpu, room) = load_with_room(config.expert_mib, measured::rest(config), free_before, |careful| {
         let started = Instant::now();
         let cards = backend::open_all(Some("cuda"), &[0])?;
@@ -143,6 +157,7 @@ pub fn with_model<T>(config: &Config, work: impl FnOnce(Loaded<'_, '_>) -> Resul
         gpu_time = started.elapsed();
         loaded
     })?;
+    drop(watching);
     if debug {
         let free_after = free_vram_mib();
         let (built, stash, parked) = gpu.host_memory();

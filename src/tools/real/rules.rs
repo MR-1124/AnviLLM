@@ -3,7 +3,7 @@
 //! This keeps honest mistakes and simple tricks away. It is no wall: `cargo test` runs whatever
 //! code is in the project, and rustc runs macros that it built before. So Auto asks before each of them.
 
-use super::inside;
+use super::{inside, instead::instead};
 
 /// Compilers and cargo. No shells and no interpreters, which would run any text as a program.
 const PROGRAMS: [&str; 6] = ["cargo", "rustc", "gcc", "clang", "cc", "cl"];
@@ -35,7 +35,7 @@ pub fn check(words: &[String]) -> Result<(), String> {
     }
     let program = &plain_name(program);
     if !PROGRAMS.contains(&program.as_str()) {
-        return Err(format!("{program} can't be run. These can: {}.", PROGRAMS.join(", ")));
+        return Err(format!("{program} can't be run. These can: {}.{}", PROGRAMS.join(", "), instead(program)));
     }
     for (at, argument) in arguments.iter().enumerate() {
         let before = at.checked_sub(1).map(|at| arguments[at].as_str());

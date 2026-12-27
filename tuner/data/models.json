@@ -1,0 +1,231 @@
+{
+  "source": "https://huggingface.co",
+  "models": [
+    {
+      "name": "Qwen4 35B-A3B",
+      "version": "GSQ-RCO IQ3_XXS",
+      "fits": [
+        [
+          16,
+          6
+        ]
+      ],
+      "model": [
+        {
+          "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+          "commit": "38e9fe264223145a2c0b52e77d569da0a1161e9f",
+          "path": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+          "save_as": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+          "bytes": 15537914144,
+          "sha256": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
+        },
+        {
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+          "path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+          "save_as": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+          "bytes": 11520258240,
+          "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+        }
+      ],
+      "pictures": {
+        "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+        "commit": "38e9fe264223145a2c0b52e77d569da0a1161e9f",
+        "path": "mmproj-Qwen4-35B-A3B-BF16.gguf",
+        "save_as": "mmproj-Qwen4-35B-A3B-GSQ-RCO-BF16.gguf",
+        "bytes": 902822048,
+        "sha256": "93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a"
+      },
+      "settings": {}
+    },
+    {
+      "name": "Qwen4 35B-A3B",
+      "version": "GSQ-RCO Q3_K",
+      "fits": [
+        [
+          16,
+          8
+        ]
+      ],
+      "model": [
+        {
+          "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+          "commit": "38e9fe264223145a2c0b52e77d569da0a1161e9f",
+          "path": "Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf",
+          "save_as": "Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf",
+          "bytes": 16614736160,
+          "sha256": "9dfb9b4696d471f16497e8053fd209550858f3dd64ebee7e2572a6e76cfc54f5"
+        },
+        {
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+          "path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+          "save_as": "Qwen4-35B-A3B-GSQ-RCO-Q3_K-00002-of-00002.gguf",
+          "bytes": 11520258240,
+          "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+        }
+      ],
+      "pictures": {
+        "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+        "commit": "38e9fe264223145a2c0b52e77d569da0a1161e9f",
+        "path": "mmproj-Qwen4-35B-A3B-BF16.gguf",
+        "save_as": "mmproj-Qwen4-35B-A3B-GSQ-RCO-BF16.gguf",
+        "bytes": 902822048,
+        "sha256": "93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a"
+      },
+      "settings": {}
+    },
+    {
+      "name": "Qwen4 35B-A3B",
+      "version": "GSQ-RCO Q4_K_S",
+      "fits": [
+        [
+          16,
+          12
+        ]
+      ],
+      "model": [
+        {
+          "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+          "commit": "38e9fe264223145a2c0b52e77d569da0a1161e9f",
+          "path": "Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf",
+          "save_as": "Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf",
+          "bytes": 20924383520,
+          "sha256": "1176f80cdc04a581ce8490405217ee98112fd96fec488d02d8bd6d4f4390f374"
+        },
+        {
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+          "path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+          "save_as": "Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00002-of-00002.gguf",
+          "bytes": 11520258240,
+          "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+        }
+      ],
+      "pictures": {
+        "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+        "commit": "38e9fe264223145a2c0b52e77d569da0a1161e9f",
+        "path": "mmproj-Qwen4-35B-A3B-BF16.gguf",
+        "save_as": "mmproj-Qwen4-35B-A3B-GSQ-RCO-BF16.gguf",
+        "bytes": 902822048,
+        "sha256": "93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a"
+      },
+      "settings": {}
+    },
+    {
+      "name": "Qwen4 35B-A3B",
+      "version": "UD-Q4_K_XL",
+      "fits": [
+        [
+          16,
+          16
+        ],
+        [
+          32,
+          6
+        ]
+      ],
+      "model": [
+        {
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+          "path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+          "save_as": "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+          "bytes": 24719106144,
+          "sha256": "df7f699db92f4950ec820c89925eb40d912ea6a4c3f0388610b37ffe8a9421e6"
+        },
+        {
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+          "path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+          "save_as": "Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+          "bytes": 11520258240,
+          "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+        }
+      ],
+      "pictures": {
+        "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+        "commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+        "path": "mmproj-BF16.gguf",
+        "save_as": "mmproj-Qwen4-35B-A3B-UD-BF16.gguf",
+        "bytes": 902822144,
+        "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e"
+      },
+      "settings": {}
+    },
+    {
+      "name": "Qwen4 35B-A3B",
+      "version": "UD-Q5_K_M",
+      "fits": [
+        [
+          32,
+          12
+        ]
+      ],
+      "model": [
+        {
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+          "path": "UD-Q5_K_M/Qwen4-35B-A3B-UD-Q5_K_M-00001-of-00002.gguf",
+          "save_as": "Qwen4-35B-A3B-UD-Q5_K_M-00001-of-00002.gguf",
+          "bytes": 27017822816,
+          "sha256": "c771c1adb2327a9948a272853e727b2e416a2e8f05b1f2dd4dfc73a9cb05db5d"
+        },
+        {
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+          "path": "UD-Q5_K_M/Qwen4-35B-A3B-UD-Q5_K_M-00002-of-00002.gguf",
+          "save_as": "Qwen4-35B-A3B-UD-Q5_K_M-00002-of-00002.gguf",
+          "bytes": 15360344256,
+          "sha256": "936673997e4764f046df6db5b59875c26b2b7cd0dfeb4e369458b02bb9c2f25e"
+        }
+      ],
+      "pictures": {
+        "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+        "commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+        "path": "mmproj-BF16.gguf",
+        "save_as": "mmproj-Qwen4-35B-A3B-UD-BF16.gguf",
+        "bytes": 902822144,
+        "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e"
+      },
+      "settings": {}
+    },
+    {
+      "name": "Qwen4 35B-A3B",
+      "version": "UD-Q6_K_XL",
+      "fits": [
+        [
+          64,
+          6
+        ]
+      ],
+      "model": [
+        {
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+          "path": "UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf",
+          "save_as": "Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf",
+          "bytes": 30450999392,
+          "sha256": "106ea147064cf7844dd3c078c294542cdf71280bb71cd9fed33a3cfebbf41f33"
+        },
+        {
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+          "path": "UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf",
+          "save_as": "Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf",
+          "bytes": 21760487616,
+          "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+        }
+      ],
+      "pictures": {
+        "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+        "commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
+        "path": "mmproj-BF16.gguf",
+        "save_as": "mmproj-Qwen4-35B-A3B-UD-BF16.gguf",
+        "bytes": 902822144,
+        "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e"
+      },
+      "settings": {}
+    }
+  ]
+}

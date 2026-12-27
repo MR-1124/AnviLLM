@@ -129,10 +129,21 @@ fn expected() -> Vec<(String, Vec<u32>)> {
         .collect()
 }
 
+/// What two tools said when the ids were written down.
+const OLD_WORDS: [(&str, &str); 2] = [
+    ("edit_file", "Replace one piece of a file. Copy old_string exactly from the file, with enough lines to be unique."),
+    ("run_command", "Run a compiler or cargo in the project folder. No shell, no input."),
+];
+
 /// The tools that the old engine had when the ids were written down.
 fn old_tools() -> String {
     let mut all: Vec<serde_json::Value> = serde_json::from_str(&tools_json()).unwrap();
     all.retain(|tool| tool["function"]["name"] != OPEN_FILE);
+    for tool in &mut all {
+        if let Some((_, words)) = OLD_WORDS.iter().find(|(name, _)| tool["function"]["name"] == *name) {
+            tool["function"]["description"] = (*words).into();
+        }
+    }
     serde_json::Value::from(all).to_string()
 }
 

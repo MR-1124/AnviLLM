@@ -1,0 +1,32 @@
+// The button beside the model's name: takes the model out of the memory, and loads it again.
+// Connected in `src/unloading.rs`.
+
+import { Theme, Icon } from "widgets.slint";
+import { Tip } from "tip.slint";
+
+// What a click does. Hidden when no model on this computer is in use.
+export enum UnloadButton { hidden, unload, load }
+
+export global Unload {
+    in property <UnloadButton> button;
+    callback press;
+}
+
+export component UnloadChip inherits Rectangle {
+    property <bool> loads: Unload.button == UnloadButton.load;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: area.has-hover ? Theme.hover : transparent;
+    Icon {
+        width: 14px; height: 14px;
+        // Play, or the sign for taking something out.
+        shape: root.loads ? "M 4.8 2.8 L 13 8 L 4.8 13.2 Z" : "M 8 3 L 13.2 9.3 L 2.8 9.3 Z M 2.8 12.7 L 13.2 12.7";
+        stroke: root.loads ? Theme.accent-text : area.has-hover ? Theme.text : Theme.muted;
+    }
+    area := TouchArea { mouse-cursor: pointer; clicked => { Unload.press(); } }
+    Tip {
+        text: root.loads ? "Load the model again" : "Unload the model to free its memory. Your chats stay open";
+        hot: area.has-hover;
+    }
+}

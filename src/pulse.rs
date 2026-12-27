@@ -34,6 +34,8 @@ pub enum Before {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Doing {
+    /// The code for the graphics card, only at the first start.
+    Building,
     Loading,
     Looking,
     Reading,
@@ -56,6 +58,9 @@ impl Wait {
 
 impl App {
     fn doing(&self) -> Doing {
+        if self.model.building() {
+            return Doing::Building;
+        }
         if matches!(self.model.state(), State::Loading(_)) {
             return Doing::Loading;
         }
@@ -129,6 +134,7 @@ fn words(doing: Doing, percent: Option<u32>, seconds: u64, after: Before) -> Str
     let name = match (after, doing) {
         (Before::Text, _) | (_, Doing::Writing) => return String::new(),
         (Before::Thinking, _) => "",
+        (_, Doing::Building) => "Preparing for your graphics card, only this first time",
         (_, Doing::Loading) => "Waiting for the model to load",
         (_, Doing::Looking) => "Looking at the picture",
         (_, Doing::Reading) if percent.is_some() => "Reading",

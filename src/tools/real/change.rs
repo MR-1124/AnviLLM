@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use super::edit::{edit, Edited};
 use super::place::{self, Place};
 use super::text::{self, Text};
 use crate::tools::catalog::WRITE_FILE;
@@ -14,6 +15,8 @@ pub struct Change {
     pub place: Place,
     old: Option<Text>,
     pub new: String,
+    /// For the model, when the change was not made quite the way it asked.
+    note: Option<String>,
 }
 
 impl Change {
@@ -38,7 +41,8 @@ impl Change {
     pub fn save(&self) -> Result<String, String> {
         text::put(&self.place.path, self.new_file().as_bytes(), self.old.is_some())
             .map_err(|error| format!("{} was not saved: {error}", self.place.name))?;
-        Ok(format!("Saved {}, {} lines.", self.place.name, self.new.lines().count()))
+        let note = self.note.as_ref().map_or(String::new(), |note| format!(" {note}"));
+        Ok(format!("Saved {}, {} lines.{note}", self.place.name, self.new.lines().count()))
     }
 }
 
@@ -55,13 +59,14 @@ pub fn plan(call: &Call, folder: &Path, content: Option<(&str, &str)>) -> Result
         return Err(format!("{path} is read-only. Ask the user."));
     }
     let before = old.as_ref().map(|old| old.text.as_str());
-    let new = if call.tool.name == WRITE_FILE {
+    let Edited { text: new, note } = if call.tool.name == WRITE_FILE {
         let mode = call.get("mode").unwrap_or("create").trim();
         let (mode, content) = content.unwrap_or((mode, call.get("content").unwrap_or_default()));
-        write(path, before, mode, content)?
+        Edited { text: write(path, before, mode, content)?, note: None }
     } else {
         let before = before.ok_or_else(|| format!("There is no file {path}."))?;
-        edit(call, before)?
+        let get = |name| call.get(name).unwrap_or_default();
+        edit(before, get("old_string"), get("new_string"))?
     };
     if before == Some(new.as_str()) {
         return Err(format!("This would change nothing in {path}."));
@@ -69,7 +74,7 @@ pub fn plan(call: &Call, folder: &Path, content: Option<(&str, &str)>) -> Result
     if new.len() > MOST_BYTES {
         return Err("The file would get larger than 2 MB.".to_owned());
     }
-    Ok(Change { place, old, new })
+    Ok(Change { place, old, new, note })
 }
 
 fn write(path: &str, old: Option<&str>, mode: &str, content: &str) -> Result<String, String> {
@@ -87,42 +92,4 @@ fn write(path: &str, old: Option<&str>, mode: &str, content: &str) -> Result<Str
         ("create" | "replace" | "append", _) => Ok(new),
         _ => Err("mode must be create, replace or append.".to_owned()),
     }
-}
-
-fn edit(call: &Call, text: &str) -> Result<String, String> {
-    let get = |name| call.get(name).unwrap_or_default().replace("\r\n", "\n");
-    let (old, new) = (get("old_string"), get("new_string"));
-    if old.is_empty() {
-        return Err("old_string is empty. To add text, use write_file with mode append.".to_owned());
-    }
-    let places: Vec<_> = text.match_indices(&old).map(|(at, _)| line_at(text, at)).collect();
-    match places.as_slice() {
-        [_] => Ok(text.replacen(&old, &new, 1)),
-        [] => Err(not_found(text, &old)),
-        many => {
-            let lines: Vec<_> = many.iter().take(8).map(usize::to_string).collect();
-            Err(format!(
-                "old_string is there {} times, at lines {}. Add more lines around it.",
-                many.len(),
-                lines.join(", ")
-            ))
-        }
-    }
-}
-
-/// Often only the spaces are wrong, and it helps to say where.
-fn not_found(text: &str, old: &str) -> String {
-    let first = old.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or_default();
-    match text.lines().position(|line| line.trim() == first) {
-        Some(at) => format!(
-            "old_string is not in the file exactly like this. Line {} is similar. Read it again \
-             and copy it with its spaces.",
-            at + 1
-        ),
-        None => "old_string is not in the file. Read it again.".to_owned(),
-    }
-}
-
-fn line_at(text: &str, at: usize) -> usize {
-    text[..at].matches('\n').count() + 1
 }

@@ -40,7 +40,7 @@ export component TuneButton inherits Rectangle {
     }
     BetaMark { x: label.x + label.preferred-width + 9px; }
     area := TouchArea { mouse-cursor: pointer; clicked => { Tune.open(); } }
-    Tip { text: "Finds the fastest settings for this computer"; hot: area.has-hover; }
+    Tip { text: "Finds a model for this computer, sets it up and makes it fast"; hot: area.has-hover; }
     Rectangle {
         x: parent.width - 30px;
         width: 26px; height: 26px;
@@ -56,7 +56,7 @@ export component TuneButton inherits Rectangle {
 export component TuneLine inherits SettingLine {
     title: "Auto tune";
     badge: "Beta";
-    about: "Finds the fastest settings for this computer, in a window of its own. It takes about 10 minutes.";
+    about: "Finds a model for this computer, downloads it and sets everything up, in a window of its own. It also has a speed test for the fastest settings, about 10 minutes.";
     reset-text: Tune.hidden ? "Show it in the sidebar again" : "";
     reset => { Tune.show-again(); }
     Button { text: "Open"; enabled: !Tune.running; clicked => { Tune.open(); } }

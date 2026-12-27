@@ -73,6 +73,7 @@ pub(super) fn ready(model: &Connection) {
             State::Loading(_) => sleep(Duration::from_millis(20)),
             State::Ready(_) => return,
             State::Failed(problem) => panic!("{problem}"),
+            State::Unloading | State::Unloaded => unreachable!("nobody unloads it"),
         }
     }
 }

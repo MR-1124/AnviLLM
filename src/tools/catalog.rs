@@ -120,8 +120,8 @@ pub const TOOLS: &[Tool] = &[
         failed: "Could not edit",
         subject: "path",
         changes_files: true,
-        description: "Replace one piece of a file. Copy old_string exactly from the file, with \
-                      enough lines to be unique.",
+        description: "Replace one piece of a file. Copy old_string exactly from the file, as few lines \
+                      as make it unique.",
         parameters: &[
             needs("path", "File in the project"),
             needs("old_string", "Text to replace"),
@@ -178,7 +178,7 @@ pub const TOOLS: &[Tool] = &[
         failed: "Failed:",
         subject: "argv",
         changes_files: false,
-        description: "Run a compiler or cargo in the project folder. No shell, no input.",
+        description: "Run cargo, rustc, gcc, clang, cc or cl. No shell, no sed, no input.",
         parameters: &[
             needs("argv", "Program and arguments as a JSON array").as_a(Kind::Words),
             may("cwd", "Folder in the project to start in"),

@@ -11,7 +11,7 @@ use crate::conversation::{delete_chat, new_chat, refresh, toggle_thinking};
 use crate::effort::Effort;
 use crate::tidy::Moment;
 use crate::tools::Mode;
-use crate::{about, attaching, cloud, exchange, notes, notify, projects, renaming, settings, status, tooling, AppWindow};
+use crate::{about, attaching, cloud, exchange, notes, notify, projects, renaming, settings, status, tooling, unloading, AppWindow};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
@@ -51,6 +51,8 @@ pub enum Action {
     Shortcuts,
     Sidebar,
     Thoughts,
+    /// Take the model on this computer out of the memory, or load it again.
+    Unload,
     /// A cloud model by its place in the list, or the one on this computer.
     UseModel(Option<usize>),
 }
@@ -92,6 +94,7 @@ pub fn run(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, action: Action) {
         Action::Shortcuts => toggle(ui, app, Kind::Shortcuts),
         Action::Sidebar => ui.set_sidebar_open(!ui.get_sidebar_open()),
         Action::Thoughts => toggle_thinking(ui, app),
+        Action::Unload => unloading::press(ui, app, timers),
         Action::UseModel(model) => cloud::use_model(ui, app, timers, model),
     }
 }

@@ -48,6 +48,7 @@ pub(super) struct Shared {
     pub state: Mutex<State>,
     pub closing: AtomicBool,
     pub looking: AtomicBool,
+    pub building: AtomicBool,
 }
 
 impl Shared {
@@ -84,6 +85,13 @@ impl Link {
     pub fn looking(&self) -> impl Fn(bool) + Send + 'static {
         let shared = self.shared.clone();
         move |looking| shared.looking.store(looking, Ordering::Relaxed)
+    }
+
+    /// Where the model says that the code for the graphics card is built (`true`), or that this has ended.
+    #[cfg(any(test, feature = "strata"))]
+    pub fn building(&self) -> impl Fn(bool) + Send + 'static {
+        let shared = self.shared.clone();
+        move |building| shared.building.store(building, Ordering::Relaxed)
     }
 
     /// The model wants jobs with [`Job::ahead`] too. Without this they are passed over.

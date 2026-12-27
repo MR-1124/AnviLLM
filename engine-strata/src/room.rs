@@ -15,23 +15,6 @@ const SAFETY: usize = 64;
 /// Below this RustingStrata decides, which leaves its own margin but is always safe.
 const LEAST: usize = 512;
 
-/// The free video memory in MiB as the driver reports it before the model is loaded.
-pub fn free_vram_mib() -> Option<usize> {
-    use std::process::Command;
-    let mut command = Command::new("nvidia-smi");
-    command.args(["--query-gpu=memory.free", "--format=csv,noheader,nounits"]);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000);
-    }
-    let out = command.output().ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    String::from_utf8(out.stdout).ok()?.lines().next()?.trim().parse().ok()
-}
-
 /// The automatic room on a card with `free_mib` MiB free, for a model that needs `rest` besides its
 /// experts; `None` when too little is free.
 fn automatic(free_mib: usize, rest: usize) -> Option<usize> {

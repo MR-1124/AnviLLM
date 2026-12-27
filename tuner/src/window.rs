@@ -6,13 +6,17 @@ use std::time::Instant;
 
 use slint::{ComponentHandle, SharedString};
 
+use crate::computer::Computer;
+use crate::from_strata::cores::physical_cores;
 use crate::options::Options;
 use crate::plan::{self, Choice, Free, Outcome, Problem};
-use crate::computer::Computer;
-use crate::{child, palette, power, saved, share, Page, Theme, TuneWindow};
+use crate::{child, palette, power, saved, setup, share, Page, Setup, Theme, TuneWindow};
 
 /// Set by AnviLLM, which has let go of its model then.
 const FROM_ANVILLM: &str = "ANVILLM_TUNE_FROM_WINDOW";
+
+/// Below the first test. Which cards are prepared already: `engine-strata/src/card_code.rs`.
+const FIRST: &str = "This one can take 5 minutes longer if AnviLLM has never run on this computer";
 
 pub fn run() -> Result<(), slint::PlatformError> {
     slint::BackendSelector::new().backend_name("winit".into()).renderer_name("software".into()).select()?;
@@ -45,6 +49,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.on_leave(|| {
         let _ = slint::quit_event_loop();
     });
+    setup::connect(&ui, &stop);
+    ui.set_has_model(setup::has_model());
+    if !ui.get_has_model() {
+        ui.global::<Setup>().invoke_open();
+    }
     ui.run()
     // Leaving ends a measurement too, because its pipe closes.
 }
@@ -92,14 +101,15 @@ fn now() -> Result<(Choice, Free), String> {
 }
 
 fn tune(weak: &slint::Weak<TuneWindow>, stop: &AtomicBool, now: Choice, free: Free) -> Result<Outcome, Problem> {
-    let logical = std::thread::available_parallelism().map_or(8, usize::from);
-    let all = plan::length(now, free, logical);
+    let logical = std::thread::available_parallelism().map_or(now.threads, usize::from);
+    let counts = plan::thread_counts(physical_cores(), logical);
+    let all = plan::length(now, free, &counts);
     let started = Instant::now();
     let mut done = 0;
-    let outcome = plan::search(now, free, logical, &mut |choice, about| {
+    let outcome = plan::search(now, free, &counts, &mut |choice, about| {
         let step = format!("Test {} of at most {all}: {about}", done + 1);
         let left = match done {
-            0 => String::new(),
+            0 => FIRST.to_owned(),
             _ => left(started.elapsed().as_secs_f64() / done as f64 * (all - done) as f64),
         };
         let part = done as f32 / all as f32;
@@ -109,7 +119,7 @@ fn tune(weak: &slint::Weak<TuneWindow>, stop: &AtomicBool, now: Choice, free: Fr
             ui.set_part(part);
         });
         done += 1;
-        child::measure(choice, stop)
+        child::measure(choice, done == 1, stop)
     })?;
     if outcome.choice != now {
         saved::keep(now, outcome.choice).map_err(Problem::Failed)?;

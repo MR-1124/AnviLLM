@@ -38,7 +38,16 @@ export component WindowMenu inherits Rectangle {
                     font-size: 14px;
                     vertical-alignment: center;
                 }
-                Icon {
+                // A line with a key opens by itself, the others open a menu beside them.
+                if row.hint != "": Text {
+                    x: parent.width - self.width - 13px;
+                    height: 100%;
+                    text: row.hint;
+                    color: Theme.muted;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+                if row.hint == "": Icon {
                     x: parent.width - 27px;
                     width: 14px; height: 14px;
                     shape: "M 6 3.5 L 10.5 8 L 6 12.5";

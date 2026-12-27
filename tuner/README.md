@@ -1,14 +1,51 @@
 # Auto tune
 
-`anvillm-tune.exe` finds the fastest settings for AnviLLM on this computer, for people who don't want to
-know what the settings mean. It is a program of its own. AnviLLM only has a button that starts it, and lets
-go of its model meanwhile. The button is there when `anvillm-tune.exe` lies beside `anvillm-gui.exe`.
+`anvillm-tune.exe` takes a beginner from nothing to a model that answers, without a word about context
+windows or other settings. It looks at the computer, suggests a model that runs on it, loads it, checks it and
+sets everything. A speed test then finds the fastest settings, for those who want it. It is a program of its
+own. AnviLLM only has a button that starts it, and lets go of its model meanwhile. The button is there when
+`anvillm-tune.exe` lies beside `anvillm-gui.exe`.
+
+Without a model it opens with the suggestion, otherwise with the speed test and the button "Get another model".
+
+## Getting a model (`src/setup/`)
+
+| File | Job |
+|---|---|
+| `data/models.json` | The models: files, sizes, SHA-256, and the computers that each one runs on. From the smallest to the best |
+| `fit.rs` | The best one that fits, and one smaller one to choose instead |
+| `disk.rs` | Free room, and drives that are hard disks |
+| `fetch.rs`, `whole.rs` | The room first, then file by file, each one checked by its SHA-256 before it gets its name |
+| `pieces.rs` | One file over 8 connections at once, in pieces of 32 MB |
+| `configure.rs` | Sets everything in `anvillm-model.json` |
+| `made_up.rs` | A site on this computer with small files, for the tests and `--simulated` |
+
+- **Another model** is a few lines in `data/models.json` and nothing in the code. `fits` lists pairs of GB of RAM
+  and GB of the card's memory, and one of them has to be reached. `settings` takes any setting of `src/options/list/`
+  that has to differ from its default. The files are pinned to one commit, so that the SHA-256 stays right.
+  Without the first part and the second one having the same name the engine doesn't find the second: `save_as`.
+- **Nothing goes online before "Download" is pressed**, and then only to Hugging Face. No key and nothing about the
+  user goes along.
+- **A download goes on where it stopped**: after a broken connection by itself, after a stop or a restart with
+  another click. Until a file is whole and checked its name ends in `.part`,
+  and a small file beside it says how much of each piece is there. The computer doesn't go to sleep meanwhile.
+- **8 connections at once**: Hugging Face names no limit for the speed, but a single connection, like that of a browser,
+  can be far slower than the line. One user with 500 Mbit/s got about 7. Hugging Face allows 3,000 requests in
+  5 minutes without an account; this makes about 1,200 at 1 Gbit/s. Its own client, `hf-xet`, is left out: it is
+  another large library, and its users have reported stops on Windows. How fast this is there has not been measured yet.
+- **The folder** is `AnviLLM models` in the user's own folder, or on the drive with the most room if it is too
+  full there. 5 GB stay free. It can be changed.
+- **Settings**: the model, its pictures file, its name, and one thread for each real core of the processor. The
+  context window, K/V types and the room on the graphics card have defaults that are right for these models. What the
+  user has set stays: the model before this one keeps its settings, and one can go back to it in the settings.
+- The table of computers is that of the README on GitHub. **Only 16 GB with a 6 GB card has been tried**, with another
+  file of the same size. The other rows are calculated. ISTA's first part with Unsloth's second one has not been tried yet.
 
 ## What it tunes
 
 | Setting | Why it differs | What it tries |
 |---|---|---|
-| `threads` | Processors have other numbers of cores | Half, all and a third of the processor's threads |
+| `threads` | Processors have other numbers of cores | Half of the real cores up to all of them, as RustingStrata's `calibrate` does, and all threads of the processor |
 | `spec-draft-n-max`, `spec-type` | A guess costs more on some computers than it saves | No guess, 1 and 2 tokens |
 
 Left out on purpose:
@@ -30,7 +67,15 @@ Left out on purpose:
 - Every measurement is a process of its own (`ANVILLM_TUNE_RUN`), because the engine takes the number of
   threads only once. It ends without saving which experts were used, so the tests don't change what the
   engine has learned from the user's chats.
-- It doesn't start on battery power. Nothing goes online.
+- It doesn't start on battery power, and nothing goes online for it.
+
+## From RustingStrata
+
+RustingStrata by Vasyl Trefilov has a speed search of its own, `rustingstrata calibrate`, and loads models for its chat
+page. Taken from there, in `src/from_strata/` and under its license: the download of a part of a file (`hf.rs`), how real cores
+are counted, and which numbers of threads are tried (`main.rs`). Its search itself is not used. It mixes prefill and
+decode into one score, also tries the prefill chunk, and accepts 2 %, where two runs here differ by up to 3 %. It has no
+list of models that fit a computer. What was changed: `engine-strata/CHANGES-TO-RUSTINGSTRATA.md`, 18.
 
 ## Sharing a result
 
@@ -45,7 +90,8 @@ driver, which is the one that the engine uses.
     .\build-strata.ps1 build --release --features strata --manifest-path tuner\Cargo.toml --target-dir target-tune
 
 Put `anvillm-tune.exe` beside `anvillm-gui.exe`. It needs the same DLLs and reads the same `anvillm-model.json`.
-Without the feature, `anvillm-tune --simulated` shows the window with made-up speeds. Tests: `cargo test` in here.
+Without the feature, `anvillm-tune --simulated` goes through every step with a made-up computer, download and speeds.
+`ANVILLM_TUNE_COMPUTER=32,12` makes that one with 32 GB of RAM and a 12 GB card. Tests: `cargo test` in here.
 
 `src/options/`, `src/palette.rs` and `src/engine/strata/settings.rs` of the window are used as they are, so
 the list of settings is in one place. Everything that touches the engine is in `src/measure.rs`.

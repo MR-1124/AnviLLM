@@ -4,55 +4,13 @@ import { Theme, Palette } from "../../ui/widgets.slint";
 import { Button } from "../../ui/form.slint";
 import { BetaMark } from "../../ui/beta.slint";
 import { CopyResult } from "copy.slint";
+import { Words, Point, Speed, Bar } from "parts.slint";
+import { Setup, Offer, SuggestPage, LoadingPage, ReadyPage } from "setup.slint";
 
-export { Theme, Palette }
+export { Theme, Palette, Setup, Offer }
 
-export enum Page { before, running, done }
-
-component Words inherits Text {
-    color: Theme.soft;
-    font-size: 13.5px;
-    wrap: word-wrap;
-}
-
-component Point inherits HorizontalLayout {
-    in property <string> title;
-    in property <string> text;
-    spacing: 12px;
-    VerticalLayout {
-        padding-top: 7px;
-        alignment: start;
-        Rectangle { width: 5px; height: 5px; border-radius: 2.5px; background: Theme.accent-text; }
-    }
-    VerticalLayout {
-        horizontal-stretch: 1;
-        spacing: 2px;
-        Text { text: root.title; color: Theme.text; font-size: 13.5px; font-weight: 600; wrap: word-wrap; }
-        Words { text: root.text; color: Theme.muted; font-size: 13px; }
-    }
-}
-
-component Speed inherits Rectangle {
-    in property <string> name;
-    in property <string> before;
-    in property <string> after;
-    in property <bool> better;
-    background: Theme.card;
-    border-radius: 10px;
-    horizontal-stretch: 1;
-    VerticalLayout {
-        padding: 14px;
-        spacing: 5px;
-        Text { text: root.name; color: Theme.muted; font-size: 12.5px; }
-        HorizontalLayout {
-            alignment: start;
-            spacing: 6px;
-            Text { text: root.after; color: Theme.text; font-size: 22px; font-weight: 600; }
-            VerticalLayout { alignment: end; padding-bottom: 3px; Text { text: "tok/s"; color: Theme.muted; font-size: 12.5px; } }
-        }
-        if root.better: Text { text: "Before: " + root.before; color: Theme.muted; font-size: 12.5px; }
-    }
-}
+// A model first: suggest, loading, ready. Then the speed test, for those who want it.
+export enum Page { before, running, done, suggest, loading, ready }
 
 export component TuneWindow inherits Window {
     title: "AnviLLM Auto tune (beta)";
@@ -63,11 +21,13 @@ export component TuneWindow inherits Window {
     min-width: 440px;
     min-height: 460px;
 
-    in property <Page> page;
+    in-out property <Page> page;
     // Started by itself, so AnviLLM may still have its model loaded.
     in property <bool> alone;
     in property <bool> tuned;
-    in property <string> note;
+    // AnviLLM can answer already.
+    in property <bool> has-model;
+    in-out property <string> note;
     in property <string> step;
     in property <string> left;
     in property <float> part;
@@ -92,6 +52,9 @@ export component TuneWindow inherits Window {
             spacing: 10px;
             Text {
                 text: root.page == Page.before ? "Auto tune"
+                    : root.page == Page.suggest ? (Setup.problem == "" ? "A model for your computer" : "No model fits")
+                    : root.page == Page.loading ? "Getting your model"
+                    : root.page == Page.ready ? "Ready to chat"
                     : root.page == Page.running ? "Tuning"
                     : root.better ? "AnviLLM is faster now" : "Your settings are already the best";
                 color: Theme.text;
@@ -100,6 +63,9 @@ export component TuneWindow inherits Window {
             }
             VerticalLayout { alignment: center; BetaMark { } }
         }
+        if root.page == Page.suggest: SuggestPage { has-model: root.has-model; }
+        if root.page == Page.loading: LoadingPage { }
+        if root.page == Page.ready: ReadyPage { alone: root.alone; }
         if root.page == Page.before: VerticalLayout {
             spacing: 14px;
             Words { text: "Finds the fastest settings for your computer. It runs speed tests for about 10 minutes, longer on a slower computer. The answers stay just as good."; }
@@ -123,12 +89,7 @@ export component TuneWindow inherits Window {
             alignment: LayoutAlignment.start;
             spacing: 14px;
             Words { text: root.step; }
-            Rectangle {
-                height: 6px;
-                border-radius: 3px;
-                background: Theme.line;
-                Rectangle { x: 0; width: parent.width * max(0.02, root.part); border-radius: 3px; background: Theme.accent; }
-            }
+            Bar { part: root.part; }
             Words { text: root.left; color: Theme.muted; font-size: 13px; }
             Words { text: "Please leave the computer alone until it is done. If you stop, nothing is changed."; color: Theme.muted; font-size: 13px; }
         }
@@ -146,12 +107,33 @@ export component TuneWindow inherits Window {
         Rectangle { vertical-stretch: 1; }
         HorizontalLayout {
             spacing: 10px;
-            if root.tuned && root.page != Page.running: Button { text: "Back to the defaults"; clicked => { root.put-back(); } }
+            if root.page == Page.before || root.page == Page.done: HorizontalLayout {
+                spacing: 10px;
+                if root.page == Page.before: Button { text: "Get another model"; clicked => { Setup.open(); } }
+                if root.tuned: Button { text: "Back to the defaults"; clicked => { root.put-back(); } }
+            }
+            if root.page == Page.ready: Button { text: "Speed test (about 10 min)"; clicked => { root.page = Page.before; } }
             Rectangle { horizontal-stretch: 1; }
             if root.page == Page.done: CopyResult { result: root.result; }
             if root.page == Page.running: Button { text: "Stop"; clicked => { root.stop(); } }
-            if root.page != Page.running: Button { text: "Close"; main: root.page == Page.done; clicked => { root.leave(); } }
+            if root.page == Page.loading: Button {
+                text: Setup.stopping ? "Stopping" : "Stop";
+                enabled: !Setup.stopping;
+                clicked => { Setup.stopping = true; root.stop(); }
+            }
+            if root.page == Page.suggest && root.has-model: Button { text: "Back"; clicked => { root.note = ""; root.page = Page.before; } }
+            if root.page != Page.running && root.page != Page.loading: Button {
+                text: root.page == Page.ready && !root.alone ? "Start chatting" : "Close";
+                main: root.page == Page.done || root.page == Page.ready;
+                clicked => { root.leave(); }
+            }
             if root.page == Page.before: Button { text: "Start"; main: true; clicked => { root.start(); } }
+            if root.page == Page.suggest && Setup.problem == "": Button {
+                text: "Download";
+                main: true;
+                enabled: Setup.enough-room;
+                clicked => { Setup.download(); }
+            }
         }
     }
 }

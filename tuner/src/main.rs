@@ -1,4 +1,5 @@
-//! Auto tune: finds the fastest settings for AnviLLM on this computer. See README.md.
+//! Auto tune: finds a model for this computer, sets everything for it, and finds the fastest
+//! settings for AnviLLM. See README.md.
 //!
 //! The program starts itself once more for every measurement, because the engine takes its number
 //! of threads only once, and so that each one begins with an empty graphics card.
@@ -7,11 +8,13 @@
 
 mod child;
 mod computer;
+mod from_strata;
 #[cfg(feature = "strata")]
 mod measure;
 mod plan;
 mod power;
 mod saved;
+mod setup;
 mod share;
 mod simulated;
 mod speeds;

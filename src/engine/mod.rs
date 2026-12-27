@@ -60,6 +60,10 @@ pub trait Model: Send + 'static {
     fn origin(&self) -> Option<String> {
         None
     }
+    /// What the window hears until [`Self::run`] says more.
+    fn at_first(&self) -> State {
+        State::Loading(None)
+    }
     /// Load the model and answer with [`Link::serve`] until the window closes. This runs on a
     /// thread of its own. An error is shown to the user.
     fn run(self: Box<Self>, link: Link) -> Result<(), String>;

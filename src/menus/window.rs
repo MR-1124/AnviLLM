@@ -1,4 +1,5 @@
-//! The menu at the top left: a few groups, and beside them what is in the one under the mouse.
+//! The menu at the top left: a few groups, beside them what is in the one under the mouse, and
+//! Settings, which has nothing beside it and opens at once.
 
 use std::rc::Rc;
 
@@ -21,17 +22,21 @@ pub struct Side {
 }
 
 pub(super) fn groups() -> Vec<Entry> {
-    GROUPS.iter().enumerate().map(|(group, name)| entry(name, "", Action::Group(group))).collect()
+    let groups = GROUPS.iter().enumerate().map(|(group, name)| entry(name, "", Action::Group(group)));
+    groups.chain([entry("Settings", "Ctrl+,", Action::Settings)]).collect()
 }
 
+/// Nothing for a line that is not a group.
 fn inside(group: usize, app: &App) -> Vec<Entry> {
-    match GROUPS[group] {
+    let Some(name) = GROUPS.get(group) else {
+        return Vec::new();
+    };
+    match *name {
         "File" => vec![
             entry("New chat", "Ctrl+N", Action::NewChat),
             entry("New project", "", Action::NewProject),
             entry("Add files or pictures", "Ctrl+U", Action::AddFiles),
             entry("Open this chat's folder", "", Action::OpenFolder),
-            entry("Settings", "Ctrl+,", Action::Settings),
             entry("Quit", "/quit", Action::Quit),
         ],
         "Edit" => vec![
@@ -68,7 +73,7 @@ pub fn open(ui: &AppWindow, app: &Shared, group: usize, with_keys: bool) {
         menu.at = group;
         menu.side = Some(Side { entries, at: None });
     }
-    point(ui, app, with_keys.then_some(0));
+    point(ui, app, (with_keys && group < GROUPS.len()).then_some(0));
 }
 
 fn point(ui: &AppWindow, app: &Shared, at: Option<usize>) {
@@ -113,11 +118,13 @@ pub fn key(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, text: &SharedStrin
             }
         }
         side => {
-            if let Some(next) = next(group, GROUPS.len()) {
+            if let Some(next) = next(group, GROUPS.len() + 1) {
                 match side {
                     Some(_) => open(ui, app, next, false),
                     None => super::point(ui, app, next),
                 }
+            } else if group == GROUPS.len() && (is(Key::Return) || is(Key::Tab)) {
+                super::choose(ui, app, timers, group);
             } else if is(Key::RightArrow) || is(Key::Return) || is(Key::Tab) {
                 open(ui, app, group, true);
             } else if is(Key::Escape) {
@@ -128,4 +135,23 @@ pub fn key(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, text: &SharedStrin
         }
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::{build, Contents};
+
+    #[test]
+    fn settings_is_in_the_first_menu_and_nowhere_else() {
+        let app = build(Default::default(), Contents::Examples { extra_chats: 0 });
+        let first = groups();
+        assert_eq!(first.last().and_then(|entry| entry.action), Some(Action::Settings));
+        for group in 0..GROUPS.len() {
+            let entries = inside(group, &app.borrow());
+            assert!(!entries.is_empty() && entries.iter().all(|entry| entry.action != Some(Action::Settings)));
+        }
+        // Settings opens no menu beside it.
+        assert!(inside(GROUPS.len(), &app.borrow()).is_empty());
+    }
 }

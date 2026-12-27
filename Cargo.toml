@@ -2,7 +2,7 @@
 name = "anvillm-gui"
 # Shown in the sidebar, in the file details and in reports. New features raise the middle number,
 # fixes the last one.
-version = "0.40.0"
+version = "0.41.0"
 edition = "2021"
 description = "A private AI chat for Windows that runs on your own computer"
 publish = false

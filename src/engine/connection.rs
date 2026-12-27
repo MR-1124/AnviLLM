@@ -17,6 +17,7 @@ use crate::transcript::Message;
 
 mod ahead;
 mod progress;
+mod unloaded;
 
 /// A model that is still busy after this is left behind when the window closes.
 const CLOSING: Duration = Duration::from_secs(3);
@@ -27,6 +28,10 @@ pub enum State {
     Loading(Option<f32>),
     Ready(Info),
     Failed(String),
+    /// The user wants the memory back, and the model is letting it go.
+    Unloading,
+    /// No model is in the memory until one is loaded again.
+    Unloaded,
 }
 
 pub enum News {
@@ -88,9 +93,10 @@ impl Connection {
         let (jobs, waiting) = channel();
         let experts = Arc::new(ExpertBoard::default());
         let shared = Arc::new(Shared {
-            state: Mutex::new(State::Loading(None)),
+            state: Mutex::new(model.at_first()),
             closing: AtomicBool::new(false),
             looking: AtomicBool::new(false),
+            building: AtomicBool::new(false),
         });
         let link = Link { shared: shared.clone(), jobs: waiting, experts: experts.clone(), reads_ahead: false };
         let ended = shared.clone();
@@ -148,6 +154,11 @@ impl Connection {
 
     pub fn state(&self) -> State {
         self.shared.state.lock().unwrap_or_else(|broken| broken.into_inner()).clone()
+    }
+
+    /// The code for this graphics card is built, which takes minutes but happens only once.
+    pub fn building(&self) -> bool {
+        matches!(self.state(), State::Loading(_)) && self.shared.building.load(Ordering::Relaxed)
     }
 
     /// `None` until the model is loaded.

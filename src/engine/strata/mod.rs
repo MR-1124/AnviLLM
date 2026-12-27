@@ -5,6 +5,7 @@ mod answer;
 mod checksum;
 mod experts;
 mod fit;
+mod loading;
 mod old_pictures;
 mod settings;
 mod start;
@@ -38,8 +39,12 @@ mod real_continues;
 mod real_start;
 #[cfg(test)]
 mod real_think;
+#[cfg(test)]
+mod real_unload;
+#[cfg(test)]
+mod real_spaces;
 
-use anvillm_engine_strata::{with_model, Pictures, ThinkEffort};
+use anvillm_engine_strata::{was_stopped, with_model_watched, Pictures, ThinkEffort};
 
 use self::answer::Chat;
 use self::settings::Settings;
@@ -73,10 +78,11 @@ impl Model for Strata {
         if !loading(0.0) {
             return Ok(());
         }
+        let watch = loading::watch(&link);
         let pictures = Pictures::new(&config, link.looking());
         let first = config.clone();
         let worked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            with_model(&first, move |loaded| {
+            with_model_watched(&first, watch, move |loaded| {
                 let board = link.experts();
                 experts::describe(&board, loaded.shape);
                 let family = loaded.family;
@@ -109,7 +115,7 @@ impl Model for Strata {
                 });
                 Ok(())
             })
-            .map_err(start_problem)
+            .or_else(|problem| if was_stopped(&problem) { Ok(()) } else { Err(start_problem(problem, &first)) })
         }));
         match worked {
             Ok(result) => result,
@@ -142,12 +148,12 @@ fn answer_problem(problem: anyhow::Error) -> String {
     }
 }
 
-/// One plain sentence when the graphics card ran out of room while loading.
-fn start_problem(problem: anyhow::Error) -> String {
+/// One plain sentence when the graphics card ran out of room while loading, or can't be used at all.
+fn start_problem(problem: anyhow::Error, config: &anvillm_engine_strata::Config) -> String {
     if anvillm_engine_strata::is_full(&problem) {
         "The graphics card ran out of room. Close other programs that use it, then load the model again."
             .to_owned()
     } else {
-        explain(problem)
+        anvillm_engine_strata::card_problem(&problem, config).unwrap_or_else(|| explain(problem))
     }
 }

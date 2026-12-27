@@ -78,6 +78,7 @@ fn wait_ready(model: &Connection, begin: Instant) {
                 return;
             }
             State::Failed(problem) => panic!("{problem}"),
+            State::Unloading | State::Unloaded => unreachable!("nobody unloads it"),
         }
     }
 }

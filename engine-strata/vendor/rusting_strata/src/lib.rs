@@ -33,6 +33,7 @@ pub mod cpu_moe;
 pub mod expert_cache;
 pub mod expert_observe;
 pub mod decode_clock;
+pub mod load_watch;
 pub mod cpu_worker;
 pub mod serve;
 pub mod chat;

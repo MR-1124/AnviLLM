@@ -6,15 +6,19 @@ use super::{entry, heading, show, Entry, Kind, Menu};
 use crate::app::{App, Shared};
 use crate::cloud::place::is_here;
 use crate::engine;
-use crate::AppWindow;
+use crate::{unloading, AppWindow, UnloadButton};
 
 pub(super) fn models(app: &App) -> Vec<Entry> {
     let active = app.cloud.active;
     let here = if active.is_none() { app.model.name().to_owned() } else { engine::chosen().name() };
-    let mut entries = vec![
-        heading("On this computer"),
-        Entry { checked: active.is_none(), ..entry(&here, "", Action::UseModel(None)) },
-    ];
+    let loaded = active.is_none() && !app.model.is_unloaded();
+    let mut entries =
+        vec![heading("On this computer"), Entry { checked: loaded, ..entry(&here, "", Action::UseModel(None)) }];
+    match unloading::offered(app) {
+        UnloadButton::Unload => entries.push(entry("Unload it", "Frees its memory", Action::Unload)),
+        UnloadButton::Load => entries.push(entry("Load it again", "", Action::Unload)),
+        UnloadButton::Hidden => {}
+    }
     let services = |cloud: bool| {
         let all = app.cloud.services.iter().enumerate();
         all.filter(move |(_, service)| is_here(&service.host()) != cloud).map(move |(at, service)| Entry {

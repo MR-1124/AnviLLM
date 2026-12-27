@@ -9,6 +9,9 @@ use crate::options::{self, named, Options};
 use crate::plan::{Choice, Free};
 
 const NAMES: [&str; 3] = ["threads", "spec-type", "spec-draft-n-max"];
+/// In the notes: the threads that go with this processor, set along with a model. They count as a
+/// default, so "Back to the defaults" ends there.
+const START: &str = "start-threads";
 
 fn place() -> Result<PathBuf, String> {
     Ok(options::place()?.with_file_name("anvillm-tune.json"))
@@ -40,7 +43,7 @@ fn free_with(options: &Options, notes: &Map<String, Value>) -> Free {
 pub fn is_tuned() -> bool {
     let (Ok(file), Ok(options)) = (place(), Options::read()) else { return false };
     let notes = read(&file);
-    NAMES.iter().any(|name| ours(&options, &notes, name))
+    NAMES.iter().any(|name| ours(&options, &notes, name) && !(*name == "threads" && options.get(name) == notes.get(START)))
 }
 
 /// The settings for a choice. `None` is the default.
@@ -77,6 +80,21 @@ pub fn keep(now: Choice, new: Choice) -> Result<(), String> {
     Ok(())
 }
 
+/// The number of threads to start with on this processor, unless the user has chosen one.
+pub fn start_with(threads: usize) -> Result<(), String> {
+    let file = place()?;
+    let mut options = Options::read()?;
+    let mut notes = read(&file);
+    if options.in_file("threads") || options.by_flag("threads") {
+        return Ok(());
+    }
+    for name in ["threads", START] {
+        notes.insert(name.to_owned(), threads.into());
+    }
+    write(&file, &notes)?;
+    options.save(named("threads"), Some(threads.into())).map_err(|mistake| mistake.text)
+}
+
 /// Back to the defaults, except for what the user has set by hand.
 pub fn put_back() -> Result<(), String> {
     let file = place()?;
@@ -84,16 +102,27 @@ pub fn put_back() -> Result<(), String> {
     let notes = read(&file);
     for name in NAMES {
         if ours(&options, &notes, name) {
-            options.save(named(name), None).map_err(|mistake| mistake.text)?;
+            let default = notes.get(START).filter(|_| name == "threads").cloned();
+            options.save(named(name), default).map_err(|mistake| mistake.text)?;
         }
     }
-    write(&file, &Map::new())
+    let mut left = Map::new();
+    if let Some(start) = notes.get(START).filter(|&start| options.get("threads") == Some(start)) {
+        for name in ["threads", START] {
+            left.insert(name.to_owned(), start.clone());
+        }
+    }
+    write(&file, &left)
 }
 
 fn write(file: &Path, notes: &Map<String, Value>) -> Result<(), String> {
     let text = Value::Object(notes.clone()).to_string();
     std::fs::write(file, text).map_err(|error| format!("The result could not be saved: {error}"))
 }
+
+/// For tests that write the settings beside the test program.
+#[cfg(test)]
+pub static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(test)]
 mod tests {
@@ -116,7 +145,8 @@ mod tests {
 
     #[test]
     fn keeps_only_changes_and_puts_them_back() {
-        // Beside the test program, as `Options` has it. The only test that writes there.
+        // Beside the test program, as `Options` has it.
+        let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|held| held.into_inner());
         let file = options::place().unwrap();
         std::fs::write(&file, r#"{"temp": 0.3}"#).unwrap();
         let now = Choice { threads: 6, guesses: 1 };

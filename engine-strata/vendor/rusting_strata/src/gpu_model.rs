@@ -1397,7 +1397,10 @@ impl<'a> GpuModel<'a> {
             let (attn_norm, post_norm) = if hc.is_some() { (None, None) } else { (Some(lt(il, "attn_norm.weight")?), Some(lt(il, "post_attention_norm.weight")?)) };
             Ok(Layer { attn_norm, post_norm, hc, mhc, ple, mixer, ffn })
         };
-        let layers = range.clone().map(|il| load_layer(il, c.layers[il])).collect::<anyhow::Result<Vec<_>>>()?;
+        let layers = range.clone().map(|il| {
+            crate::load_watch::at(crate::load_watch::Step::Layers { done: il - range.start, total: range.len() })?;
+            load_layer(il, c.layers[il])
+        }).collect::<anyhow::Result<Vec<_>>>()?;
         let (output_norm, output_hc) = if !last { (None, None) } else if c.hc_n > 0 { (None, Some(hc_read("output_hc_")?)) } else { (Some(up("output_norm.weight")?), None) };
         let ple_ring = if c.n_embd_ple > 0 {
             Some((0..ns).map(|_| Ok((gpu.zeros::<f32>(16 * hcn * c.n_embd)?, gpu.zeros::<f32>(16 * hcn * c.n_embd)?))).collect::<anyhow::Result<Vec<_>>>()?)
