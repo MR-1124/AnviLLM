@@ -87,7 +87,7 @@ Benchmarked on a laptop with 16 GB of RAM and a 27 GB model (Qwen4 35B-A3B, Here
 ## System requirements
 
 * **OS:** Windows 11, 64-bit *(Linux support is coming)*
-* **GPU:** An NVIDIA graphics card with official NVIDIA drivers *(NVIDIA only for now, tested on 6 GB VRAM)*
+* **GPU:** NVIDIA GTX 16 or RTX 20 series or newer. GTX 10 cards are not supported by the installer. Needs official NVIDIA drivers *(NVIDIA only for now, tested on 6 GB VRAM)*
 * **Memory & storage:** 16 GB of system RAM and an SSD with enough free space for the model (27 to 53 GB, see the table below)
 * **CPU:** A processor with AVX2 support (such as AMD Ryzen, or Intel Core 4th Gen and newer)
 * **Model:** Downloaded separately, see [Download the model](#download-the-model)
