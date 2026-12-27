@@ -11,7 +11,7 @@ It started as a small terminal app I built for myself so I could work on project
 * **No server needed.** The inference engine is built right into AnviLLM, so there's no llama.cpp, Ollama, or LM Studio to install or run in the background. Already have one running? You can connect to it if you want.
 * **Fast.** Powered by [RustingStrata](https://github.com/RustingStudio/RustingStrata), an engine built for running models larger than your GPU's memory. A 35-billion-parameter model generates 40 to 43 tokens per second in tests on a laptop GPU with 6 GB of VRAM, and up to 49 in real chats on the same laptop. (49 is the highest seen in use, with an earlier version. It is not a benchmark.)
 * **Lightweight.** The app itself uses 29 MB of RAM when idle and 64 MB while generating answers. It's written in Rust with no embedded web browser. The model comes on top of this and uses your GPU and system RAM.
-* **Opens in an instant.** The window shows after 0.1 seconds, with no loading screen. You can start typing right away, and the first response begins about 4 seconds after launch when the model was used recently.
+* **Opens in an instant.** The window shows after 0.1 seconds, with no loading screen. You can start typing right away, and the first response begins about 4 seconds after launch when the model was used recently. The very first start [takes longer](#quick-start).
 
 ---
 
@@ -77,7 +77,7 @@ Benchmarked on a laptop with 16 GB of RAM and a 27 GB model (Qwen4 35B-A3B, Here
 | **Decode (generation)** | 40.2 tokens/sec (story), 43.0 tokens/sec (code) |
 | **Prefill (prompt reading)** | 367 tokens/sec (4,700 tokens), 382 tokens/sec (19,000 tokens) |
 | **Startup to window** | 0.1 seconds |
-| **Startup to first token** | 4 seconds, when the model was used recently |
+| **Startup to first token** | 4 seconds, when the model was used recently (not on the very first start) |
 | **RAM of the app itself** | 29 MB idle, 64 MB while answering |
 
 *Specs: NVIDIA GTX 1660 Ti (6 GB VRAM), AMD Ryzen 5 4600H, 16 GB RAM, plugged into power. Measured with AnviLLM 0.39.0 on December 26, 2026. The speeds are the median of five runs. The first launch after a reboot takes longer and was not measured.*
@@ -195,7 +195,9 @@ Two files belong to the model. Pick the one with `00001` in its name:
 
 <img src="docs/pictures/start-3-load.png" width="760" alt="The same page with the chosen file, and the button Load it again marked at the bottom">
 
-**Write something.** Press `Esc` to close the settings, type a message in the box at the bottom, and press `Enter`. The first load takes longer. You can write while the model loads, and your message waits for it.
+> **The first start takes longer.** AnviLLM prepares the engine for your graphics card, which took about 5 and a half minutes on the test laptop. The window shows "Loading 0 %" during that time. Leave it open. This happens only once.
+
+**Write something.** Press `Esc` to close the settings, type a message in the box at the bottom, and press `Enter`. You can write while the model loads, and your message waits for it.
 
 **If it doesn't work:**
 * **"split model; open its first shard"**: the file with `00002` was chosen. Choose the one with `00001`, and click **Load it again**.
