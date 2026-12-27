@@ -1,0 +1,11 @@
+// The mark on what still has to be tried on more computers.
+
+import { Theme } from "widgets.slint";
+
+export component BetaMark inherits Rectangle {
+    width: words.preferred-width + 14px;
+    height: 18px;
+    border-radius: 9px;
+    background: Theme.selected;
+    words := Text { text: "Beta"; color: Theme.soft; font-size: 11px; font-weight: 500; }
+}

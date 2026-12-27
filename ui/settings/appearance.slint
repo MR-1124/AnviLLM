@@ -1,0 +1,67 @@
+// How the window looks. Connected in `src/settings/appearance.rs`.
+
+import { Heading, SettingLine, Separator, Switch, Choice, Scroller } from "controls.slint";
+
+export global AppearanceSettings {
+    in property <bool> forge;
+    callback toggle-forge;
+    in property <bool> paths;
+    callback toggle-paths;
+    in property <bool> tips;
+    callback toggle-tips;
+    in property <[string]> sizes;
+    in property <string> size;
+    callback pick-size(string);
+    in property <[string]> fonts;
+    in property <string> font;
+    callback pick-font(string);
+}
+
+export component AppearanceSection inherits Scroller {
+    content-height: lines.preferred-height;
+    lines := VerticalLayout {
+        y: 0px;
+        width: 100%;
+        height: self.preferred-height;
+        padding-left: 22px;
+        padding-right: 22px;
+        Heading { text: "Appearance"; }
+        SettingLine {
+            title: "Text size";
+            about: "Buttons and menus grow with the text.";
+            Choice {
+                choices: AppearanceSettings.sizes;
+                value: AppearanceSettings.size;
+                chosen(name) => { AppearanceSettings.pick-size(name); }
+            }
+        }
+        Separator { }
+        SettingLine {
+            title: "Font";
+            about: "Source Serif is only used for the answers.";
+            Choice {
+                choices: AppearanceSettings.fonts;
+                value: AppearanceSettings.font;
+                chosen(name) => { AppearanceSettings.pick-font(name); }
+            }
+        }
+        Separator { }
+        SettingLine {
+            title: "The forge on the start screen";
+            about: "A fire, an anvil and a cat above an empty chat. It follows the time of the day.";
+            Switch { on: AppearanceSettings.forge; toggled => { AppearanceSettings.toggle-forge(); } }
+        }
+        Separator { }
+        SettingLine {
+            title: "Neuron paths in the brain";
+            about: "Threads between the neurons, and lit paths through the experts the model just used.";
+            Switch { on: AppearanceSettings.paths; toggled => { AppearanceSettings.toggle-paths(); } }
+        }
+        Separator { }
+        SettingLine {
+            title: "Explain buttons";
+            about: "A few words when the mouse rests on a button, with its shortcut.";
+            Switch { on: AppearanceSettings.tips; toggled => { AppearanceSettings.toggle-tips(); } }
+        }
+    }
+}

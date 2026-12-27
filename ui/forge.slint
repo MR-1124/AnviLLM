@@ -1,0 +1,43 @@
+// The forge on the empty start screen. Filled in from `src/forge/`.
+
+import { Theme } from "widgets.slint";
+
+export global ForgeView {
+    in property <bool> shown;
+    // Eight pictures of 144 x 66 pixels, four in a row.
+    in property <image> sheet;
+    in property <int> frame;
+    in property <int> time;
+    in property <string> greeting;
+}
+
+export component ForgeScreen inherits Rectangle {
+    property <length> gap: 14px;
+    // Every pixel of the picture is a whole number of the screen's, so that all are equally big.
+    property <int> zoom: min(round(3px / 1phx), floor((root.width - 24px) / 144phx),
+        floor((root.height - words.preferred-height - root.gap - 16px) / 66phx));
+    property <length> picture-height: root.zoom < 2 ? 0px : root.zoom * 66phx;
+    property <length> top: max(8px, (root.height - root.picture-height - root.gap - words.preferred-height) * 0.45);
+    if root.zoom >= 2: Image {
+        x: round((root.width - self.width) / 2phx) * 1phx;
+        y: round(root.top / 1phx) * 1phx;
+        width: root.zoom * 144phx;
+        height: root.picture-height;
+        source: ForgeView.sheet;
+        source-clip-x: mod(ForgeView.frame, 4) * 144;
+        source-clip-y: floor(ForgeView.frame / 4) * 66;
+        source-clip-width: 144;
+        source-clip-height: 66;
+        image-rendering: pixelated;
+        image-fit: fill;
+    }
+    words := Text {
+        y: root.top + root.picture-height + root.gap;
+        width: root.width - 24px;
+        text: ForgeView.greeting;
+        color: Theme.text;
+        font-size: 26px;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}

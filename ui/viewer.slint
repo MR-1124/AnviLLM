@@ -1,0 +1,58 @@
+// One picture, large, above everything but the top bar.
+
+import { Theme, IconButton } from "widgets.slint";
+
+// Connected in `src/viewer.rs`.
+export global Viewer {
+    in property <bool> shown;
+    in property <image> picture;
+    in property <string> problem;
+    // Counts what was asked for, so that a late answer is not shown.
+    in-out property <int> turn;
+    out property <length> margin: 28px;
+    out property <length> top: Theme.bar;
+    // The name of a picture in a chat.
+    callback open-saved(string);
+    // The place of a picture in the message box.
+    callback open-attached(int);
+    callback resized;
+    callback close;
+}
+
+export component ViewerLayer inherits Rectangle {
+    background: #141413f0;
+
+    changed width => { later.running = false; later.running = true; }
+    changed height => { later.running = false; later.running = true; }
+    // Sharp again at the new size, but not at every step on the way.
+    later := Timer {
+        interval: 150ms;
+        running: false;
+        triggered => { self.running = false; Viewer.resized(); }
+    }
+
+    TouchArea {
+        clicked => { Viewer.close(); }
+        scroll-event(event) => { accept }
+    }
+    picture := Image {
+        // Never larger than its own pixels.
+        width: min(root.width - 2 * Viewer.margin, self.source.width * 1phx);
+        height: min(root.height - 2 * Viewer.margin, self.source.height * 1phx);
+        source: Viewer.picture;
+        image-fit: contain;
+        // A click on the picture itself does nothing.
+        TouchArea { }
+    }
+    if Viewer.problem != "": Text {
+        text: Viewer.problem;
+        color: Theme.muted;
+    }
+    IconButton {
+        x: parent.width - self.width - 8px; y: 6px;
+        shape: "M 4 4 L 12 12 M 12 4 L 4 12";
+        tip: "Close";
+        keys: "Esc";
+        clicked => { Viewer.close(); }
+    }
+}

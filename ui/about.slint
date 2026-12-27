@@ -1,0 +1,163 @@
+// About: the version, the licenses and the page for donations. Connected in `src/about/`.
+
+import { AboutSlint } from "std-widgets.slint";
+import { Theme, IconButton } from "widgets.slint";
+import { Button, Dialog } from "form.slint";
+import { Link, Scroller, Separator } from "settings/controls.slint";
+
+export struct Credit {
+    name: string,
+    about: string,
+    // Addresses open in the browser. Without one the words are only text.
+    page: string,
+    license: string,
+    license-page: string,
+}
+
+export global About {
+    in property <bool> shown;
+    in property <string> maker;
+    in property <string> license;
+    in property <string> donate;
+    in property <[Credit]> credits;
+    in property <string> problem;
+    callback open-licenses;
+    callback close;
+}
+
+component CreditLine inherits VerticalLayout {
+    in property <Credit> credit;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    spacing: 3px;
+    HorizontalLayout {
+        spacing: 16px;
+        if root.credit.page != "": Link {
+            text: root.credit.name;
+            font-size: 14px;
+            clicked => { Platform.open-url(root.credit.page); }
+        }
+        if root.credit.page == "": Text { text: root.credit.name; color: Theme.text; font-size: 14px; }
+        Rectangle { horizontal-stretch: 1; }
+        if root.credit.license != "": Link {
+            text: root.credit.license;
+            vertical-alignment: center;
+            clicked => { Platform.open-url(root.credit.license-page); }
+        }
+    }
+    Text { text: root.credit.about; color: Theme.muted; font-size: 12.5px; wrap: word-wrap; }
+}
+
+export component AboutLayer inherits Dialog {
+    in property <image> logo;
+    in property <string> version;
+    wanted-width: 580px;
+    wanted-height: 712px;
+
+    // Keys must not reach the message box below.
+    keys := FocusScope { width: 0px; height: 0px; key-pressed(event) => { accept } }
+    init => { keys.focus(); }
+    box := Rectangle {
+        Scroller {
+            x: 1px;
+            y: 52px;
+            width: box.width - 2px;
+            height: box.height - self.y - 62px;
+            content-height: lines.preferred-height;
+            lines := VerticalLayout {
+                y: 0px;
+                width: 100%;
+                height: self.preferred-height;
+                padding-left: 24px;
+                padding-right: 24px;
+                HorizontalLayout {
+                    alignment: start;
+                    // Whole pixels, or the small picture gets blurred.
+                    Image { width: 186px; height: 27px; source: root.logo; image-rendering: pixelated; }
+                }
+                Rectangle { height: 10px; }
+                Text { text: root.version + ", made by " + About.maker; color: Theme.text; font-size: 14px; }
+                Rectangle { height: 4px; }
+                Text {
+                    text: "A private AI chat that runs on your own computer." + (About.license != "" ? " " + About.license + "." : "");
+                    color: Theme.muted;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+                if About.donate != "": VerticalLayout {
+                    padding-top: 12px;
+                    Rectangle {
+                        border-radius: 10px;
+                        background: Theme.card;
+                        HorizontalLayout {
+                            padding: 14px;
+                            spacing: 16px;
+                            Text {
+                                text: "AnviLLM is free. You can support it with a donation. How is on its page on GitHub.";
+                                color: Theme.soft;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Button { text: "Donate"; main: true; clicked => { Platform.open-url(About.donate); } }
+                            }
+                        }
+                    }
+                }
+                Rectangle { height: 14px; }
+                Text { text: "Made with"; color: Theme.text; font-size: 15px; font-weight: 600; }
+                Rectangle { height: 4px; }
+                for credit[at] in About.credits: VerticalLayout {
+                    if at > 0: Separator { }
+                    CreditLine { credit: credit; }
+                }
+                Separator { }
+                // Slint's free license asks for this one, as it is.
+                HorizontalLayout {
+                    alignment: center;
+                    AboutSlint { width: 280px; height: self.min-height; }
+                }
+            }
+        }
+        Text {
+            x: 24px;
+            y: 0px;
+            height: 50px;
+            text: "About";
+            color: Theme.text;
+            font-size: 16px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        IconButton {
+            x: box.width - self.width - 12px;
+            y: 9px;
+            shape: "M 4 4 L 12 12 M 12 4 L 4 12";
+            tip: "Close";
+            keys: "Esc";
+            clicked => { About.close(); }
+        }
+        // Above the lines, so that they are drawn again with them.
+        Rectangle { y: box.height - 62px; height: 1px; background: Theme.line; }
+        Text {
+            x: 24px;
+            y: box.height - 61px;
+            width: box.width - all.width - 64px;
+            height: 60px;
+            text: About.problem != "" ? About.problem : "Links open in your browser.";
+            color: About.problem != "" ? #e07a6c : Theme.muted;
+            font-size: 12.5px;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+        all := Button {
+            x: box.width - self.width - 24px;
+            y: box.height - 47px;
+            text: "All licenses";
+            clicked => { About.open-licenses(); }
+        }
+    }
+}

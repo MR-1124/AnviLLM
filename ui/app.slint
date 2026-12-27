@@ -1,0 +1,257 @@
+// The window: what Rust can set and call, and where each area goes.
+
+import { Theme, Palette } from "widgets.slint";
+import { Sidebar, SideItem, Side } from "sidebar.slint";
+import { Conversation, Panel, TextRun, Chip, Shape, Thumb, Pulse, MessageBar } from "conversation.slint";
+import { Composer, StatusLine, Attachment } from "composer.slint";
+import { BrainPanel, BrainView } from "brain.slint";
+import { MenuLayer, MenuRow, OpenMenu, SideMenu } from "menu.slint";
+import { WindowMenu } from "window_menu.slint";
+import { TitleBar, TopBar } from "title_bar.slint";
+import { Context } from "context_ring.slint";
+import { Viewer, ProjectSettings, CloudSettings, FoundModel, SettingsPage, Layers, About, Credit } from "layers.slint";
+import { ModelSettings, ModelSetting, SettingKind, CloudList, CloudLine, AppearanceSettings, NotificationSettings, ResultSettings, AdvancedSettings } from "layers.slint";
+
+export { SideItem, Panel, TextRun, Chip, Shape, Thumb, Attachment, MenuRow, Context, TopBar, Viewer, ProjectSettings, CloudSettings, FoundModel, Pulse, MessageBar, SideMenu, OpenMenu, Side, BrainView, Theme, Palette }
+import { ForgeView } from "forge.slint";
+import { Tune } from "tune.slint";
+import { Tips } from "tip.slint";
+import { TipLayer } from "tip_layer.slint";
+export { About, Credit, ForgeView, Tune, Tips, SettingsPage, ModelSettings, ModelSetting, SettingKind, CloudList, CloudLine, AppearanceSettings, NotificationSettings, ResultSettings, AdvancedSettings }
+
+export component AppWindow inherits Window {
+    title: "AnviLLM";
+    icon: root.window-icon;
+    in property <image> window-icon;
+    in property <image> logo;
+    in property <string> version;
+    in property <string> text-font: "LC Sans";
+    no-frame: true;
+    background: Theme.window;
+    default-font-family: root.text-font;
+    default-font-size: 14px;
+    preferred-width: 1120px;
+    preferred-height: 760px;
+    // Nothing is cut off down to here.
+    out property <length> least-width: 560px;
+    out property <length> least-height: 420px;
+    min-width: root.least-width;
+    min-height: root.least-height;
+
+    // Conversation, prepared in Rust.
+    in property <[Panel]> panels;
+    in property <[TextRun]> runs;
+    in property <[Chip]> chips;
+    in property <[Shape]> shapes;
+    in property <[Thumb]> thumbs;
+    in property <length> content-height;
+    in property <length> scroll;
+    in property <int> copied-block: -1;
+    in property <bool> empty;
+    out property <length> chat-width: view.width;
+    out property <length> chat-height: view.height;
+
+    out property <length> side-view: root.height - Theme.bar - 154px - Tune.room;
+
+    in property <string> chat-title;
+    in property <bool> busy;
+    in property <string> status;
+    in property <string> model-name;
+    in property <bool> model-in-cloud;
+
+    // How tools get permission. `mode-open` is the mode that never asks.
+    in property <string> mode;
+    in property <color> mode-color;
+    in property <bool> mode-open;
+    in property <string> effort;
+
+    // Where the tools of this chat work.
+    in property <string> folder;
+    in property <string> folder-path;
+    in property <bool> folder-known;
+    in property <bool> folder-can-change;
+    in-out property <bool> choosing-folder;
+
+    out property <length> brain-width: brain.frame-width;
+    out property <length> brain-height: brain.frame-height;
+
+    in-out property <bool> sidebar-open: true;
+    in property <bool> native-frame;
+    in property <bool> is-maximized;
+    in property <bool> maximize-hover;
+
+    callback search(string);
+    callback search-ready;
+    // Something the user should know once, from another thread.
+    callback say(string);
+    out property <bool> searching <=> search-has-focus;
+    property <bool> search-has-focus;
+    property <bool> search-wanted;
+    property <int> search-clears;
+    public function start-search() { root.sidebar-open = true; root.search-wanted = true; }
+    public function clear-search() { root.search-clears += 1; }
+    callback send(string);
+    callback stop;
+    callback side-resized;
+    callback scrolled(length);
+    callback scroll-to(length);
+    callback chat-resized;
+    callback press(length, length);
+    callback drag(length, length);
+    callback release;
+    callback chip(int, int);
+    callback attachments-ready;
+    callback remove-attached(int);
+    callback unfold-pasted(int);
+    in property <[Attachment]> attached;
+    callback change-folder;
+    callback typed(string);
+    // The message that is sent when the reply is done.
+    in property <string> waiting;
+    callback take-back;
+
+    callback shortcut(KeyEvent) -> bool;
+    callback minimize-window;
+    callback maximize-window;
+    callback close-window;
+
+    public function copy-text(text: string) {
+        clipboard.text = text;
+        clipboard.select-all();
+        clipboard.copy();
+    }
+    public function clipboard-text() -> string {
+        clipboard.text = "";
+        clipboard.paste();
+        let text = clipboard.text;
+        clipboard.text = "";
+        return text;
+    }
+    public function put-text(text: string) { composer.put-text(text); }
+    public function focus-input() { composer.focus-input(); }
+    public function input-text() -> string { return composer.input-text(); }
+    public function input-is-empty() -> bool { return composer.is-empty(); }
+
+    resize-border-width: root.native-frame ? 0px : 6px;
+    changed chat-width => { root.chat-resized(); }
+    changed chat-height => { root.chat-resized(); }
+    changed sidebar-open => {
+        if (!root.sidebar-open) { root.search-has-focus = false; composer.focus-input(); }
+    }
+    changed side-view => { root.side-resized(); }
+    init => { composer.focus-input(); }
+    // Windows makes a minimized window so small that the message box is outside it. A key that comes
+    // then, such as the Alt that winit presses on a click on a notification, takes its focus away.
+    property <bool> shrunk: root.height < root.min-height / 2;
+    changed shrunk => {
+        if (!root.shrunk && !ProjectSettings.shown && !CloudSettings.shown && !SettingsPage.shown && !About.shown) { composer.focus-input(); }
+    }
+
+    property <bool> narrow: root.width < 900px;
+    property <length> side: root.sidebar-open ? 244px : 0px;
+    property <length> dock:
+        !BrainView.open || BrainView.large || root.narrow ? 0px : min(440px, root.width * 0.38);
+
+    clipboard := TextInput { x: -10px; y: -10px; width: 1px; height: 1px; single-line: false; }
+
+    FocusScope {
+        capture-key-pressed(event) => { root.shortcut(event) ? accept : reject }
+
+        if root.sidebar-open: Sidebar {
+            x: 0; y: 0;
+            width: root.side;
+            height: 100%;
+            logo: root.logo;
+            version: root.version;
+            view: root.side-view;
+            search-wanted <=> root.search-wanted;
+            clears: root.search-clears;
+            searching <=> root.search-has-focus;
+            search(text) => { root.search(text); }
+        }
+
+        view := Conversation {
+            x: root.side;
+            y: Theme.bar;
+            width: root.width - root.side - root.dock;
+            height: root.height - Theme.bar - composer.height - 40px;
+            panels: root.panels;
+            runs: root.runs;
+            chips: root.chips;
+            shapes: root.shapes;
+            thumbs: root.thumbs;
+            content: root.content-height;
+            position: root.scroll;
+            copied-block: root.copied-block;
+            empty: root.empty;
+            scrolled(delta) => { root.scrolled(delta); }
+            scroll-to(to) => { root.scroll-to(to); }
+            press(x, y) => { root.press(x, y); }
+            drag(x, y) => { root.drag(x, y); }
+            release => { root.release(); }
+            chip(block, button) => { root.chip(block, button); }
+        }
+
+        composer := Composer {
+            x: view.x + (view.width - self.width) / 2;
+            y: root.height - self.height - 32px;
+            width: min(view.width - 32px, 752px);
+            busy: root.busy;
+            model-name: root.model-name;
+            in-cloud: root.model-in-cloud;
+            mode: root.mode;
+            mode-color: root.mode-color;
+            mode-open: root.mode-open;
+            effort: root.effort;
+            attached: root.attached;
+            typed(text) => { root.typed(text); }
+            waiting: root.waiting;
+            take-back => { root.take-back(); }
+            remove-attached(at) => { root.remove-attached(at); }
+            unfold-pasted(at) => { root.unfold-pasted(at); }
+            folder: root.folder;
+            folder-path: root.folder-path;
+            folder-known: root.folder-known;
+            folder-can-change: root.folder-can-change;
+            change-folder => { root.change-folder(); }
+            send(text) => { root.send(text); }
+            stop => { root.stop(); }
+        }
+        StatusLine {
+            x: composer.x;
+            y: root.height - 25px;
+            width: composer.width;
+            text: root.status;
+        }
+
+        brain := BrainPanel {
+            x: BrainView.large || root.narrow ? root.side + 8px : root.width - root.dock;
+            y: Theme.bar;
+            width: BrainView.large || root.narrow ? root.width - root.side - 16px : root.dock - 8px;
+            height: root.height - Theme.bar - 8px;
+        }
+
+        TitleBar {
+            x: 0; y: 0;
+            width: 100%;
+            title: root.chat-title;
+            side: root.side;
+            native-frame: root.native-frame;
+            is-maximized: root.is-maximized;
+            maximize-hover: root.maximize-hover;
+            toggle-sidebar => { root.sidebar-open = !root.sidebar-open; }
+            minimize => { root.minimize-window(); }
+            maximize => { root.maximize-window(); }
+            close => { root.close-window(); }
+        }
+
+        if OpenMenu.kind > 0: MenuLayer {
+            box-x: composer.x;
+            box-y: composer.y;
+            box-width: composer.width;
+        }
+        if OpenMenu.kind == 4: WindowMenu { }
+        Layers { logo: root.logo; version: root.version; }
+        TipLayer { }
+    }
+}

@@ -1,0 +1,28 @@
+// What lies above the whole window.
+
+import { Viewer, ViewerLayer } from "viewer.slint";
+import { ProjectSettings, ProjectSettingsLayer } from "project_settings.slint";
+import { SettingsPage, SettingsLayer } from "settings/shell.slint";
+import { ModelSettings, ModelSetting, SettingKind } from "settings/model.slint";
+import { CloudList, CloudLine } from "settings/cloud.slint";
+import { AppearanceSettings } from "settings/appearance.slint";
+import { NotificationSettings } from "settings/notifications.slint";
+import { ResultSettings } from "settings/results.slint";
+import { AdvancedSettings } from "settings/advanced.slint";
+
+import { CloudSettings, CloudSettingsLayer, FoundModel } from "cloud_settings.slint";
+
+import { About, AboutLayer, Credit } from "about.slint";
+
+export { About, Credit, Viewer, ProjectSettings, CloudSettings, FoundModel, SettingsPage }
+export { ModelSettings, ModelSetting, SettingKind, CloudList, CloudLine, AppearanceSettings, NotificationSettings, ResultSettings, AdvancedSettings }
+
+export component Layers inherits Rectangle {
+    in property <image> logo;
+    in property <string> version;
+    if ProjectSettings.shown: ProjectSettingsLayer { }
+    if SettingsPage.shown: SettingsLayer { }
+    if CloudSettings.shown: CloudSettingsLayer { }
+    if About.shown: AboutLayer { logo: root.logo; version: root.version; }
+    if Viewer.shown: ViewerLayer { y: Viewer.top; height: root.height - self.y; }
+}

@@ -1,0 +1,162 @@
+// The visible part of a chat. The text is laid out in Rust.
+
+import { ForgeView, ForgeScreen } from "forge.slint";
+import { MessageBar, MessageBarLayer } from "message_bar.slint";
+import { Pulse, PulseGrid } from "pulse.slint";
+import { Viewer } from "viewer.slint";
+import { Theme, Icon, ScrollBar } from "widgets.slint";
+
+export struct TextRun {
+    x: length, y: length,
+    text: string, family: string,
+    size: length, weight: int, italic: bool,
+    color: color,
+}
+
+export struct Panel {
+    x: length, y: length, w: length, h: length,
+    radius: length, fill: color, border: color,
+}
+
+// Clickable spot inside the conversation. Icons: 0 and 1 a fold before the text, 3 and 4 a fold
+// after it (closed, open), 2 only the label. Styles: 0 quiet, 1 main button, 2 other button.
+export struct Chip {
+    x: length, y: length, w: length, h: length,
+    icon: int, label: string, block: int, button: int, style: int,
+}
+
+// A small drawing of 14 by 14, such as a check mark.
+export { Pulse, MessageBar }
+
+export struct Shape {
+    x: length, y: length, commands: string, color: color,
+}
+
+// A picture in a message.
+export struct Thumb {
+    x: length, y: length, w: length, h: length, image: image, name: string,
+}
+
+export component Conversation inherits Rectangle {
+    in property <[Panel]> panels;
+    in property <[TextRun]> runs;
+    in property <[Chip]> chips;
+    in property <[Shape]> shapes;
+    in property <[Thumb]> thumbs;
+    in property <length> content;
+    in property <length> position;
+    in property <int> copied-block;
+    in property <bool> empty;
+    callback scrolled(length);
+    callback scroll-to(length);
+    callback press(length, length);
+    callback drag(length, length);
+    callback release;
+    callback chip(int, int);
+
+    clip: true;
+
+    // Around everything else, so that it knows where the mouse is also above a button.
+    touch := TouchArea {
+        property <length> above: self.has-hover && !self.pressed ? self.mouse-y : -1px;
+        changed above => { MessageBar.hover(self.above); }
+        mouse-cursor: root.empty ? default : text;
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                root.press(self.mouse-x, self.mouse-y);
+            }
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                root.release();
+            }
+        }
+        moved => { root.drag(self.mouse-x, self.mouse-y); }
+        scroll-event(event) => { root.scrolled(-event.delta-y); accept }
+
+        if !root.empty: Rectangle {
+            y: -root.position;
+            width: 100%;
+            height: root.content;
+            for panel in root.panels: Rectangle {
+                x: panel.x; y: panel.y; width: panel.w; height: panel.h;
+                background: panel.fill;
+                border-radius: panel.radius;
+                border-color: panel.border;
+                border-width: panel.border == panel.fill ? 0px : 1px;
+            }
+            for run in root.runs: Text {
+                x: run.x; y: run.y;
+                text: run.text;
+                font-family: run.family;
+                font-size: run.size;
+                font-weight: run.weight;
+                font-italic: run.italic;
+                color: run.color;
+            }
+            for thumb in root.thumbs: Rectangle {
+                x: thumb.x; y: thumb.y; width: thumb.w; height: thumb.h;
+                border-radius: 10px;
+                clip: true;
+                Image { width: 100%; height: 100%; source: thumb.image; }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Viewer.open-saved(thumb.name); }
+                    scroll-event(event) => { root.scrolled(-event.delta-y); accept }
+                }
+            }
+            if Pulse.shown: PulseGrid { }
+            for shape in root.shapes: Icon {
+                x: shape.x; y: shape.y;
+                width: 14px; height: 14px;
+                shape: shape.commands;
+                stroke: shape.color;
+            }
+            for chip in root.chips: Rectangle {
+                x: chip.x; y: chip.y; width: chip.w; height: chip.h;
+                border-radius: 7px;
+                border-width: chip.style == 2 ? 1px : 0px;
+                border-color: Theme.line;
+                background: chip.style == 1
+                    ? (chip-area.has-hover ? Theme.accent-hover : Theme.accent)
+                    : chip-area.has-hover ? Theme.hover : transparent;
+                if chip.icon < 2: Icon {
+                    x: 4px;
+                    shape: chip.icon == 0 ? "M 6 4 L 10 8 L 6 12" : "M 4 6 L 8 10 L 12 6";
+                }
+                if chip.icon > 2: Icon {
+                    x: parent.width - 24px;
+                    width: 13px; height: 13px;
+                    shape: chip.icon == 3 ? "M 6 4 L 10 8 L 6 12" : "M 4 6 L 8 10 L 12 6";
+                }
+                if chip.icon == 2: Text {
+                    text: chip.style == 0 && root.copied-block == chip.block ? "Copied" : chip.label;
+                    color: chip.style == 1 ? Theme.on-accent
+                        : chip.style == 2 || chip-area.has-hover ? Theme.text : Theme.muted;
+                    font-size: chip.style == 0 ? 12px : 13px;
+                    font-weight: chip.style == 0 ? 400 : 500;
+                }
+                chip-area := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.chip(chip.block, chip.button); }
+                    scroll-event(event) => { root.scrolled(-event.delta-y); accept }
+                }
+            }
+        }
+        MessageBarLayer { }
+    }
+
+    if root.empty && ForgeView.shown: ForgeScreen { }
+    if root.empty && !ForgeView.shown: Text {
+        text: "What are we working on?";
+        y: parent.height * 0.42;
+        color: Theme.text;
+        font-size: 28px;
+    }
+
+    if root.content > root.height && !root.empty: ScrollBar {
+        x: parent.width - 10px;
+        content: root.content;
+        view: root.height;
+        position: root.position;
+        scroll-to(to) => { root.scroll-to(to); }
+    }
+}

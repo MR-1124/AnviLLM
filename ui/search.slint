@@ -1,0 +1,72 @@
+// The search field in the sidebar.
+
+import { Theme, Icon } from "widgets.slint";
+import { Tip } from "tip.slint";
+
+export component SearchField inherits Rectangle {
+    // Set to true to move the keys here.
+    in-out property <bool> wanted;
+    // Each change empties the field.
+    in property <int> clears;
+    in-out property <bool> searching;
+    callback search(string);
+
+    height: 34px;
+    changed wanted => { if (self.wanted) { input.focus(); } }
+    // The sidebar was closed before, and an old search went with it.
+    init => {
+        root.search("");
+        if (self.wanted) {
+            input.focus();
+            root.searching = true;
+            root.wanted = false;
+        }
+    }
+    changed clears => { input.text = ""; }
+    Rectangle {
+        y: 2px;
+        height: 32px;
+        border-radius: 8px;
+        background: input.has-focus || input.text != "" ? Theme.selected
+            : area.has-hover ? Theme.hover : transparent;
+        area := TouchArea { mouse-cursor: text; clicked => { input.focus(); } }
+        Icon {
+            x: 10px;
+            shape: "M 11.8 7.2 A 4.6 4.6 0 1 1 2.6 7.2 A 4.6 4.6 0 1 1 11.8 7.2 M 10.6 10.6 L 13.8 13.8";
+        }
+        input := TextInput {
+            x: 35px;
+            width: parent.width - 66px;
+            height: 100%;
+            color: Theme.text;
+            font-size: 13.5px;
+            single-line: true;
+            vertical-alignment: center;
+            text-cursor-width: 1.5px;
+            selection-background-color: Theme.selection;
+            selection-foreground-color: Theme.text;
+            changed has-focus => { root.searching = self.has-focus; root.wanted = false; }
+            edited => { root.search(self.text); }
+        }
+        if input.text == "" && input.preedit-text == "": Text {
+            x: 35px;
+            height: 100%;
+            text: "Search";
+            color: input.has-focus ? Theme.muted : Theme.soft;
+            font-size: 13.5px;
+            vertical-alignment: center;
+        }
+        if input.text != "": clear := TouchArea {
+            x: parent.width - 28px;
+            width: 24px;
+            mouse-cursor: pointer;
+            clicked => { input.text = ""; root.search(""); }
+            Icon {
+                width: 13px; height: 13px;
+                shape: "M 4.5 4.5 L 11.5 11.5 M 11.5 4.5 L 4.5 11.5";
+                stroke: clear.has-hover ? Theme.text : Theme.muted;
+            }
+            Tip { text: "Clear the search"; keys: "Esc"; hot: clear.has-hover; }
+        }
+    }
+}

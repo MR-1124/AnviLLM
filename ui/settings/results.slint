@@ -1,0 +1,30 @@
+// What happens with finished work. Connected in `src/settings/results.rs`.
+
+import { Heading, SettingLine, Choice, Scroller } from "controls.slint";
+
+export global ResultSettings {
+    in property <[string]> choices;
+    in property <string> opening;
+    callback pick(string);
+}
+
+export component ResultSection inherits Scroller {
+    content-height: lines.preferred-height;
+    lines := VerticalLayout {
+        y: 0px;
+        width: 100%;
+        height: self.preferred-height;
+        padding-left: 22px;
+        padding-right: 22px;
+        Heading { text: "Results"; }
+        SettingLine {
+            title: "Open results";
+            about: "The model can open a page, picture, PDF or text in your computer's default program. Auto: by itself when the whole answer is done. Ask: after you allow it. Off: it doesn't know that it could. Programs and scripts always ask.";
+            Choice {
+                choices: ResultSettings.choices;
+                value: ResultSettings.opening;
+                chosen(name) => { ResultSettings.pick(name); }
+            }
+        }
+    }
+}

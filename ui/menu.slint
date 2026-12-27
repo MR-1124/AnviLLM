@@ -1,0 +1,123 @@
+// One menu for commands, the plus, the model and the window. Its lines come from Rust.
+
+import { Theme, Icon, CloudIcon } from "widgets.slint";
+
+export struct MenuRow { text: string, hint: string, checked: bool, cloud: bool, active: bool, heading: bool }
+
+// The menus of the lines in the sidebar, and new names for chats.
+export global SideMenu {
+    // Where the menu goes: below the button that opened it.
+    in-out property <length> top;
+    callback open-project(int);
+    callback open-chat(int);
+    callback start-rename(int);
+    callback rename(string);
+}
+
+// The open menu, set by `src/menus/`.
+export global OpenMenu {
+    // 0 none, 1 commands, 2 the plus, 3 the model, 4 the window, 5 its shortcuts, 6 a line in the
+    // sidebar, 7 the numbers behind the ring, 8 the question before a chat goes to the cloud,
+    // 9 when tools ask.
+    in property <int> kind;
+    in property <[MenuRow]> rows;
+    in property <int> at;
+    // The second menu, beside the window's own.
+    in property <[MenuRow]> side-rows;
+    in property <int> side-at: -1;
+    callback open-group(int);
+    callback point-side(int);
+    callback choose-side(int);
+    callback open-add;
+    callback open-model;
+    callback open-mode;
+    callback open-window;
+    callback close;
+    callback choose(int);
+    callback point(int);
+}
+
+export component Menu inherits Rectangle {
+    in property <[MenuRow]> rows;
+    in property <int> at;
+    // Commands have their explanation in a column, not at the end.
+    in property <bool> columns;
+    callback choose(int);
+    callback point(int);
+
+    height: list.preferred-height;
+    background: Theme.menu;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.menu-line;
+    // Keeps clicks between the lines from closing the menu.
+    TouchArea { }
+    list := VerticalLayout {
+        width: 100%;
+        padding: 6px;
+        for row[index] in root.rows: Rectangle {
+            height: row.heading ? 27px : row.active ? 32px : 27px;
+            border-radius: 8px;
+            background: row.active && index == root.at ? Theme.hover : transparent;
+            if row.cloud: CloudIcon { x: 10px; width: 15px; height: 15px; }
+            Text {
+                x: row.cloud ? 32px : 11px;
+                width: root.columns ? 96px : parent.width - self.x - 11px;
+                height: 100%;
+                text: row.text;
+                color: row.heading ? Theme.muted : Theme.text;
+                font-size: row.heading ? 11.5px : 13.5px;
+                font-weight: row.heading ? 500 : 400;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                x: root.columns ? 107px : 11px;
+                width: parent.width - self.x - (row.checked ? 36px : 12px);
+                height: 100%;
+                text: row.hint;
+                color: Theme.muted;
+                font-size: 12.5px;
+                horizontal-alignment: root.columns ? left : right;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if row.checked: Icon {
+                x: parent.width - 27px;
+                shape: "M 3.5 8.5 L 6.5 11.5 L 12.5 5";
+                stroke: Theme.accent-text;
+            }
+            area := TouchArea {
+                enabled: row.active;
+                mouse-cursor: row.active ? pointer : default;
+                changed has-hover => { if (self.has-hover) { root.point(index); } }
+                clicked => { root.choose(index); }
+            }
+        }
+    }
+}
+
+// Puts the open menu in its place: above the message box, or beside the sidebar. The window's own is in
+// `window_menu.slint`.
+export component MenuLayer inherits Rectangle {
+    in property <length> box-x;
+    in property <length> box-y;
+    in property <length> box-width;
+
+    // Commands leave the rest of the window alone while the user types.
+    if OpenMenu.kind != 1: TouchArea {
+        clicked => { OpenMenu.close(); }
+        scroll-event(event) => { accept }
+    }
+    if OpenMenu.kind != 4: Menu {
+        property <bool> top: OpenMenu.kind == 5 || OpenMenu.kind == 6;
+        x: self.top ? 8px : OpenMenu.kind == 3 || OpenMenu.kind == 7 ? root.box-x + root.box-width - self.width : root.box-x;
+        y: OpenMenu.kind == 6 ? min(SideMenu.top, root.height - self.height - 8px) : self.top ? Theme.bar : max(8px, root.box-y - self.height - 8px);
+        width: OpenMenu.kind == 1 || OpenMenu.kind == 8 ? min(root.box-width, 440px) : OpenMenu.kind >= 5 ? 330px : OpenMenu.kind == 3 ? 310px : 290px;
+        rows: OpenMenu.rows;
+        at: OpenMenu.at;
+        columns: OpenMenu.kind == 1;
+        choose(at) => { OpenMenu.choose(at); }
+        point(at) => { OpenMenu.point(at); }
+    }
+}

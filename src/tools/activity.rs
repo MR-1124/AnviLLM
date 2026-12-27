@@ -1,0 +1,210 @@
+//! Follows the calls of one reply: waiting, asked about, running, finished.
+
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use super::catalog::REACT;
+use super::diff::Line;
+use super::parse::Broken;
+use super::path::refuse;
+use super::{Approvals, Call, Outcome, ToolRunner, Undo, MAX_CALLS};
+
+/// What the model reads after a call that did not run.
+pub const DENIED: &str = "The user did not allow this. Do not send it again.";
+pub const NO_FOLDER: &str = "This project has no folder yet. Ask the user to choose one.";
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum State {
+    Waiting,
+    /// The user has to allow it.
+    Asking,
+    Running,
+    Done,
+    Failed,
+    Denied,
+    Stopped,
+}
+
+impl State {
+    pub fn ended(self) -> bool {
+        !matches!(self, Self::Waiting | Self::Asking | Self::Running)
+    }
+}
+
+#[derive(Clone)]
+pub struct Activity {
+    pub call: Result<Call, Broken>,
+    pub state: State,
+    /// What the model gets to read. Empty until the call has ended.
+    pub result: String,
+    /// Changes to a file: planned ones while asking, else what was done.
+    pub changes: Vec<Line>,
+    /// For a change that can be taken back.
+    pub undo: Option<Undo>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Progress {
+    Working,
+    Asking,
+    /// Every call has a result.
+    Finished,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Answer {
+    Allow,
+    AllowForChat,
+    Deny,
+}
+
+impl Activity {
+    pub fn new(call: Result<Call, Broken>) -> Self {
+        Self { call, state: State::Waiting, result: String::new(), changes: Vec::new(), undo: None }
+    }
+
+    /// One line for the chat: "Read src/main.rs".
+    pub fn label(&self) -> String {
+        let Ok(call) = &self.call else {
+            return "Broken call, sent back to the model".to_owned();
+        };
+        let (tool, subject) = (call.tool, call.subject());
+        match self.state {
+            State::Waiting | State::Running => format!("{} {subject}", tool.doing),
+            State::Asking => format!("AnviLLM wants to {} {}", tool.wish, call.whole_subject()),
+            State::Done => format!("{} {subject}", tool.done),
+            State::Failed => format!("{} {subject}", tool.failed),
+            State::Denied => format!("Not allowed to {} {subject}", tool.wish),
+            State::Stopped => format!("Stopped before it could {} {subject}", tool.wish),
+        }
+    }
+
+    pub fn changes_files(&self) -> bool {
+        self.call.as_ref().is_ok_and(|call| call.tool.changes_files)
+    }
+
+    /// The emoji, when this is a reaction to the user's message.
+    pub fn reaction(&self) -> Option<&str> {
+        let call = self.call.as_ref().ok().filter(|call| call.tool.name == REACT)?;
+        call.get("emoji").map(str::trim)
+    }
+
+    fn end(&mut self, state: State, result: &str) {
+        self.state = state;
+        self.result = result.to_owned();
+    }
+
+    fn finish(&mut self, outcome: Outcome) {
+        self.end(if outcome.worked { State::Done } else { State::Failed }, &outcome.for_model);
+        self.changes = outcome.changes;
+        self.undo = outcome.undo;
+    }
+}
+
+/// Take the calls one step further, in order and one at a time. Never waits. Without a folder,
+/// no tool can run.
+pub fn advance(
+    calls: &mut [Activity],
+    approvals: &Approvals,
+    folder: Option<&Path>,
+    runner: &mut dyn ToolRunner,
+) -> Progress {
+    for (index, activity) in calls.iter_mut().enumerate() {
+        match activity.state {
+            State::Asking => return Progress::Asking,
+            State::Running => match runner.poll() {
+                Some(outcome) => activity.finish(outcome),
+                None => return Progress::Working,
+            },
+            State::Waiting => {}
+            _ => continue,
+        }
+        if activity.state != State::Waiting {
+            continue;
+        }
+        let call = match &activity.call {
+            _ if index >= MAX_CALLS => {
+                activity.end(State::Failed, "Too many calls in one reply. Send this one again.");
+                continue;
+            }
+            Err(Broken(message)) => {
+                let message = message.clone();
+                activity.end(State::Failed, &message);
+                continue;
+            }
+            Ok(call) if call.tool.name == REACT => {
+                activity.end(State::Done, "Shown.");
+                continue;
+            }
+            Ok(call) => call,
+        };
+        let Some(folder) = folder else {
+            activity.end(State::Failed, NO_FOLDER);
+            continue;
+        };
+        if let Some(reason) = refuse(call) {
+            activity.end(State::Failed, &reason);
+            continue;
+        }
+        if !approvals.may_run(call) {
+            match runner.preview(call, folder) {
+                Ok(changes) => activity.changes = changes,
+                Err(reason) => {
+                    activity.end(State::Failed, &reason);
+                    continue;
+                }
+            }
+            activity.state = State::Asking;
+            return Progress::Asking;
+        }
+        runner.start(call, folder);
+        activity.state = State::Running;
+        return Progress::Working;
+    }
+    Progress::Finished
+}
+
+/// The user's answer to the call that is being asked about.
+pub fn answer(
+    calls: &mut [Activity],
+    answer: Answer,
+    approvals: &mut Approvals,
+    folder: Option<&Path>,
+    runner: &mut dyn ToolRunner,
+) {
+    let Some(activity) = calls.iter_mut().find(|activity| activity.state == State::Asking) else {
+        return;
+    };
+    let (Ok(call), Some(folder)) = (&activity.call, folder) else {
+        return;
+    };
+    if answer == Answer::Deny {
+        activity.changes.clear();
+        activity.end(State::Denied, DENIED);
+        return;
+    }
+    if answer == Answer::AllowForChat {
+        approvals.allow_for_chat(call);
+    }
+    runner.start(call, folder);
+    activity.state = State::Running;
+}
+
+/// Give up on everything that has not ended.
+pub fn stop(calls: &mut [Activity], runner: &mut dyn ToolRunner) {
+    for activity in calls {
+        match activity.state {
+            State::Running => runner.cancel(),
+            State::Waiting | State::Asking => activity.changes.clear(),
+            _ => continue,
+        }
+        activity.end(State::Stopped, "The user stopped this.");
+    }
+}
+
+/// Whether the model has to go on after these calls. A reaction beside a written answer needs
+/// nothing more.
+pub fn needs_answer(calls: &[Activity], text: &str) -> bool {
+    text.trim().is_empty() || calls.iter().any(|activity| activity.reaction().is_none())
+}

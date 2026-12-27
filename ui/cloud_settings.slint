@@ -1,0 +1,168 @@
+// The settings of a cloud model, in the middle of the window. Connected in `src/cloud/settings.rs`.
+
+import { Theme } from "widgets.slint";
+import { Label, Button, Field, Check, Dialog } from "form.slint";
+
+export struct FoundModel { name: string, id: string }
+
+export global CloudSettings {
+    in property <bool> shown;
+    // The model was added before.
+    in property <bool> known;
+    in-out property <string> address;
+    in-out property <string> key;
+    // A key for this address is in Windows' store already.
+    in property <bool> has-key;
+    in-out property <string> model;
+    in property <[FoundModel]> found;
+    in-out property <bool> pictures;
+    in-out property <bool> private;
+    in property <bool> can-be-private;
+    // What went wrong, or what it is doing.
+    in property <string> message;
+    in property <bool> asking;
+    callback address-edited;
+    // The address is on this computer.
+    in property <bool> here;
+    callback model-edited;
+    callback find;
+    // An answer has arrived on another thread.
+    callback found-ready;
+    callback pick(int);
+    callback save;
+    callback cancel;
+}
+
+export component CloudSettingsLayer inherits Dialog {
+    wanted-height: 560px;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 5px;
+        Text {
+            text: !CloudSettings.known ? "Add a cloud model or local engine" : CloudSettings.here ? "Local engine" : "Cloud model";
+            color: Theme.text;
+            font-size: 18px;
+            font-weight: 600;
+        }
+        Text {
+            text: CloudSettings.here ? "It runs on this computer. Your chat and the files it reads go to that engine."
+                : "While you use it, your chat and the files it reads leave this computer.";
+            color: CloudSettings.here ? Theme.muted : Theme.cloud;
+            font-size: 12.5px;
+            wrap: word-wrap;
+        }
+        Rectangle { height: 3px; }
+        Label { text: "Address of the service"; }
+        address := Field {
+            text <=> CloudSettings.address;
+            hint: "Such as https://example.com/v1 or http://localhost:8080/v1";
+            edited => { CloudSettings.address-edited(); }
+        }
+        Rectangle { height: 3px; }
+        Label { text: "Your key"; }
+        HorizontalLayout {
+            spacing: 10px;
+            key := Field {
+                secret: true;
+                horizontal-stretch: 1;
+                text <=> CloudSettings.key;
+                hint: CloudSettings.has-key ? "Saved in Windows. Type a new one to change it" : "Kept in Windows' own store for passwords";
+            }
+            VerticalLayout {
+                alignment: center;
+                Button {
+                    text: CloudSettings.asking ? "Asking" : "Find models";
+                    enabled: !CloudSettings.asking;
+                    clicked => { CloudSettings.find(); }
+                }
+            }
+        }
+        Rectangle { height: 3px; }
+        Label { text: "Model"; }
+        Field {
+            text <=> CloudSettings.model;
+            hint: "The name of a model, or part of it to search";
+            edited => { CloudSettings.model-edited(); }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 34px;
+            border-radius: 9px;
+            background: Theme.sidebar;
+            clip: true;
+            if CloudSettings.found.length == 0: Text {
+                width: parent.width - 30px;
+                text: "Press Find models to see what the service has.";
+                color: Theme.faint;
+                font-size: 12.5px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            list := Flickable {
+                content-height: CloudSettings.found.length * 30px + 8px;
+                for model[at] in CloudSettings.found: Rectangle {
+                    x: 4px;
+                    y: 4px + at * 30px;
+                    width: list.width - 8px;
+                    height: 30px;
+                    border-radius: 7px;
+                    background: model.id == CloudSettings.model ? Theme.selected : area.has-hover ? Theme.hover : transparent;
+                    name := Text {
+                        x: 9px;
+                        width: min(self.preferred-width, parent.width * 0.5);
+                        height: 100%;
+                        text: model.name;
+                        color: Theme.text;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Text {
+                        x: name.x + name.width + 12px;
+                        width: parent.width - self.x - 9px;
+                        height: 100%;
+                        text: model.id;
+                        color: Theme.muted;
+                        font-size: 12px;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    area := TouchArea { clicked => { CloudSettings.pick(at); } }
+                }
+            }
+        }
+        Rectangle { height: 2px; }
+        Check { text: "It can look at pictures"; on <=> CloudSettings.pictures; }
+        if CloudSettings.can-be-private: Check {
+            text: "Only providers that keep nothing and don't train on it";
+            on <=> CloudSettings.private;
+        }
+        Rectangle { height: 3px; }
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: CloudSettings.message;
+                color: Theme.muted;
+                font-size: 12px;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+            Button { text: "Cancel"; clicked => { CloudSettings.cancel(); } }
+            Button {
+                text: CloudSettings.known ? "Save" : "Add and use";
+                main: true;
+                enabled: !CloudSettings.asking && CloudSettings.model != "" && CloudSettings.address != "";
+                clicked => { CloudSettings.save(); }
+            }
+        }
+    }
+    init => {
+        if (CloudSettings.address == "") {
+            address.start();
+        } else {
+            key.start();
+        }
+    }
+}

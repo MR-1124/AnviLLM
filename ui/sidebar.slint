@@ -1,0 +1,191 @@
+// The app name, projects and chats.
+
+import { Theme, Icon, SideRow, ScrollBar } from "widgets.slint";
+import { SideMenu } from "menu.slint";
+import { SearchField } from "search.slint";
+import { Tune, TuneButton } from "tune.slint";
+import { Tip } from "tip.slint";
+
+// One line in the sidebar. Kinds: 0 section title (id 1 can add a project), 1 project, 2 chat.
+export struct SideItem {
+    y: length, kind: int, text: string, id: int,
+    open: bool, nested: bool, current: bool, confirm: bool, renaming: bool,
+}
+
+// Only the lines on screen. Set by `src/side_panel.rs`.
+export global Side {
+    in property <[SideItem]> items;
+    in property <length> content;
+    in property <length> position;
+    callback new-chat;
+    callback open-chat(int);
+    callback toggle-project(int);
+    callback new-chat-in(int);
+    callback new-project;
+    callback delete-chat(int);
+    callback scrolled(length);
+    callback scroll-to(length);
+}
+
+// The new name of a chat. Enter or a click elsewhere takes it, Esc leaves the old one.
+component NameField inherits Rectangle {
+    in property <string> text;
+    y: 1px;
+    height: 32px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.focus;
+    background: Theme.raised;
+    clip: true;
+    input := TextInput {
+        x: 9px;
+        width: parent.width - 18px;
+        height: 100%;
+        text: root.text;
+        color: Theme.text;
+        font-size: 13.5px;
+        single-line: true;
+        vertical-alignment: center;
+        text-cursor-width: 1.5px;
+        selection-background-color: Theme.selection;
+        selection-foreground-color: Theme.text;
+        init => { self.focus(); self.select-all(); }
+        accepted => { SideMenu.rename(self.text); }
+        changed has-focus => { if (!self.has-focus) { SideMenu.rename(self.text); } }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <string> version;
+    in property <length> view;
+    in property <image> logo;
+    in-out property <bool> search-wanted;
+    in property <int> clears;
+    in-out property <bool> searching;
+    callback search(string);
+
+    background: Theme.sidebar;
+    VerticalLayout {
+        padding: 8px;
+        padding-top: Theme.bar + 6px;
+        alignment: start;
+        HorizontalLayout {
+            height: 40px;
+            Rectangle {
+                // The logo is 62 x 9 pixels. Each becomes a whole number of the screen's, on whole
+                // places, so that all are sharp and equally big.
+                property <int> zoom: max(1, round(1.6px / 1phx));
+                Image {
+                    x: round(10px / 1phx) * 1phx;
+                    y: round((32px - self.height) / 2phx) * 1phx;
+                    width: parent.zoom * 62phx;
+                    height: parent.zoom * 9phx;
+                    source: root.logo;
+                    image-rendering: pixelated;
+                    image-fit: fill;
+                }
+            }
+        }
+        SideRow {
+            text: "New chat";
+            shape: "M 8 3 L 8 13 M 3 8 L 13 8";
+            shape-color: Theme.accent;
+            clicked => { Side.new-chat(); }
+        }
+        SearchField {
+            wanted <=> root.search-wanted;
+            clears: root.clears;
+            searching <=> root.searching;
+            search(text) => { root.search(text); }
+        }
+    }
+    list := Rectangle {
+        y: Theme.bar + 122px;
+        width: 100%;
+        height: root.view;
+        clip: true;
+        TouchArea { scroll-event(event) => { Side.scrolled(-event.delta-y); accept } }
+        for item in Side.items: Rectangle {
+            x: 8px;
+            y: item.y - Side.position;
+            width: parent.width - 18px;
+            height: 34px;
+            if item.kind == 0: Text {
+                x: 10px;
+                y: 13px;
+                text: item.text;
+                color: Theme.muted;
+                font-size: 11.5px;
+                font-weight: 500;
+            }
+            if item.kind == 0 && item.id == 1: add := TouchArea {
+                x: parent.width - 30px;
+                y: 6px;
+                width: 26px; height: 26px;
+                mouse-cursor: pointer;
+                clicked => { Side.new-project(); }
+                scroll-event(event) => { Side.scrolled(-event.delta-y); accept }
+                Rectangle {
+                    border-radius: 6px;
+                    background: add.has-hover ? Theme.hover : transparent;
+                    Icon {
+                        shape: "M 8 4 L 8 12 M 4 8 L 12 8";
+                        stroke: add.has-hover ? Theme.text : Theme.muted;
+                    }
+                    Tip { text: "New project"; hot: add.has-hover; }
+                }
+            }
+            if item.renaming: NameField {
+                x: item.nested ? 37px : 0px;
+                width: parent.width - self.x;
+                text: item.text;
+            }
+            if item.kind != 0 && !item.renaming: SideRow {
+                y: 1px;
+                text: item.text;
+                current: item.current;
+                indent: item.nested ? 47px : 10px;
+                extra: item.kind == 1 ? "M 8 4 L 8 12 M 4 8 L 12 8"
+                    : "M 3.5 5 L 12.5 5 M 6.5 5 L 6.5 3.5 L 9.5 3.5 L 9.5 5 M 4.8 5 L 5.4 13 L 10.6 13 L 11.2 5";
+                extra-tip: item.kind == 1 ? "New chat in this project" : item.confirm ? "Press again to delete it for good" : "Delete this chat";
+                has-settings: item.kind == 1;
+                more-tip: item.kind == 1 ? "Settings of this project" : "Rename or delete";
+                more-clicked(y) => {
+                    SideMenu.top = y + 4px;
+                    if (item.kind == 1) { SideMenu.open-project(item.id); } else { SideMenu.open-chat(item.id); }
+                }
+                double-clicked => { if (item.kind == 2) { SideMenu.start-rename(item.id); } }
+                warn: item.confirm;
+                shape: item.kind != 1 ? ""
+                    : item.open ? "M 2 12.5 L 2 4 L 6.2 4 L 7.8 5.8 L 13 5.8 L 13 7.8 M 2 12.5 L 4.2 7.8 L 15 7.8 L 12.8 12.5 Z"
+                    : "M 2 12.5 L 2 4 L 6.2 4 L 7.8 5.8 L 14 5.8 L 14 12.5 Z";
+                clicked => {
+                    if (item.kind == 1) { Side.toggle-project(item.id); } else { Side.open-chat(item.id); }
+                }
+                extra-clicked => {
+                    if (item.kind == 1) { Side.new-chat-in(item.id); } else { Side.delete-chat(item.id); }
+                }
+                scrolled(delta) => { Side.scrolled(delta); }
+            }
+        }
+        if Side.content > root.view: ScrollBar {
+            x: parent.width - 9px;
+            content: Side.content;
+            view: root.view;
+            position: Side.position;
+            scroll-to(to) => { Side.scroll-to(to); }
+        }
+    }
+    if Tune.in-sidebar: TuneButton {
+        x: 8px;
+        y: parent.height - 30px - Tune.room;
+        width: parent.width - 16px;
+    }
+    Text {
+        x: 18px;
+        y: parent.height - 24px;
+        text: root.version;
+        color: Theme.faint;
+        font-size: 11px;
+    }
+}

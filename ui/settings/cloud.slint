@@ -1,0 +1,68 @@
+// The cloud models one has added. Connected in `src/settings/cloud.rs`.
+
+import { Theme } from "../widgets.slint";
+import { Button } from "../form.slint";
+import { Heading, SettingLine, Separator, Scroller } from "controls.slint";
+
+export struct CloudLine { name: string, about: string, used: bool }
+
+export global CloudList {
+    in property <[CloudLine]> models;
+    // Why nothing opens now.
+    in property <string> problem;
+    // The place in the list, or -1 for a new one.
+    callback edit(int);
+    callback delete(int);
+}
+
+export component CloudSection inherits Scroller {
+    // The place of the model that is only deleted after a second click.
+    property <int> asked: -1;
+    content-height: lines.preferred-height;
+    lines := VerticalLayout {
+        y: 0px;
+        width: 100%;
+        height: self.preferred-height;
+        padding-left: 22px;
+        padding-right: 22px;
+        Heading {
+            text: "Other models";
+            note: "With your own key at a service. Nothing leaves this computer until you pick one in the model's menu.";
+        }
+        for model[at] in CloudList.models: VerticalLayout {
+            SettingLine {
+                title: model.name;
+                about: root.asked == at ? "Delete it? Its key goes too, unless another model here uses the same service." : model.about;
+                badge: model.used ? "In use" : "";
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button {
+                        text: root.asked == at ? "Keep" : "Edit";
+                        clicked => {
+                            if (root.asked != at) { CloudList.edit(at); }
+                            root.asked = -1;
+                        }
+                    }
+                    Button {
+                        text: "Delete";
+                        tint: root.asked == at ? #e07a6c : Theme.text;
+                        clicked => {
+                            if (root.asked == at) {
+                                root.asked = -1;
+                                CloudList.delete(at);
+                            } else {
+                                root.asked = at;
+                            }
+                        }
+                    }
+                }
+            }
+            Separator { }
+        }
+        SettingLine {
+            title: CloudList.models.length == 0 ? "None yet" : "Another one";
+            problem: CloudList.problem;
+            Button { text: "Add"; clicked => { CloudList.edit(-1); } }
+        }
+    }
+}

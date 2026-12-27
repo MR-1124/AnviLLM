@@ -1,0 +1,54 @@
+// Nine small squares that show that the model works. They vanish and return one after another,
+// round and round.
+
+import { Theme } from "widgets.slint";
+
+// Set by `src/pulse.rs`.
+export global Pulse {
+    in property <bool> shown;
+    in property <bool> moves;
+    in property <length> left;
+    in property <length> top;
+    in property <string> words;
+}
+
+export component PulseGrid inherits Rectangle {
+    // One round has 18 steps of 130 ms, so every step starts one square. Each step redraws a part of
+    // the window, and this moves all the time that the model thinks.
+    property <int> step;
+    // In which order the squares go, from left to right and top to bottom.
+    property <[int]> order: [0, 1, 2, 7, 8, 3, 6, 5, 4];
+
+    // How much there is of a square: it stays, shrinks to nothing, stays away and returns.
+    pure function size-of(turn: int) -> float {
+        // Each one starts a step after the one before.
+        let at = Math.mod(root.step - turn + 18, 18);
+        return at < 8 ? 1 : at < 9 ? 0.5 : at < 17 ? 0 : 0.5;
+    }
+
+    x: Pulse.left;
+    y: Pulse.top;
+    width: 14px;
+    height: 14px;
+
+    Timer {
+        interval: 130ms;
+        running: Pulse.moves;
+        triggered => { root.step = Math.mod(root.step + 1, 18); }
+    }
+    for turn[at] in root.order: Rectangle {
+        property <float> part: root.size-of(turn);
+        x: Math.mod(at, 3) * 5px + (4px - self.width) / 2;
+        y: Math.floor(at / 3) * 5px + (4px - self.height) / 2;
+        width: 4px * self.part;
+        height: self.width;
+        background: Theme.accent.with-alpha(self.part);
+    }
+    if Pulse.words != "": Text {
+        x: 23px;
+        y: (parent.height - self.height) / 2;
+        text: Pulse.words;
+        color: Theme.muted;
+        font-size: 13px;
+    }
+}

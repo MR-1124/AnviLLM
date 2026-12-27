@@ -1,0 +1,65 @@
+// The ring in the message box: how full the model's context is.
+
+import { Theme } from "widgets.slint";
+
+// Set by `src/context.rs`.
+export global Context {
+    // From 0 to 1.
+    in property <float> part;
+    // The same in words.
+    in property <string> text;
+    // Show all numbers.
+    callback open;
+}
+
+export component ContextRing inherits Rectangle {
+    // A full circle has no direction, so it stops just before.
+    in property <bool> active;
+    property <angle> end: 360deg * clamp(Context.part, 0, 0.999);
+
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: root.active ? Theme.selected : area.has-hover ? Theme.hover : transparent;
+    Rectangle {
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        border-width: 2px;
+        border-color: #ffffff22;
+    }
+    if Context.part > 0: Path {
+        width: 14px;
+        height: 14px;
+        viewbox-width: 14;
+        viewbox-height: 14;
+        stroke: Theme.accent-text;
+        stroke-width: 2px;
+        stroke-line-cap: round;
+        MoveTo { x: 7; y: 1; }
+        ArcTo {
+            radius-x: 6;
+            radius-y: 6;
+            sweep: true;
+            large-arc: Context.part > 0.5;
+            x: 7 + 6 * sin(root.end);
+            y: 7 - 6 * cos(root.end);
+        }
+    }
+    area := TouchArea { mouse-cursor: pointer; clicked => { Context.open(); } }
+    if area.has-hover && !root.active: Rectangle {
+        x: parent.width - self.width + 44px;
+        y: -36px;
+        width: label.preferred-width + 24px;
+        height: 30px;
+        background: Theme.menu;
+        border-radius: 9px;
+        border-width: 1px;
+        border-color: Theme.menu-line;
+        label := Text {
+            text: Context.text;
+            color: Theme.text;
+            font-size: 12.5px;
+        }
+    }
+}

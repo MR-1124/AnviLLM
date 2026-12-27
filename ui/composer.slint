@@ -1,0 +1,237 @@
+// The message box.
+
+import { OpenMenu } from "menu.slint";
+import { Theme, Icon, IconButton } from "widgets.slint";
+import { Attachment, AttachmentCard } from "attachment.slint";
+import { Viewer } from "viewer.slint";
+import { MessageBar } from "message_bar.slint";
+import { Strip } from "strip.slint";
+import { ContextRing } from "context_ring.slint";
+import { ModelChip } from "model_chip.slint";
+import { SendButton } from "send_button.slint";
+import { Tip } from "tip.slint";
+
+export { Attachment }
+
+export component Composer inherits Rectangle {
+    in property <bool> busy;
+    in property <string> model-name;
+    // It does not run on this computer.
+    in property <bool> in-cloud;
+    in property <string> mode;
+    in property <color> mode-color;
+    in property <bool> mode-open;
+    in property <string> effort;
+    callback typed(string);
+
+    in property <[Attachment]> attached;
+    callback remove-attached(int);
+    callback unfold-pasted(int);
+    // The message that is sent when the reply is done.
+    in property <string> waiting;
+    callback take-back;
+    property <length> strip-height: root.waiting != "" || MessageBar.editing != "" ? 40px : 0px;
+    property <length> strip: root.strip-height + (root.attached.length > 0 ? 76px : 0px);
+
+    in property <string> folder;
+    in property <string> folder-path;
+    in property <bool> folder-known;
+    in property <bool> folder-can-change;
+    callback change-folder;
+    callback send(string);
+    callback stop;
+
+    public function put-text(text: string) {
+        input.text = text;
+        input.set-selection-offsets(100000, 100000);
+    }
+    public function focus-input() { input.focus(); }
+    public function input-text() -> string { return input.text; }
+    public function is-empty() -> bool { return input.text == ""; }
+    function submit() {
+        if ((input.text != "" || root.attached.length > 0)) {
+            // Emptied first, because a wrong command is put back.
+            let text = input.text;
+            input.text = "";
+            root.send(text);
+        }
+    }
+
+    height: clamp(input.preferred-height, 24px, 168px) + 62px + root.strip;
+    background: Theme.raised;
+    border-radius: 18px;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.focus : Theme.line;
+
+    TouchArea {
+        mouse-cursor: text;
+        clicked => { input.focus(); }
+    }
+    flick := Flickable {
+        x: 18px; y: 14px + root.strip;
+        width: parent.width - 36px;
+        height: parent.height - 62px - root.strip;
+        content-height: max(self.height, input.preferred-height);
+        interactive: false;
+        input := TextInput {
+            width: 100%;
+            height: max(self.preferred-height, flick.height);
+            single-line: false;
+            wrap: word-wrap;
+            color: Theme.text;
+            font-size: 15px;
+            text-cursor-width: 1.5px;
+            selection-background-color: Theme.selection;
+            selection-foreground-color: Theme.text;
+            edited => { root.typed(self.text); }
+            key-pressed(event) => {
+                if (event.text == Key.Return && !event.modifiers.shift) {
+                    root.submit();
+                    return accept;
+                }
+                reject
+            }
+            cursor-position-changed(at) => {
+                if (at.y + flick.content-y < 0px) {
+                    flick.content-y = -at.y;
+                } else if (at.y + 22px + flick.content-y > flick.height) {
+                    flick.content-y = flick.height - at.y - 22px;
+                }
+            }
+        }
+    }
+    if input.text == "" && input.preedit-text == "": Text {
+        x: 18px; y: 14px + root.strip;
+        width: parent.width - 36px;
+        text: root.in-cloud ? "Message " + root.model-name + " in the cloud" : "Message AnviLLM";
+        overflow: elide;
+        color: Theme.muted;
+        font-size: 15px;
+    }
+    IconButton {
+        x: 9px; y: parent.height - 40px;
+        active: OpenMenu.kind == 2;
+        shape: "M 8 3 L 8 13 M 3 8 L 13 8";
+        tip: "Add files, or see the commands";
+        clicked => { OpenMenu.open-add(); }
+    }
+    mode-chip := Rectangle {
+        x: 44px;
+        y: parent.height - 38px;
+        width: mode-text.preferred-width + 52px;
+        height: 26px;
+        border-radius: 8px;
+        background: root.mode-open ? Theme.warning : OpenMenu.kind == 9 ? Theme.selected : mode-area.has-hover ? Theme.hover : transparent;
+        // A shield: what the model may do without asking.
+        Icon {
+            x: 7px;
+            width: 15px; height: 15px;
+            shape: "M 8 1.8 L 13.2 3.7 L 13.2 7.6 C 13.2 11 11 13.2 8 14.4 C 5 13.2 2.8 11 2.8 7.6 L 2.8 3.7 Z M 8 5.4 L 8 8.3 M 8 10.6 L 8 10.7";
+            stroke: root.mode-color;
+        }
+        mode-text := Text {
+            x: 27px;
+            text: root.mode;
+            color: root.mode-color;
+            font-size: 12.5px;
+            font-weight: 500;
+        }
+        Icon {
+            x: parent.width - 20px;
+            width: 13px; height: 13px;
+            shape: OpenMenu.kind == 9 ? "M 4 10 L 8 6 L 12 10" : "M 4 6 L 8 10 L 12 6";
+        }
+        mode-area := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { OpenMenu.open-mode(); }
+        }
+        Tip { text: "What the model may do without asking"; keys: "Shift+Tab"; hot: mode-area.has-hover; }
+    }
+    folder-chip := Rectangle {
+        x: mode-chip.x + mode-chip.width + 2px;
+        y: mode-chip.y;
+        width: min(folder-text.preferred-width + 38px, max(0px, model-chip.x - self.x - 4px));
+        // Too narrow for a name.
+        visible: self.width > 60px;
+        height: 26px;
+        border-radius: 8px;
+        background: folder-area.has-hover && root.folder-can-change ? Theme.hover : transparent;
+        Icon {
+            x: 8px;
+            width: 14px; height: 14px;
+            shape: "M 2 12.5 L 2 4 L 6.2 4 L 7.8 5.8 L 14 5.8 L 14 12.5 Z";
+            stroke: root.folder-known ? Theme.muted : #d9a066;
+        }
+        folder-text := Text {
+            x: 28px;
+            width: parent.width - 36px;
+            text: folder-area.has-hover && root.folder-path != "" ? root.folder-path : root.folder;
+            color: root.folder-known ? Theme.muted : #d9a066;
+            font-size: 12.5px;
+            overflow: elide;
+        }
+        folder-area := TouchArea {
+            enabled: root.folder-can-change;
+            mouse-cursor: self.enabled ? pointer : default;
+            clicked => { root.change-folder(); }
+        }
+        Tip { text: "The folder the model works in. Click for another one"; hot: folder-area.has-hover; }
+    }
+    model-chip := ModelChip {
+        x: parent.width - self.width - 76px;
+        y: mode-chip.y;
+        name: root.model-name;
+        in-cloud: root.in-cloud;
+        effort: root.effort;
+        // It never covers the mode.
+        room: parent.width - mode-chip.x - mode-chip.width - 80px;
+    }
+    SendButton {
+        x: parent.width - self.width - 10px;
+        y: parent.height - self.height - 10px;
+        busy: root.busy;
+        written: input.text != "" || root.attached.length > 0;
+        send => { root.submit(); input.focus(); }
+        stop => { root.stop(); input.focus(); }
+    }
+    if root.waiting != "": Strip {
+        x: 10px; y: 10px;
+        width: parent.width - 20px;
+        text: "Next: " + root.waiting;
+        hint: "Click to edit";
+        clicked => { root.take-back(); }
+    }
+    // Never together with the one above: a reply is written then, and nothing can be edited.
+    if root.waiting == "" && MessageBar.editing != "": Strip {
+        x: 10px; y: 10px;
+        width: parent.width - 20px;
+        text: MessageBar.editing;
+        hint: "Cancel";
+        clicked => { MessageBar.cancel-edit(); }
+    }
+    if root.attached.length > 0: HorizontalLayout {
+        x: 14px; y: 12px + root.strip-height;
+        width: min(self.preferred-width, parent.width - 28px);
+        height: 66px;
+        spacing: 8px;
+        for item[at] in root.attached: AttachmentCard {
+            item: item;
+            remove => { root.remove-attached(at); }
+            open => { if (item.pasted) { root.unfold-pasted(at); } else { Viewer.open-attached(at); } }
+        }
+    }
+    // Last, so that its words are above everything else.
+    ContextRing {
+        active: OpenMenu.kind == 7;
+        x: parent.width - 73px;
+        y: mode-chip.y;
+    }
+}
+
+// Below the box: what the window is doing, or something the user should know.
+export component StatusLine inherits Text {
+    color: Theme.muted;
+    font-size: 11.5px;
+    horizontal-alignment: center;
+    overflow: elide;
+}

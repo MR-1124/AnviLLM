@@ -1,0 +1,68 @@
+// A picture or file that belongs to the message in the box.
+
+import { Theme, Icon } from "widgets.slint";
+import { Tip } from "tip.slint";
+
+// A picture, or the name of a text file or of a long text that was pasted.
+export struct Attachment { image: image, file: string, pasted: bool }
+
+export component AttachmentCard inherits Rectangle {
+    in property <Attachment> item;
+    callback remove;
+    callback open;
+    property <bool> is-file: root.item.file != "";
+
+    preferred-width: root.is-file ? 156px : 66px;
+    min-width: 66px;
+    border-radius: 9px;
+    clip: true;
+    background: Theme.card;
+
+    if !root.is-file: Image {
+        width: 100%; height: 100%;
+        source: root.item.image;
+        image-fit: cover;
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.open(); }
+        }
+    }
+    if root.item.pasted: TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
+    if root.item.pasted: Text {
+        x: 33px; y: 11px;
+        text: "Click to edit";
+        color: Theme.muted;
+        font-size: 11.5px;
+    }
+    if root.is-file: Icon {
+        x: 9px; y: 10px;
+        shape: "M 4 2 L 9.5 2 L 12.5 5 L 12.5 14 L 4 14 Z M 9.5 2 L 9.5 5 L 12.5 5";
+    }
+    if root.is-file: Text {
+        x: 11px; y: parent.height - 27px;
+        width: parent.width - 20px;
+        text: root.item.file;
+        color: Theme.text;
+        font-size: 12.5px;
+        overflow: elide;
+    }
+    Rectangle {
+        x: parent.width - 21px; y: 3px;
+        width: 18px; height: 18px;
+        border-radius: 9px;
+        background: remove-area.has-hover ? #000000d0 : #00000090;
+        Icon {
+            width: 12px; height: 12px;
+            shape: "M 4.5 4.5 L 11.5 11.5 M 11.5 4.5 L 4.5 11.5";
+            stroke: Theme.text;
+        }
+        remove-area := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.remove(); }
+        }
+        Tip { text: "Remove"; hot: remove-area.has-hover; }
+    }
+}

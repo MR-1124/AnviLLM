@@ -1,0 +1,138 @@
+// The parts of the windows with settings.
+
+import { Theme, Icon } from "widgets.slint";
+
+export component Label inherits Text {
+    color: Theme.muted;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <bool> main;
+    in property <bool> enabled: true;
+    in property <color> tint: Theme.text;
+    callback clicked;
+    width: label.preferred-width + 28px;
+    height: 32px;
+    border-radius: 8px;
+    border-width: root.main ? 0px : 1px;
+    border-color: Theme.line;
+    background: !root.main ? (area.has-hover ? Theme.hover : transparent)
+        : !root.enabled ? #ffffff12 : area.has-hover ? Theme.accent-hover : Theme.accent;
+    label := Text {
+        text: root.text;
+        color: !root.enabled ? Theme.muted : root.main ? Theme.on-accent : root.tint;
+        font-size: 13px;
+        font-weight: 500;
+    }
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Field inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <bool> lines;
+    // Shows dots in place of letters.
+    in property <bool> secret;
+    in property <string> hint;
+    callback edited;
+    public function start() { input.focus(); }
+    min-height: 34px;
+    max-height: root.lines ? 10000px : 34px;
+    border-radius: 9px;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.focus : Theme.line;
+    background: Theme.sidebar;
+    TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
+    flick := Flickable {
+        x: 11px;
+        y: root.lines ? 9px : 0px;
+        width: parent.width - 22px;
+        height: parent.height - 2 * self.y;
+        content-height: max(self.height, input.preferred-height);
+        input := TextInput {
+            width: 100%;
+            height: root.lines ? max(self.preferred-height, flick.height) : flick.height;
+            single-line: !root.lines;
+            input-type: root.secret ? InputType.password : InputType.text;
+            wrap: root.lines ? word-wrap : no-wrap;
+            vertical-alignment: root.lines ? top : center;
+            color: Theme.text;
+            font-size: 13.5px;
+            text-cursor-width: 1.5px;
+            selection-background-color: Theme.selection;
+            selection-foreground-color: Theme.text;
+            edited => { root.edited(); }
+            cursor-position-changed(at) => {
+                if (at.y + flick.content-y < 0px) {
+                    flick.content-y = -at.y;
+                } else if (at.y + 20px + flick.content-y > flick.height) {
+                    flick.content-y = flick.height - at.y - 20px;
+                }
+            }
+        }
+    }
+    if input.text == "" && input.preedit-text == "": Text {
+        x: 11px;
+        y: root.lines ? 9px : (parent.height - self.height) / 2;
+        width: parent.width - 22px;
+        text: root.hint;
+        wrap: word-wrap;
+        color: Theme.faint;
+        font-size: 13.5px;
+    }
+}
+
+// A switch with a line of text.
+export component Check inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> on;
+    height: 24px;
+    HorizontalLayout {
+        spacing: 9px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 17px; height: 17px;
+                border-radius: 5px;
+                border-width: root.on ? 0px : 1px;
+                border-color: Theme.focus;
+                background: root.on ? Theme.accent : area.has-hover ? Theme.hover : transparent;
+                if root.on: Icon { shape: "M 4 8.4 L 6.8 11 L 12 5.4"; stroke: Theme.on-accent; }
+            }
+        }
+        Text {
+            text: root.text;
+            color: Theme.soft;
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.on = !root.on; } }
+}
+
+// A box in the middle of the window. Nothing below it can be used meanwhile, and a click there
+// does not throw anything away.
+export component Dialog inherits Rectangle {
+    in property <length> wanted-width: 560px;
+    in property <length> wanted-height;
+    background: #14141399;
+    TouchArea { scroll-event(event) => { accept } }
+    Rectangle {
+        width: min(root.wanted-width, root.width - 32px);
+        height: min(root.wanted-height, root.height - Theme.bar - 24px);
+        y: max(Theme.bar + 8px, (root.height - self.height) / 2);
+        background: Theme.menu;
+        border-radius: 14px;
+        border-width: 1px;
+        border-color: Theme.menu-line;
+        @children
+    }
+}

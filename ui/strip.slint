@@ -1,0 +1,34 @@
+// A line at the top of the message box about the message in it, or the next one.
+
+import { Theme } from "widgets.slint";
+
+export component Strip inherits Rectangle {
+    in property <string> text;
+    in property <string> hint;
+    callback clicked;
+    height: 32px;
+    border-radius: 9px;
+    background: area.has-hover ? #ffffff18 : #ffffff0c;
+    Text {
+        x: 11px;
+        width: parent.width - hint-text.width - 34px;
+        height: 100%;
+        text: root.text;
+        color: Theme.text;
+        font-size: 13px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    hint-text := Text {
+        x: parent.width - self.width - 11px;
+        height: 100%;
+        text: root.hint;
+        color: Theme.muted;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

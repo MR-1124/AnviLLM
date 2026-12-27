@@ -1,0 +1,71 @@
+// The menu at the top left, with a second one beside it. Its lines come from `src/menus/window.rs`.
+
+import { Theme, Icon } from "widgets.slint";
+import { OpenMenu, Menu } from "menu.slint";
+
+export component WindowMenu inherits Rectangle {
+    // The group under the mouse. On its way to the open side menu the mouse may cross another one,
+    // so that one opens a moment later.
+    property <int> next: -1;
+    property <bool> open: OpenMenu.side-rows.length > 0;
+    Timer {
+        interval: 120ms;
+        running: root.next >= 0;
+        triggered => { OpenMenu.open-group(root.next); root.next = -1; }
+    }
+    groups := Rectangle {
+        x: 8px;
+        y: Theme.bar;
+        width: 158px;
+        height: list.preferred-height;
+        background: Theme.menu;
+        border-radius: 14px;
+        border-width: 1px;
+        border-color: Theme.menu-line;
+        TouchArea { }
+        list := VerticalLayout {
+            width: 100%;
+            padding: 8px;
+            for row[index] in OpenMenu.rows: Rectangle {
+                height: 35px;
+                border-radius: 9px;
+                background: index == OpenMenu.at ? Theme.hover : transparent;
+                Text {
+                    x: 13px;
+                    height: 100%;
+                    text: row.text;
+                    color: Theme.text;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                }
+                Icon {
+                    x: parent.width - 27px;
+                    width: 14px; height: 14px;
+                    shape: "M 6 3.5 L 10.5 8 L 6 12.5";
+                }
+                area := TouchArea {
+                    changed has-hover => {
+                        if (!self.has-hover) {
+                            root.next = root.next == index ? -1 : root.next;
+                        } else if (root.open && index != OpenMenu.at) {
+                            root.next = index;
+                        } else if (!root.open) {
+                            OpenMenu.open-group(index);
+                        }
+                    }
+                    clicked => { root.next = -1; OpenMenu.choose(index); }
+                }
+            }
+        }
+    }
+    if root.open: Menu {
+        x: groups.x + groups.width + 4px;
+        // Its first line is beside its group.
+        y: groups.y + 2px + OpenMenu.at * 35px;
+        width: 290px;
+        rows: OpenMenu.side-rows;
+        at: OpenMenu.side-at;
+        point(at) => { root.next = -1; OpenMenu.point-side(at); }
+        choose(at) => { OpenMenu.choose-side(at); }
+    }
+}

@@ -1,0 +1,58 @@
+[package]
+name = "anvillm-gui"
+# Shown in the sidebar, in the file details and in reports. New features raise the middle number,
+# fixes the last one.
+version = "0.40.0"
+edition = "2021"
+description = "A private AI chat for Windows that runs on your own computer"
+publish = false
+
+[features]
+# Only for trying the window out with a small real model. See `src/engine/local_server`.
+local-server = []
+# The engine, RustingStrata. Without it the window has prepared replies, and builds in a minute on any
+# computer. Its own license: engine-strata/vendor/rusting_strata/LICENSE.md
+strata = ["dep:anvillm-engine-strata", "dep:anyhow"]
+
+[dependencies]
+# Only the CPU renderer: no graphics memory is used.
+slint = { version = "~1.19.1", default-features = false, features = [
+    "std", "compat-1-2", "renderer-software", "unstable-winit-030", "unstable-fontique-012",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Pictures in messages.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp"] }
+# Patterns for searching in files. The small version of regex.
+regex-lite = "0.1"
+# The version Slint uses itself.
+parley = { version = "0.12", default-features = false, features = ["std"] }
+anvillm-engine-strata = { path = "engine-strata", optional = true }
+anyhow = { version = "1", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+slint = { version = "~1.19.1", default-features = false, features = ["backend-winit", "raw-window-handle-06"] }
+# Holds a program and everything it starts together, shows notifications, talks to cloud services
+# and keeps their keys. Slint uses this version too.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Networking_WinHttp", "Win32_Security", "Win32_Security_Credentials", "Win32_System_Com", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# The system's window for choosing a folder.
+rfd = { version = "0.18", default-features = false }
+
+[target.'cfg(not(windows))'.dependencies]
+slint = { version = "~1.19.1", default-features = false, features = ["backend-winit-x11"] }
+
+[build-dependencies]
+slint-build = "~1.19.1"
+winresource = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# The build with RustingStrata as the engine. A panic in the engine must not close the window with the draft.
+[profile.strata]
+inherits = "release"
+panic = "unwind"

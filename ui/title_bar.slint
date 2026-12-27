@@ -1,0 +1,80 @@
+// The slim top bar with the window buttons.
+
+import { OpenMenu } from "menu.slint";
+import { BrainView } from "brain.slint";
+import { Theme, IconButton, WindowButton } from "widgets.slint";
+
+// Where the buttons are. Windows needs to know, because it moves the window by the rest of the bar.
+export global TopBar {
+    out property <length> menu-x: 8px;
+    out property <length> sidebar-x: self.menu-x + 34px;
+    out property <length> left-buttons: self.sidebar-x + 34px;
+    out property <length> window-buttons: 138px;
+    out property <length> right-buttons: self.window-buttons + 46px;
+}
+
+export component TitleBar inherits Rectangle {
+    in property <string> title;
+    in property <length> side;
+    in property <bool> native-frame;
+    in property <bool> is-maximized;
+    in property <bool> maximize-hover;
+    callback toggle-sidebar;
+    callback minimize;
+    callback maximize;
+    callback close;
+
+    height: Theme.bar;
+    if !root.native-frame: WindowMoveArea {
+        TouchArea { double-clicked => { root.maximize(); } }
+    }
+    IconButton {
+        x: TopBar.menu-x; y: 5px;
+        shape: "M 2.5 4.5 L 13.5 4.5 M 2.5 8 L 13.5 8 M 2.5 11.5 L 10 11.5";
+        tip: "Menu";
+        clicked => { OpenMenu.open-window(); }
+    }
+    IconButton {
+        x: TopBar.sidebar-x; y: 5px;
+        shape: "M 2.5 3.5 L 13.5 3.5 L 13.5 12.5 L 2.5 12.5 Z M 6.3 3.5 L 6.3 12.5";
+        tip: root.side > 0px ? "Hide the sidebar" : "Show the sidebar";
+        clicked => { root.toggle-sidebar(); }
+    }
+    Text {
+        x: max(root.side + 20px, 90px);
+        width: root.width - self.x - 210px;
+        height: 100%;
+        text: root.title;
+        color: Theme.soft;
+        font-size: 13px;
+        font-weight: 500;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    IconButton {
+        x: parent.width - TopBar.right-buttons + 4px; y: 5px;
+        active: BrainView.open;
+        // A small brain seen from the side.
+        shape: "M 3 9.5 C 1.6 8 2 5.8 3.8 5.2 C 4.2 3.2 6.6 2.4 8.2 3.3 C 10 2.3 12.4 3.2 12.7 5.2 C 14.4 6 14.6 8.4 13.2 9.6 C 12.8 11.2 11 11.6 9.8 10.8 L 9.4 13.4 M 9.8 10.8 C 8 11.6 6.2 11 5.6 10 C 4.6 10.4 3.6 10.2 3 9.5 M 8.2 3.3 C 7.6 4.6 8.4 5.6 9.6 5.8 M 5.6 10 C 5.6 8.6 6.6 7.8 8 8";
+        tip: BrainView.open ? "Close the brain" : "Watch the model's brain";
+        keys: "Ctrl+B";
+        clicked => { BrainView.toggle(); }
+    }
+    HorizontalLayout {
+        x: parent.width - self.width;
+        width: TopBar.window-buttons;
+        WindowButton { shape: "M 0 5 L 10 5"; clicked => { root.minimize(); } }
+        WindowButton {
+            force-hover: root.maximize-hover;
+            shape: root.is-maximized
+                ? "M 0.5 2.5 L 7.5 2.5 L 7.5 9.5 L 0.5 9.5 Z M 2.5 2.5 L 2.5 0.5 L 9.5 0.5 L 9.5 7.5 L 7.5 7.5"
+                : "M 0.5 0.5 L 9.5 0.5 L 9.5 9.5 L 0.5 9.5 Z";
+            clicked => { root.maximize(); }
+        }
+        WindowButton {
+            danger: true;
+            shape: "M 0 0 L 10 10 M 10 0 L 0 10";
+            clicked => { root.close(); }
+        }
+    }
+}

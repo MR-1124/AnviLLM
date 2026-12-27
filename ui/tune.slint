@@ -1,0 +1,63 @@
+// The way to Auto tune, which is a program of its own. Connected in `src/tune/`.
+
+import { Theme, Icon } from "widgets.slint";
+import { Button } from "form.slint";
+import { BetaMark } from "beta.slint";
+import { Tip } from "tip.slint";
+import { SettingLine } from "settings/controls.slint";
+
+export global Tune {
+    // Its program lies beside this one.
+    in property <bool> here;
+    in property <bool> hidden;
+    in property <bool> running;
+    out property <bool> in-sidebar: root.here && !root.hidden;
+    // Room for it at the lower end of the sidebar.
+    out property <length> room: root.in-sidebar ? 38px : 0px;
+    callback open;
+    callback hide;
+    callback show-again;
+}
+
+// At the lower left, with an x for those who don't need it.
+export component TuneButton inherits Rectangle {
+    property <bool> hot: area.has-hover || close.has-hover;
+    height: 32px;
+    border-radius: 8px;
+    background: root.hot ? Theme.hover : transparent;
+    Icon {
+        x: 10px;
+        shape: "M 2.5 11.5 A 6 6 0 1 1 13.5 11.5 M 8 9.5 L 10.8 5.8";
+        stroke: Theme.accent-text;
+    }
+    label := Text {
+        x: 35px;
+        height: 100%;
+        text: Tune.running ? "Auto tune is open" : "Auto tune";
+        color: root.hot ? Theme.text : Theme.soft;
+        font-size: 13.5px;
+        vertical-alignment: center;
+    }
+    BetaMark { x: label.x + label.preferred-width + 9px; }
+    area := TouchArea { mouse-cursor: pointer; clicked => { Tune.open(); } }
+    Tip { text: "Finds the fastest settings for this computer"; hot: area.has-hover; }
+    Rectangle {
+        x: parent.width - 30px;
+        width: 26px; height: 26px;
+        border-radius: 6px;
+        background: close.has-hover ? Theme.hover : transparent;
+        Icon { shape: "M 5 5 L 11 11 M 11 5 L 5 11"; stroke: close.has-hover ? Theme.text : Theme.faint; }
+        close := TouchArea { mouse-cursor: pointer; clicked => { Tune.hide(); } }
+        Tip { text: "Hide this. It stays in the settings, under Model"; hot: close.has-hover; }
+    }
+}
+
+// Its line in the settings of the model.
+export component TuneLine inherits SettingLine {
+    title: "Auto tune";
+    badge: "Beta";
+    about: "Finds the fastest settings for this computer, in a window of its own. It takes about 10 minutes.";
+    reset-text: Tune.hidden ? "Show it in the sidebar again" : "";
+    reset => { Tune.show-again(); }
+    Button { text: "Open"; enabled: !Tune.running; clicked => { Tune.open(); } }
+}

@@ -1,0 +1,43 @@
+//! Auto tune: finds the fastest settings for AnviLLM on this computer. See README.md.
+//!
+//! The program starts itself once more for every measurement, because the engine takes its number
+//! of threads only once, and so that each one begins with an empty graphics card.
+
+#![cfg_attr(not(test), windows_subsystem = "windows")]
+
+mod child;
+mod computer;
+#[cfg(feature = "strata")]
+mod measure;
+mod plan;
+mod power;
+mod saved;
+mod share;
+mod simulated;
+mod speeds;
+#[cfg(feature = "strata")]
+mod texts;
+mod window;
+
+// The same list of settings and the same file as the window.
+#[allow(unused_imports, dead_code)]
+#[path = "../../src/options/mod.rs"]
+mod options;
+#[path = "../../src/palette.rs"]
+mod palette;
+#[cfg(feature = "strata")]
+#[allow(dead_code)]
+#[path = "../../src/engine/strata/settings.rs"]
+mod settings;
+
+slint::include_modules!();
+
+fn main() {
+    if child::is_one() {
+        return child::work();
+    }
+    if let Err(problem) = window::run() {
+        eprintln!("Auto tune could not be opened: {problem}");
+        std::process::exit(1);
+    }
+}

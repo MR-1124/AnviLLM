@@ -1,0 +1,42 @@
+// Draws the words about the button under the mouse. See `tip.slint`.
+
+import { Theme } from "widgets.slint";
+import { Tips } from "tip.slint";
+
+export component TipLayer inherits Rectangle {
+    Timer {
+        interval: 500ms;
+        running: Tips.text != "" && !Tips.shown;
+        triggered => { Tips.show(); }
+    }
+    if Tips.shown: Rectangle {
+        // Towards the middle of the window, where there is always room.
+        property <bool> above: Tips.y + Tips.height / 2 > root.height / 2;
+        x: max(8px, min(Tips.x + (Tips.width - self.width) / 2, root.width - self.width - 8px));
+        y: self.above ? Tips.y - self.height - 6px : Tips.y + Tips.height + 6px;
+        width: min(words.preferred-width, root.width - 16px);
+        height: 30px;
+        background: Theme.menu;
+        border-radius: 9px;
+        border-width: 1px;
+        border-color: Theme.menu-line;
+        words := HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 10px;
+            Text {
+                text: Tips.text;
+                color: Theme.text;
+                font-size: 12.5px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if Tips.keys != "": Text {
+                text: Tips.keys;
+                color: Theme.muted;
+                font-size: 12.5px;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

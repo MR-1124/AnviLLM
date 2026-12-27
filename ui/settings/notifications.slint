@@ -1,0 +1,25 @@
+// When AnviLLM may call for attention. Connected in `src/settings/notifications.rs`.
+
+import { Heading, SettingLine, Switch, Scroller } from "controls.slint";
+
+export global NotificationSettings {
+    in property <bool> on;
+    callback toggled;
+}
+
+export component NotificationSection inherits Scroller {
+    content-height: lines.preferred-height;
+    lines := VerticalLayout {
+        y: 0px;
+        width: 100%;
+        height: self.preferred-height;
+        padding-left: 22px;
+        padding-right: 22px;
+        Heading { text: "Notifications"; }
+        SettingLine {
+            title: "Show a Windows notification";
+            about: "When an answer that took 10 seconds or longer is ready, or a tool waits for you, while you do something else. The taskbar lights up either way.";
+            Switch { on: NotificationSettings.on; toggled => { NotificationSettings.toggled(); } }
+        }
+    }
+}

@@ -1,0 +1,246 @@
+// Colours and the small parts every area uses.
+
+import { Tip } from "tip.slint";
+
+// Filled in from `src/palette.rs`, which holds the sets of colors.
+export struct Palette {
+    window: color,
+    sidebar: color,
+    // The message box, on top of the window.
+    raised: color,
+    line: color,
+    // The line around a box one writes in.
+    focus: color,
+    text: color,
+    soft: color,
+    muted: color,
+    faint: color,
+    // The one accent: main buttons and the plus of a new chat. `accent-text` is the same tone,
+    // light enough for words and thin lines.
+    accent: color,
+    accent-hover: color,
+    accent-text: color,
+    on-accent: color,
+    badge: color,
+    // Behind the mode that never asks.
+    warning: color,
+    // Behind selected text.
+    selection: color,
+    menu: color,
+    menu-line: color,
+    // Behind the brain.
+    well: color,
+    // In the chat.
+    card: color,
+    bubble: color,
+    inline-code: color,
+    code: color,
+    added: color,
+    removed: color,
+    // Whatever leaves this computer.
+    cloud: color,
+}
+
+export global Theme {
+    in property <Palette> colors;
+    out property <color> hover: #ffffff10;
+    out property <color> selected: #ffffff18;
+    out property <color> window: root.colors.window;
+    out property <color> sidebar: root.colors.sidebar;
+    out property <color> raised: root.colors.raised;
+    out property <color> line: root.colors.line;
+    out property <color> focus: root.colors.focus;
+    out property <color> text: root.colors.text;
+    out property <color> soft: root.colors.soft;
+    out property <color> muted: root.colors.muted;
+    out property <color> faint: root.colors.faint;
+    out property <color> accent: root.colors.accent;
+    out property <color> accent-hover: root.colors.accent-hover;
+    out property <color> accent-text: root.colors.accent-text;
+    out property <color> on-accent: root.colors.on-accent;
+    out property <color> badge: root.colors.badge;
+    out property <color> warning: root.colors.warning;
+    out property <color> selection: root.colors.selection;
+    out property <color> menu: root.colors.menu;
+    out property <color> menu-line: root.colors.menu-line;
+    out property <color> well: root.colors.well;
+    out property <color> card: root.colors.card;
+    out property <color> cloud: root.colors.cloud;
+    out property <length> bar: 40px;
+}
+
+export component Icon inherits Path {
+    in property <string> shape;
+    commands: root.shape;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    width: 16px;
+    height: 16px;
+    stroke: Theme.muted;
+    stroke-width: 1.3px;
+    stroke-line-cap: round;
+    fill: transparent;
+}
+
+// What leaves this computer.
+export component CloudIcon inherits Icon {
+    shape: "M 4.6 12.4 C 2.9 12.4 1.6 11.2 1.6 9.6 C 1.6 8.1 2.7 7 4.1 6.8 C 4.4 4.8 6 3.5 8 3.5 C 9.9 3.5 11.4 4.7 11.8 6.5 C 13.3 6.6 14.4 7.8 14.4 9.4 C 14.4 11.1 13.1 12.4 11.4 12.4 Z";
+    stroke: Theme.cloud;
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> shape;
+    in property <bool> active;
+    in property <color> tint: Theme.muted;
+    // What it does, for a mouse that rests on it, and the shortcut.
+    in property <string> tip;
+    in property <string> keys;
+    callback clicked;
+    width: 32px;
+    height: 30px;
+    border-radius: 8px;
+    background: root.active ? Theme.selected : area.has-hover ? Theme.hover : transparent;
+    Icon {
+        shape: root.shape;
+        stroke: root.active ? Theme.accent-text : area.has-hover ? Theme.text : root.tint;
+    }
+    area := TouchArea { clicked => { root.clicked(); } }
+    Tip { text: root.tip; keys: root.keys; hot: area.has-hover; }
+}
+
+export component WindowButton inherits Rectangle {
+    in property <string> shape;
+    in property <bool> danger;
+    // Set from outside on Windows, where the system tracks the mouse over this button.
+    in property <bool> force-hover;
+    callback clicked;
+    property <bool> hot: area.has-hover || root.force-hover;
+    width: 46px;
+    height: Theme.bar;
+    background: !root.hot ? transparent : root.danger ? #c4372b : Theme.hover;
+    Path {
+        commands: root.shape;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        width: 10px;
+        height: 10px;
+        stroke: root.hot ? Theme.text : Theme.muted;
+        stroke-width: 1px;
+        fill: transparent;
+    }
+    area := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component SideRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> current;
+    in property <string> shape;
+    in property <color> shape-color: Theme.muted;
+    in property <length> indent: 10px;
+    // Drawing of the small button that shows up at the end of the row.
+    in property <string> extra;
+    in property <string> extra-tip;
+    in property <string> more-tip;
+    // The row asks for a second press on that button.
+    in property <bool> warn;
+    callback clicked;
+    callback extra-clicked;
+    // A gear in place of the three dots.
+    in property <bool> has-settings;
+    // Three dots before that button, or the right mouse button anywhere.
+    callback more-clicked(length);
+    callback double-clicked;
+    callback scrolled(length);
+    property <bool> hot: area.has-hover || extra-button.hot || more-button.hot;
+    height: 32px;
+    border-radius: 8px;
+    background: root.current ? Theme.selected : root.hot ? Theme.hover : transparent;
+    if root.shape != "": Icon { x: root.indent; shape: root.shape; stroke: root.shape-color; }
+    Text {
+        x: root.indent + (root.shape != "" ? 25px : 0px);
+        width: parent.width - self.x - (root.extra == "" || !(root.hot || root.warn) ? 10px : 62px);
+        height: 100%;
+        text: root.text;
+        color: root.warn ? #e07a6c : root.current || root.hot ? Theme.text : Theme.soft;
+        font-size: 13.5px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    area := TouchArea {
+        clicked => { root.clicked(); }
+        double-clicked => { root.double-clicked(); }
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                root.more-clicked(root.absolute-position.y + self.mouse-y);
+            }
+        }
+        scroll-event(event) => { root.scrolled(-event.delta-y); accept }
+    }
+    extra-button := Rectangle {
+        out property <bool> hot: root.extra != "" && extra-area.has-hover;
+        visible: root.extra != "" && (root.hot || root.warn);
+        x: parent.width - 30px;
+        width: 26px; height: 26px;
+        border-radius: 6px;
+        background: self.hot ? Theme.hover : transparent;
+        Icon { shape: root.extra; stroke: root.warn ? #e07a6c : parent.hot ? Theme.text : Theme.muted; }
+        extra-area := TouchArea { enabled: root.extra != ""; clicked => { root.extra-clicked(); } }
+        Tip { text: root.extra-tip; hot: parent.hot; }
+    }
+    more-button := Rectangle {
+        out property <bool> hot: root.extra != "" && more-area.has-hover;
+        visible: root.extra != "" && root.hot;
+        x: parent.width - 57px;
+        width: 26px; height: 26px;
+        border-radius: 6px;
+        background: self.hot ? Theme.hover : transparent;
+        Icon {
+            shape: root.has-settings ? "M 6.7 3.5 L 6.9 1.8 L 9.1 1.8 L 9.3 3.5 L 10.3 3.9 L 11.6 2.9 L 13.1 4.4 L 12.1 5.7 L 12.5 6.7 L 14.2 6.9 L 14.2 9.1 L 12.5 9.3 L 12.1 10.3 L 13.1 11.6 L 11.6 13.1 L 10.3 12.1 L 9.3 12.5 L 9.1 14.2 L 6.9 14.2 L 6.7 12.5 L 5.7 12.1 L 4.4 13.1 L 2.9 11.6 L 3.9 10.3 L 3.5 9.3 L 1.8 9.1 L 1.8 6.9 L 3.5 6.7 L 3.9 5.7 L 2.9 4.4 L 4.4 2.9 L 5.7 3.9 Z M 8 6 A 2 2 0 1 1 7.99 6 Z"
+                : "M 4 8 L 4.1 8 M 8 8 L 8.1 8 M 12 8 L 12.1 8";
+            stroke: parent.hot ? Theme.text : Theme.muted;
+            stroke-width: root.has-settings ? 1.1px : 1.8px;
+        }
+        more-area := TouchArea {
+            enabled: root.extra != "";
+            clicked => { root.more-clicked(self.absolute-position.y + self.height); }
+        }
+        Tip { text: root.more-tip; hot: parent.hot; }
+    }
+}
+
+export component ScrollBar inherits Rectangle {
+    in property <length> content;
+    in property <length> view;
+    in property <length> position;
+    callback scroll-to(length);
+    property <length> thumb: max(36px, root.view * (root.view / root.content));
+    property <length> room: root.view - root.thumb;
+    width: 10px;
+    Rectangle {
+        x: 2px;
+        y: root.room * (root.position / (root.content - root.view));
+        width: 5px;
+        height: root.thumb;
+        border-radius: 2.5px;
+        background: area.has-hover || area.pressed ? #ffffff50 : #ffffff22;
+    }
+    area := TouchArea {
+        changed pressed => { self.follow(); }
+        moved => { self.follow(); }
+        function follow() {
+            if (self.pressed) {
+                root.scroll-to((self.mouse-y - root.thumb / 2) / root.room * (root.content - root.view));
+            }
+        }
+    }
+}
+
+export component Stat inherits VerticalLayout {
+    in property <string> name;
+    in property <string> value;
+    in property <color> tint: Theme.text;
+    spacing: 2px;
+    horizontal-stretch: 1;
+    Text { text: root.name; color: Theme.muted; font-size: 11px; }
+    Text { text: root.value; color: root.tint; font-size: 13px; font-weight: 500; overflow: elide; }
+}

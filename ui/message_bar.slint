@@ -1,0 +1,182 @@
+// The buttons of the message under the mouse, and their menu: in a small bar above a question, and
+// on the last line of an answer. Connected in `src/message_bar.rs`.
+
+import { Theme, Icon } from "widgets.slint";
+import { Tip } from "tip.slint";
+
+export global MessageBar {
+    in property <bool> shown;
+    // The right edge above a question, the left edge after an answer, and the top, in the visible
+    // part of the chat.
+    in property <length> x;
+    in property <length> y;
+    in property <string> time;
+    in property <bool> question;
+    // The last answer, or a last question without one.
+    in property <bool> latest;
+    in property <bool> has-text;
+    in property <bool> changed-files;
+    // While a reply is written, nothing can be taken out of the chat.
+    in property <bool> busy;
+    in property <bool> copied;
+    in-out property <bool> more-open;
+    // What sending does while an old message is edited. Empty at other times.
+    in property <string> editing;
+    callback hover(length);
+    callback reply;
+    callback copy;
+    callback edit;
+    callback try-again;
+    callback delete;
+    callback cancel-edit;
+}
+
+component BarButton inherits Rectangle {
+    in property <string> shape;
+    in property <length> thick: 1.3px;
+    in property <color> tint: Theme.muted;
+    in property <bool> active;
+    // Only where the bar has no room or no word for it.
+    in property <string> tip;
+    out property <bool> hot: area.has-hover;
+    callback clicked;
+    width: 26px;
+    height: 24px;
+    border-radius: 6px;
+    background: root.active ? Theme.selected : root.hot ? Theme.hover : transparent;
+    Icon {
+        width: 14px; height: 14px;
+        shape: root.shape;
+        stroke: root.hot || root.active ? Theme.text : root.tint;
+        stroke-width: root.thick;
+    }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Tip { text: root.tip; hot: root.hot; }
+}
+
+component More inherits Rectangle {
+    property <bool> asked;
+    width: 262px;
+    height: MessageBar.changed-files ? 66px : 42px;
+    background: Theme.raised;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.line;
+    // A click on its edge does not close it.
+    TouchArea { }
+    Rectangle {
+        x: 5px; y: 5px;
+        width: parent.width - 10px;
+        height: 32px;
+        border-radius: 7px;
+        background: delete-area.has-hover ? Theme.hover : transparent;
+        Icon {
+            x: 9px;
+            width: 14px; height: 14px;
+            shape: "M 3 4.5 L 13 4.5 M 6 4.5 L 6 2.8 L 10 2.8 L 10 4.5 M 4.3 4.5 L 5 13.3 L 11 13.3 L 11.7 4.5";
+            stroke: #e07a6c;
+        }
+        Text {
+            x: 32px;
+            text: root.asked ? "Press again to delete for good" : "Delete question and answer";
+            color: #e07a6c;
+            font-size: 13px;
+        }
+        delete-area := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                if (root.asked) {
+                    MessageBar.more-open = false;
+                    MessageBar.delete();
+                } else {
+                    root.asked = true;
+                }
+            }
+        }
+    }
+    if MessageBar.changed-files: Text {
+        x: 14px; y: 40px;
+        text: "Files that were changed stay changed.";
+        color: Theme.muted;
+        font-size: 12px;
+    }
+}
+
+export component MessageBarLayer inherits Rectangle {
+    if MessageBar.shown && MessageBar.more-open: TouchArea {
+        clicked => { MessageBar.more-open = false; }
+        scroll-event(event) => { accept }
+    }
+    if MessageBar.shown: bar := Rectangle {
+        x: MessageBar.question ? MessageBar.x - self.width : min(MessageBar.x, root.width - self.width - 4px);
+        y: MessageBar.y;
+        width: row.preferred-width;
+        height: 28px;
+        background: MessageBar.question ? Theme.raised : Theme.window;
+        // In a narrow window there is only room for the buttons after an answer.
+        property <bool> wordy: MessageBar.question || root.width - MessageBar.x > 230px;
+        border-radius: 8px;
+        border-width: MessageBar.question ? 1px : 0px;
+        border-color: Theme.line;
+        // Its buttons can go while the mouse is on them, and their names go with them.
+        property <bool> busy: MessageBar.busy;
+        changed busy => { words.hint = ""; }
+        // Between the buttons, clicks don't reach the text below.
+        TouchArea { }
+        row := HorizontalLayout {
+            padding: 2px;
+            spacing: 1px;
+            // The words have changing widths, so they stand on the side where no button moves.
+            if MessageBar.question && words.text != "": words-space := Rectangle { width: words.preferred-width + 16px; }
+            if MessageBar.has-text: reply := BarButton {
+                tip: bar.wordy ? "" : "Reply";
+                shape: "M 6.5 3.5 L 3 7 L 6.5 10.5 M 3 7 L 9.5 7 Q 13 7 13 10.5 L 13 12.5";
+                clicked => { MessageBar.reply(); }
+                changed hot => { words.hint = self.hot ? "Reply" : words.hint == "Reply" ? "" : words.hint; }
+            }
+            if MessageBar.has-text: copy := BarButton {
+                tip: bar.wordy ? "" : "Copy";
+                shape: MessageBar.copied ? "M 3.5 8.5 L 6.5 11.5 L 12.5 5"
+                    : "M 6 6 L 13 6 L 13 13 L 6 13 Z M 10 6 L 10 3 L 3 3 L 3 10 L 6 10";
+                tint: MessageBar.copied ? #86b593 : Theme.muted;
+                clicked => { MessageBar.copy(); }
+                changed hot => { words.hint = self.hot ? "Copy" : words.hint == "Copy" ? "" : words.hint; }
+            }
+            if MessageBar.question && !MessageBar.busy: edit := BarButton {
+                shape: "M 3 13 L 3.6 10.2 L 10.8 3 L 13 5.2 L 5.8 12.4 Z";
+                clicked => { words.hint = ""; MessageBar.edit(); }
+                changed hot => { words.hint = self.hot ? "Edit" : words.hint == "Edit" ? "" : words.hint; }
+            }
+            if MessageBar.latest && !MessageBar.busy: again := BarButton {
+                tip: bar.wordy ? "" : "Try again";
+                shape: "M 13 8 A 5 5 0 1 1 11.4 4.4 M 11.6 2 L 11.6 4.6 L 9 4.6";
+                clicked => { words.hint = ""; MessageBar.try-again(); }
+                changed hot => { words.hint = self.hot ? "Try again" : words.hint == "Try again" ? "" : words.hint; }
+            }
+            if !MessageBar.busy: more := BarButton {
+                shape: "M 4 8 L 4.1 8 M 8 8 L 8.1 8 M 12 8 L 12.1 8";
+                thick: 1.8px;
+                active: MessageBar.more-open;
+                tip: "Delete";
+                clicked => { MessageBar.more-open = !MessageBar.more-open; }
+            }
+            if !MessageBar.question && bar.wordy && words.text != "": Rectangle { width: words.preferred-width + 10px; }
+        }
+        words := Text {
+            visible: bar.wordy;
+            in-out property <string> hint;
+            x: MessageBar.question ? 10px : parent.width - self.width - 4px;
+            height: 100%;
+            vertical-alignment: center;
+            text: self.hint != "" ? self.hint : MessageBar.time;
+            color: Theme.muted;
+            font-size: 12px;
+        }
+    }
+    if MessageBar.shown && MessageBar.more-open: More {
+        x: MessageBar.question ? MessageBar.x - self.width : min(MessageBar.x, root.width - self.width - 4px);
+        // Below the bar, or above it at the end of the view.
+        y: MessageBar.y + 32px + self.height < root.height ? MessageBar.y + 32px
+            : MessageBar.y - 4px - self.height;
+    }
+}

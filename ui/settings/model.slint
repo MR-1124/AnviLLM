@@ -1,0 +1,159 @@
+// The settings of the model on this computer. The lines come from the list in `src/options/`.
+// Connected in `src/settings/model.rs`.
+
+import { Theme } from "../widgets.slint";
+import { Button } from "../form.slint";
+import { Heading, Link, SettingLine, Separator, Switch, Choice, ValueField, Scroller } from "controls.slint";
+import { Tune, TuneLine } from "../tune.slint";
+
+export enum SettingKind { file, text, choice, switch }
+
+export struct ModelSetting {
+    // Set for the first line of a group.
+    heading: string,
+    note: string,
+    title: string,
+    about: string,
+    kind: SettingKind,
+    value: string,
+    choices: [string],
+    // The default, in an empty field.
+    hint: string,
+    // Set by a startup flag, so it can't be changed here.
+    flag: string,
+    problem: string,
+    reset: string,
+    stamp: int,
+}
+
+export global ModelSettings {
+    in property <[ModelSetting]> rows;
+    // Why the file with the settings can't be used.
+    in property <string> problem;
+    // What waits until the model is loaded again.
+    in property <string> waiting;
+    // What waits until the program is started again.
+    in property <string> restart;
+    in property <string> file;
+    callback typed(int, string);
+    callback done;
+    callback choose(int, string);
+    callback choose-file(int);
+    callback reset(int);
+    callback load;
+    callback open-file;
+}
+
+component Control inherits HorizontalLayout {
+    in property <ModelSetting> line;
+    in property <int> at;
+    property <bool> free: root.line.flag == "";
+    alignment: end;
+    if root.line.kind == SettingKind.file: Button {
+        text: "Choose";
+        enabled: root.free;
+        clicked => { ModelSettings.choose-file(root.at); }
+    }
+    if root.line.kind == SettingKind.text: ValueField {
+        value: root.line.value;
+        stamp: root.line.stamp;
+        hint: root.line.hint;
+        enabled: root.free;
+        typed(text) => { ModelSettings.typed(root.at, text); }
+        done => { ModelSettings.done(); }
+    }
+    if root.line.kind == SettingKind.choice: Choice {
+        choices: root.line.choices;
+        value: root.line.value;
+        enabled: root.free;
+        chosen(value) => { ModelSettings.choose(root.at, value); }
+    }
+    if root.line.kind == SettingKind.switch: Switch {
+        on: root.line.value == "true";
+        enabled: root.free;
+        toggled => { ModelSettings.choose(root.at, self.on ? "false" : "true"); }
+    }
+}
+
+// A line at the bottom that stays while the page scrolls.
+component Notice inherits Rectangle {
+    in property <string> text;
+    background: Theme.raised;
+    HorizontalLayout {
+        padding: 12px;
+        padding-left: 22px;
+        spacing: 14px;
+        Text {
+            text: root.text;
+            color: Theme.soft;
+            font-size: 13px;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            @children
+        }
+    }
+}
+
+export component ModelSection inherits Rectangle {
+    property <bool> narrow: root.width < 520px;
+    VerticalLayout {
+        Scroller {
+            vertical-stretch: 1;
+            content-height: lines.preferred-height;
+            lines := VerticalLayout {
+                y: 0px;
+                width: 100%;
+                height: self.preferred-height;
+                padding-left: 22px;
+                padding-right: 22px;
+                padding-bottom: 20px;
+                if ModelSettings.problem != "": SettingLine {
+                    title: "The file with the settings can't be used";
+                    problem: ModelSettings.problem;
+                    Button { text: "Open the file"; clicked => { ModelSettings.open-file(); } }
+                }
+                if Tune.here: TuneLine { }
+                for row[at] in ModelSettings.rows: VerticalLayout {
+                    if row.heading != "": Heading { text: row.heading; note: row.note; }
+                    if row.heading == "": Separator { }
+                    SettingLine {
+                        title: row.title;
+                        about: row.about;
+                        long-value: row.kind == SettingKind.file ? row.value : "";
+                        badge: row.flag == "" ? "" : "Set at startup by " + row.flag;
+                        problem: row.problem;
+                        reset-text: row.reset;
+                        reset => { ModelSettings.reset(at); }
+                        if !root.narrow: Control { line: row; at: at; }
+                    }
+                    if root.narrow: Control { line: row; at: at; alignment: start; padding-bottom: 12px; }
+                }
+                if ModelSettings.problem == "": VerticalLayout {
+                    padding-top: 14px;
+                    spacing: 4px;
+                    Separator { }
+                    Rectangle { height: 8px; }
+                    Text {
+                        text: "Saved in " + ModelSettings.file + ". Every setting is also a startup flag: start AnviLLM with --help to see them.";
+                        color: Theme.faint;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Link { text: "Open the file"; clicked => { ModelSettings.open-file(); } }
+                    }
+                }
+            }
+        }
+        if ModelSettings.restart != "": Notice { text: ModelSettings.restart; }
+        if ModelSettings.waiting != "": Notice {
+            text: ModelSettings.waiting;
+            Button { text: "Load it again"; main: true; clicked => { ModelSettings.load(); } }
+        }
+    }
+}

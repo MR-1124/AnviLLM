@@ -1,0 +1,122 @@
+//! What the LaTeX commands without arguments look like. Only characters that Segoe UI has; the
+//! others are words.
+
+pub fn symbol(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "times" => " × ",
+        "cdot" | "ast" => " · ",
+        "div" => " ÷ ",
+        "pm" => " ± ",
+        "mp" => " -/+ ",
+        "le" | "leq" | "leqslant" => " ≤ ",
+        "ge" | "geq" | "geqslant" => " ≥ ",
+        "lt" => " < ",
+        "gt" => " > ",
+        "ne" | "neq" => " ≠ ",
+        "approx" | "simeq" | "cong" => " ≈ ",
+        "sim" => " ~ ",
+        "equiv" => " ≡ ",
+        "to" | "rightarrow" | "longrightarrow" | "Rightarrow" | "implies" | "mapsto" => " → ",
+        "leftarrow" | "gets" => " ← ",
+        "leftrightarrow" | "Leftrightarrow" | "iff" => " ↔ ",
+        "therefore" => " so ",
+        "in" => " in ",
+        "notin" => " not in ",
+        "cap" => " ∩ ",
+        "cup" => " or ",
+        "land" | "wedge" => " and ",
+        "lor" | "vee" => " or ",
+        "neg" | "lnot" => "not ",
+        "forall" => "for all ",
+        "exists" => "there is ",
+        "mid" => " | ",
+        "vert" | "lvert" | "rvert" => "|",
+        "bmod" | "mod" => " mod ",
+        "infty" => "∞",
+        "partial" => "∂",
+        "circ" | "degree" => "°",
+        "prime" => "'",
+        "ldots" | "dots" | "cdots" | "dotsc" | "dotsb" => "…",
+        "lfloor" => "floor(",
+        "lceil" => "ceil(",
+        "rfloor" | "rceil" => ")",
+        "quad" | "qquad" => " ",
+        "alpha" => "α",
+        "beta" => "β",
+        "gamma" => "γ",
+        "delta" => "δ",
+        "epsilon" | "varepsilon" => "ε",
+        "zeta" => "ζ",
+        "eta" => "η",
+        "theta" => "θ",
+        "kappa" => "κ",
+        "lambda" => "λ",
+        "mu" => "μ",
+        "nu" => "ν",
+        "xi" => "ξ",
+        "pi" => "π",
+        "rho" => "ρ",
+        "sigma" => "σ",
+        "tau" => "τ",
+        "phi" | "varphi" => "φ",
+        "chi" => "χ",
+        "psi" => "ψ",
+        "omega" => "ω",
+        "Gamma" => "Γ",
+        "Delta" => "Δ",
+        "Theta" => "Θ",
+        "Lambda" => "Λ",
+        "Pi" => "Π",
+        "Sigma" => "Σ",
+        "Phi" => "Φ",
+        "Psi" => "Ψ",
+        "Omega" => "Ω",
+        "sin" => "sin",
+        "cos" => "cos",
+        "tan" => "tan",
+        "arcsin" => "arcsin",
+        "arccos" => "arccos",
+        "arctan" => "arctan",
+        "log" => "log",
+        "ln" => "ln",
+        "exp" => "exp",
+        "gcd" => "gcd",
+        "det" => "det",
+        "Pr" => "Pr",
+        _ => return None,
+    })
+}
+
+/// Signs with something below and above them, such as a sum from 1 to n.
+pub fn with_limits(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "sum" => "∑",
+        "prod" => "∏",
+        "int" => "∫",
+        "lim" => "lim",
+        "max" => "max",
+        "min" => "min",
+        _ => return None,
+    })
+}
+
+pub fn raised(letter: char) -> Option<char> {
+    Some(match letter {
+        '0' => '⁰',
+        '1' => '¹',
+        '2' => '²',
+        '3' => '³',
+        '4'..='9' => char::from_u32('⁴' as u32 + letter as u32 - '4' as u32)?,
+        '+' => '⁺',
+        '-' => '⁻',
+        'n' => 'ⁿ',
+        _ => return None,
+    })
+}
+
+pub fn lowered(letter: char) -> Option<char> {
+    match letter {
+        '0'..='9' => char::from_u32('₀' as u32 + letter as u32 - '0' as u32),
+        _ => None,
+    }
+}

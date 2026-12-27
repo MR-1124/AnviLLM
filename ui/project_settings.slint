@@ -1,0 +1,93 @@
+// The settings of one project, in the middle of the window. Connected in `src/project_settings.rs`.
+
+import { Theme } from "widgets.slint";
+import { Label, Button, Field, Dialog } from "form.slint";
+
+export global ProjectSettings {
+    in property <bool> shown;
+    in-out property <string> name;
+    in-out property <string> instructions;
+    in property <string> folder;
+    // How long the instructions are, and whether that is too long.
+    in property <string> length;
+    in property <bool> too-long;
+    // Something that stops saving or closing.
+    in property <string> problem;
+    callback edited;
+    callback change-folder;
+    callback save;
+    callback cancel;
+    callback remove;
+}
+
+export component ProjectSettingsLayer inherits Dialog {
+    wanted-height: 520px;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 5px;
+        Text {
+            text: "Project settings";
+            color: Theme.text;
+            font-size: 18px;
+            font-weight: 600;
+        }
+        Rectangle { height: 4px; }
+        Label { text: "Name"; }
+        name := Field {
+            text <=> ProjectSettings.name;
+            edited => { ProjectSettings.edited(); }
+        }
+        Rectangle { height: 3px; }
+        Label { text: "Folder"; }
+        HorizontalLayout {
+            spacing: 10px;
+            Text {
+                text: ProjectSettings.folder;
+                color: Theme.text;
+                font-size: 13.5px;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            Button { text: "Change"; clicked => { ProjectSettings.change-folder(); } }
+        }
+        Rectangle { height: 3px; }
+        Label { text: "Instructions for the model"; }
+        instructions := Field {
+            lines: true;
+            vertical-stretch: 1;
+            min-height: 44px;
+            hint: "For example: This is a Rust project. Run the tests after every change.";
+            text <=> ProjectSettings.instructions;
+            edited => { ProjectSettings.edited(); }
+        }
+        Text {
+            text: ProjectSettings.length;
+            color: ProjectSettings.too-long ? #e07a6c : Theme.muted;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+        Rectangle { height: 3px; }
+        HorizontalLayout {
+            spacing: 8px;
+            Button { text: "Remove project"; tint: #e07a6c; clicked => { ProjectSettings.remove(); } }
+            Text {
+                text: ProjectSettings.problem;
+                color: Theme.muted;
+                font-size: 12px;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+            Button { text: "Cancel"; clicked => { ProjectSettings.cancel(); } }
+            Button {
+                text: "Save";
+                main: true;
+                enabled: !ProjectSettings.too-long && ProjectSettings.name != "";
+                clicked => { ProjectSettings.save(); }
+            }
+        }
+    }
+    init => { instructions.start(); }
+}

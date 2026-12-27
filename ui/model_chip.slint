@@ -1,0 +1,76 @@
+// The model and how long it may think, under the message box. Opens the menu for both.
+
+import { OpenMenu } from "menu.slint";
+import { Theme, Icon, CloudIcon } from "widgets.slint";
+import { Tip } from "tip.slint";
+
+// Small steps that fill up: how long the model may think.
+component EffortSteps inherits Rectangle {
+    in property <string> effort;
+    property <int> filled: root.effort == "xhigh" ? 3 : root.effort == "high" ? 2 : root.effort == "low" ? 1 : 0;
+    width: 12px;
+    height: 10px;
+    for step in 3: Rectangle {
+        x: step * 4.5px;
+        y: parent.height - self.height;
+        width: 3px;
+        height: 4px + step * 3px;
+        border-radius: 1px;
+        background: step < root.filled ? Theme.accent-text : Theme.muted.with-alpha(0.3);
+    }
+}
+
+export component ModelChip inherits Rectangle {
+    in property <string> name;
+    in property <string> effort;
+    in property <bool> in-cloud;
+    in property <length> room;
+    // In a narrow window the name needs the room more than the effort, which is in the menu too.
+    property <bool> shows-effort: self.width >= 190px;
+    property <bool> shows-icon: self.width >= 120px;
+    property <length> effort-room: root.shows-effort ? effort-text.preferred-width + 34px : 0px;
+
+    width: min(name-text.preferred-width + effort-text.preferred-width + 86px, 328px, max(78px, root.room));
+    height: 26px;
+    border-radius: 8px;
+    background: OpenMenu.kind == 3 ? Theme.selected : area.has-hover ? Theme.hover : transparent;
+    if root.in-cloud: CloudIcon { x: root.shows-icon ? 7px : 5px; width: 16px; height: 16px; }
+    // A computer chip.
+    Icon {
+        visible: root.shows-icon && !root.in-cloud;
+        x: 8px;
+        width: 15px; height: 15px;
+        shape: "M 4 5 C 4 4.4 4.4 4 5 4 L 11 4 C 11.6 4 12 4.4 12 5 L 12 11 C 12 11.6 11.6 12 11 12 L 5 12 C 4.4 12 4 11.6 4 11 Z M 6.6 6.6 L 9.4 6.6 L 9.4 9.4 L 6.6 9.4 Z M 6.3 4 L 6.3 1.8 M 9.7 4 L 9.7 1.8 M 6.3 14.2 L 6.3 12 M 9.7 14.2 L 9.7 12 M 1.8 6.3 L 4 6.3 M 1.8 9.7 L 4 9.7 M 12 6.3 L 14.2 6.3 M 12 9.7 L 14.2 9.7";
+        stroke-width: 1.15px;
+    }
+    name-text := Text {
+        x: root.shows-icon || root.in-cloud ? 28px : 9px;
+        width: parent.width - root.effort-room - self.x - 24px;
+        text: root.name;
+        color: root.in-cloud ? Theme.cloud : Theme.soft;
+        font-size: 12.5px;
+        overflow: elide;
+    }
+    if root.shows-effort: EffortSteps {
+        x: effort-text.x - 19px;
+        y: 8px;
+        effort: root.effort;
+    }
+    effort-text := Text {
+        visible: root.shows-effort;
+        x: parent.width - self.preferred-width - 27px;
+        text: root.effort;
+        color: Theme.muted;
+        font-size: 12.5px;
+    }
+    Icon {
+        x: parent.width - 21px;
+        width: 13px; height: 13px;
+        shape: OpenMenu.kind == 3 ? "M 4 10 L 8 6 L 12 10" : "M 4 6 L 8 10 L 12 6";
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { OpenMenu.open-model(); }
+    }
+    Tip { text: "The model, and how long it may think"; hot: area.has-hover; }
+}

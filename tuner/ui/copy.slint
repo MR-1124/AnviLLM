@@ -1,0 +1,21 @@
+// Puts the result on the clipboard, for those who want to share it. Nothing is sent.
+
+import { Button } from "../../ui/form.slint";
+
+export component CopyResult inherits Rectangle {
+    in property <string> result;
+    property <bool> copied;
+    width: button.width;
+    height: button.height;
+    changed result => { root.copied = false; }
+    clipboard := TextInput { x: -10px; y: -10px; width: 1px; height: 1px; opacity: 0; single-line: false; }
+    button := Button {
+        text: root.copied ? "Copied" : "Copy result";
+        clicked => {
+            clipboard.text = root.result;
+            clipboard.select-all();
+            clipboard.copy();
+            root.copied = true;
+        }
+    }
+}

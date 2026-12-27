@@ -1,0 +1,58 @@
+// A few words about a button, for a mouse that rests on it. Put a `Tip` into the button. They are
+// drawn in `tip_layer.slint`, above everything else.
+
+// Its second half is `src/tips.rs`, which takes them away.
+export global Tips {
+    // The switch in the settings.
+    in property <bool> on: true;
+    // The button under the mouse, in the window. No words, nothing to show.
+    out property <string> text;
+    out property <string> keys;
+    out property <length> x;
+    out property <length> y;
+    out property <length> width;
+    out property <length> height;
+    // It has rested there long enough.
+    out property <bool> shown;
+    // Counts the buttons, so that one that is left late does not hide the words of the next.
+    out property <int> turn;
+
+    public function over(text: string, keys: string, x: length, y: length, width: length, height: length) {
+        self.turn += 1;
+        self.shown = false;
+        self.x = x;
+        self.y = y;
+        self.width = width;
+        self.height = height;
+        self.keys = keys;
+        self.text = self.on ? text : "";
+    }
+    // The button does something else now.
+    public function reword(turn: int, text: string, keys: string) {
+        if (turn == self.turn && self.text != "") {
+            self.keys = keys;
+            self.text = text;
+        }
+    }
+    public function away(turn: int) { if (turn == self.turn) { self.hide(); } }
+    public function hide() { self.shown = false; self.text = ""; }
+    public function show() { self.shown = self.text != ""; }
+}
+
+export component Tip inherits Rectangle {
+    in property <string> text;
+    // The shortcut that does the same.
+    in property <string> keys;
+    // The mouse is on the button.
+    in property <bool> hot;
+    property <int> turn;
+    changed hot => {
+        if (self.hot) {
+            Tips.over(self.text, self.keys, self.absolute-position.x, self.absolute-position.y, self.width, self.height);
+            self.turn = Tips.turn;
+        } else {
+            Tips.away(self.turn);
+        }
+    }
+    changed text => { if (self.hot) { Tips.reword(self.turn, self.text, self.keys); } }
+}

@@ -1,0 +1,189 @@
+// What the lines of all sections are made of.
+
+import { Theme, ScrollBar } from "../widgets.slint";
+
+// Above the lines that belong together.
+export component Heading inherits VerticalLayout {
+    in property <string> text;
+    in property <string> note;
+    padding-top: 22px;
+    padding-bottom: 5px;
+    spacing: 3px;
+    Text { text: root.text; color: Theme.text; font-size: 15px; font-weight: 600; }
+    if root.note != "": Text { text: root.note; color: Theme.muted; font-size: 12.5px; wrap: word-wrap; }
+}
+
+// A few words that can be clicked.
+export component Link inherits Text {
+    callback clicked;
+    color: area.has-hover ? Theme.text : Theme.accent-text;
+    font-size: 12.5px;
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// One setting. Its control is the child, at the right end.
+export component SettingLine inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> about;
+    // The value itself, when it is too long for the right end.
+    in property <string> long-value;
+    in property <string> badge;
+    in property <string> problem;
+    // Words for going back to the default, or nothing.
+    in property <string> reset-text;
+    callback reset;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    spacing: 20px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 3px;
+        HorizontalLayout {
+            spacing: 9px;
+            alignment: start;
+            Text { text: root.title; color: Theme.text; font-size: 14px; vertical-alignment: center; }
+            if root.badge != "": Rectangle {
+                height: 19px;
+                border-radius: 9.5px;
+                background: Theme.selected;
+                HorizontalLayout {
+                    padding-left: 9px;
+                    padding-right: 9px;
+                    Text { text: root.badge; color: Theme.soft; font-size: 11.5px; vertical-alignment: center; }
+                }
+            }
+            // Beside the title, so that no line moves when a value was changed.
+            if root.reset-text != "": Link { text: root.reset-text; vertical-alignment: center; clicked => { root.reset(); } }
+        }
+        if root.about != "": Text { text: root.about; color: Theme.muted; font-size: 12.5px; wrap: word-wrap; }
+        if root.long-value != "": Text { text: root.long-value; color: Theme.soft; font-size: 12.5px; wrap: char-wrap; }
+        if root.problem != "": Text { text: root.problem; color: #e07a6c; font-size: 12.5px; wrap: word-wrap; }
+    }
+    VerticalLayout {
+        alignment: center;
+        @children
+    }
+}
+
+export component Separator inherits Rectangle {
+    height: 1px;
+    background: Theme.line;
+    opacity: 0.6;
+}
+
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled;
+    width: 38px;
+    height: 22px;
+    border-radius: 11px;
+    opacity: root.enabled ? 1 : 0.5;
+    background: root.on ? (area.has-hover ? Theme.accent-hover : Theme.accent) : area.has-hover ? Theme.focus : Theme.line;
+    Rectangle {
+        x: root.on ? 19px : 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: root.on ? Theme.on-accent : Theme.soft;
+    }
+    area := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.toggled(); } }
+}
+
+// One of a few words.
+export component Choice inherits Rectangle {
+    in property <[string]> choices;
+    in property <string> value;
+    in property <bool> enabled: true;
+    callback chosen(string);
+    height: 32px;
+    border-radius: 9px;
+    background: Theme.sidebar;
+    opacity: root.enabled ? 1 : 0.5;
+    HorizontalLayout {
+        for choice in root.choices: Rectangle {
+            border-radius: 9px;
+            background: choice == root.value ? Theme.selected : area.has-hover ? Theme.hover : transparent;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                Text {
+                    text: choice;
+                    color: choice == root.value ? Theme.text : Theme.muted;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+            }
+            area := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.chosen(choice); } }
+        }
+    }
+}
+
+// Takes effect with Enter, or when one goes on to something else.
+export component ValueField inherits Rectangle {
+    in property <string> value;
+    // Counts up when `value` was set again, so that a wrong text goes away.
+    in property <int> stamp;
+    in property <string> hint;
+    in property <bool> enabled: true;
+    callback typed(string);
+    callback done;
+    changed stamp => { input.text = root.value; }
+    width: 150px;
+    height: 32px;
+    border-radius: 9px;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.focus : Theme.line;
+    background: Theme.sidebar;
+    opacity: root.enabled ? 1 : 0.5;
+    clip: true;
+    TouchArea { enabled: root.enabled; mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
+    input := TextInput {
+        x: 11px;
+        width: parent.width - 22px;
+        height: 100%;
+        single-line: true;
+        enabled: root.enabled;
+        vertical-alignment: center;
+        color: Theme.text;
+        font-size: 13.5px;
+        text-cursor-width: 1.5px;
+        selection-background-color: Theme.selection;
+        selection-foreground-color: Theme.text;
+        edited => { root.typed(self.text); }
+        accepted => { root.done(); }
+        changed has-focus => { if (!self.has-focus) { root.done(); } }
+    }
+    if input.text == "": Text {
+        x: 11px;
+        height: 100%;
+        text: root.hint;
+        color: Theme.muted;
+        font-size: 13.5px;
+        vertical-alignment: center;
+    }
+    init => { input.text = root.value; }
+}
+
+// The lines of a section, with a scroll bar when they don't fit.
+export component Scroller inherits Rectangle {
+    in property <length> content-height;
+    clip: true;
+    flick := Flickable {
+        width: 100%;
+        height: 100%;
+        interactive: false;
+        content-width: self.width;
+        content-height: max(self.height, root.content-height);
+        @children
+    }
+    if root.content-height > root.height: ScrollBar {
+        x: root.width - self.width;
+        height: 100%;
+        content: root.content-height;
+        view: root.height;
+        position: -flick.content-y;
+        scroll-to(to) => { flick.content-y = -max(0px, min(to, root.content-height - root.height)); }
+    }
+}
