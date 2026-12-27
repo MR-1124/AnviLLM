@@ -18,8 +18,8 @@ use crate::{menus, results, status, AppWindow};
 pub struct Tooling {
     runner: Box<dyn ToolRunner>,
     pub approvals: Approvals,
-    /// Times the model has used tools for the current question.
-    rounds: usize,
+    /// Times the model has used tools for the current question, or since its last pause.
+    pub rounds: usize,
     /// The chat of the last question, by its id. What the runner remembers belongs to that one.
     chat: String,
     /// The model waits for its calls.
@@ -65,9 +65,9 @@ impl Tooling {
 }
 
 impl App {
-    /// The model itself is at work, not one of its tools.
+    /// The model itself is at work, not one of its tools or the check of its page.
     pub fn writing(&self) -> bool {
-        self.busy && !self.tooling.active
+        self.busy && !self.tooling.active && !self.page_check.running()
     }
 
     pub fn stop_tools(&mut self) {
@@ -109,7 +109,7 @@ pub fn work(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
                 tooling.rounds += 1;
                 if !tools::needs_answer(&message.tools, &message.text) {
                     end = Some(End::Done);
-                } else if tooling.rounds >= tools::MAX_ROUNDS {
+                } else if app.tool_limit.reached(tooling.rounds) {
                     end = Some(End::Paused);
                 } else {
                     app.make_room_between_tools();
@@ -121,7 +121,7 @@ pub fn work(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
         app.transcript.update(&app.chats[app.current].messages, true);
         // The files on disk have changed, so the chat should say so even after a crash.
         if progress == Progress::Finished {
-            app.save_chat();
+            app.save_chat_later();
         }
     }
     results::tools_run(ui, app);
@@ -155,6 +155,8 @@ pub fn answer(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, answer: Answer)
         }
         app.scroll.follow_end();
     }
+    // A quick program can be in front before `work` looks.
+    results::tools_run(ui, app);
     work(ui, app, timers);
     if app.borrow().busy && !asking(app) {
         keep_going(ui, app, timers);

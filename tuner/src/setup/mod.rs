@@ -8,6 +8,7 @@ mod configure;
 mod disk;
 mod fetch;
 mod fit;
+mod folder;
 mod made_up;
 pub mod models;
 mod pace;
@@ -75,6 +76,7 @@ fn open(ui: &TuneWindow, all: &Shared) {
         Ok(offers) => choices.offers = offers,
         Err(why) => return view.set_problem(why.into()),
     }
+    ui.set_note(fit::note(&choices.offers[0], &computer).into());
     if choices.folder.as_os_str().is_empty() {
         let (list, best) = (&choices.list, &choices.offers[0]);
         let enough = |folder: &Path| fetch::has_room(fetch::missing(list, best, folder), folder).is_ok();
@@ -116,23 +118,16 @@ fn look_at_folder(ui: &TuneWindow, all: &Shared) {
 }
 
 fn change_folder(ui: &TuneWindow, all: &Shared) {
-    if let Some(folder) = ask_for_folder(ui) {
-        if let Some(choices) = all.borrow_mut().as_mut() {
-            choices.folder = folder;
+    match folder::ask(ui) {
+        Ok(Some(folder)) => {
+            if let Some(choices) = all.borrow_mut().as_mut() {
+                choices.folder = folder;
+            }
+            look_at_folder(ui, all);
         }
-        look_at_folder(ui, all);
+        Ok(None) => {}
+        Err(problem) => ui.set_note(problem.into()),
     }
-}
-
-#[cfg(windows)]
-fn ask_for_folder(ui: &TuneWindow) -> Option<PathBuf> {
-    rfd::FileDialog::new().set_title("Choose a folder for the model").set_parent(&ui.window().window_handle()).pick_folder()
-}
-
-/// Only Windows has the dialog. Elsewhere, for trying the window out, a variable stands in.
-#[cfg(not(windows))]
-fn ask_for_folder(_ui: &TuneWindow) -> Option<PathBuf> {
-    std::env::var_os("ANVILLM_FOLDER").map(PathBuf::from)
 }
 
 fn download(ui: &TuneWindow, all: &Shared, stop: &Arc<AtomicBool>) {

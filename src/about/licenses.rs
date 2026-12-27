@@ -8,7 +8,10 @@ use std::{fs, io, process};
 use super::maker;
 
 /// Made by `tools/make_licenses.py`.
+#[cfg(windows)]
 const LIBRARIES: &str = include_str!("../../data/library-licenses.txt");
+#[cfg(not(windows))]
+const LIBRARIES: &str = include_str!("../../data/library-licenses-linux.txt");
 
 const FONTS: [(&str, &str); 4] = [
     ("Inter", include_str!("../../fonts/OFL-inter.txt")),
@@ -16,6 +19,8 @@ const FONTS: [(&str, &str); 4] = [
     ("Source Serif 4", include_str!("../../fonts/OFL-sourceserif4.txt")),
     ("JetBrains Mono", include_str!("../../fonts/OFL-jetbrainsmono.txt")),
 ];
+
+const THREE: &str = include_str!("../../data/three/LICENSE");
 
 const BRAIN: &str = "\"Brain Model\" by Nevit Dilmen, NIH 3D entry 3DPX-002739, https://3d.nih.gov/entries/3DPX-002739
 Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/legalcode
@@ -48,6 +53,7 @@ pub fn text() -> String {
     add("NVIDIA CUDA", "NVIDIA's own files, under its CUDA Toolkit End User License Agreement:\nhttps://docs.nvidia.com/cuda/eula/index.html");
     add("The Rust standard library, Copyright (c) The Rust Project Contributors, MIT License", MIT);
     add("The brain", BRAIN);
+    add("three.js, for checking pages without internet, Copyright (c) three.js authors, MIT License", THREE);
     for (name, license) in FONTS {
         add(&format!("Font: {name}, reduced and renamed"), license);
     }

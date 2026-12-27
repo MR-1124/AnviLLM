@@ -20,12 +20,22 @@ mod simulated;
 mod speeds;
 #[cfg(feature = "strata")]
 mod texts;
+mod top_bar;
 mod window;
 
 // The same list of settings and the same file as the window.
 #[allow(unused_imports, dead_code)]
 #[path = "../../src/options/mod.rs"]
 mod options;
+// The notes about loaded files, which the window reads when it is uninstalled.
+#[path = "../../src/downloads.rs"]
+mod downloads;
+#[cfg(windows)]
+#[path = "../../src/frame.rs"]
+mod frame;
+#[cfg(windows)]
+#[path = "../../src/icon.rs"]
+mod icon;
 #[path = "../../src/palette.rs"]
 mod palette;
 #[cfg(feature = "strata")]

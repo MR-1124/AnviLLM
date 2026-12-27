@@ -119,7 +119,9 @@ fn lines(page: &Page, options: &Options) -> Vec<ModelSetting> {
             _ => SettingKind::Text,
         };
         let field = kind == SettingKind::Text;
-        let problem = page.problem.as_ref().filter(|(place, _)| *place == row);
+        let problem = page.problem.as_ref().filter(|(place, _)| *place == row).map(|(_, text)| text.clone());
+        let gone = || options.path(setting.name).is_some_and(|file| !file.is_file());
+        let problem = problem.or_else(|| (kind == SettingKind::File && gone()).then(|| "This file is not there.".to_owned()));
         ModelSetting {
             heading: if at == 0 { group.title.into() } else { SharedString::new() },
             note: note(group.used).into(),
@@ -130,7 +132,7 @@ fn lines(page: &Page, options: &Options) -> Vec<ModelSetting> {
             choices: ModelRc::from(choices.as_slice()),
             hint: if setting.default.is_empty() { "Automatic" } else { setting.default }.into(),
             flag: if options.by_flag(setting.name) { setting.flag() } else { String::new() }.into(),
-            problem: problem.map(|(_, text)| text.as_str()).unwrap_or_default().into(),
+            problem: problem.unwrap_or_default().into(),
             reset: if options.in_file(setting.name) && !options.by_flag(setting.name) { back(setting) } else { String::new() }.into(),
             stamp: page.rows.row_data(row).map_or(0, |old| old.stamp),
         }
@@ -226,7 +228,10 @@ pub fn leave(ui: &AppWindow, app: &Shared) -> bool {
 }
 
 fn choose_file(ui: &AppWindow, app: &Shared, row: usize) {
-    let answer = dialogs::model_file(ui, setting(row).title);
+    let answer = dialogs::model_file(ui, app, setting(row).title, move |ui, app, problem| {
+        app.borrow_mut().model_page.problem = Some((row, format!("{problem}.")));
+        show(ui, app);
+    });
     let (weak, app) = (ui.as_weak(), app.clone());
     let _ = slint::spawn_local(async move {
         let file: Option<PathBuf> = answer.await;

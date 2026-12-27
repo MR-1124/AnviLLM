@@ -10,7 +10,7 @@ use crate::computer::Computer;
 use crate::from_strata::cores::physical_cores;
 use crate::options::Options;
 use crate::plan::{self, Choice, Free, Outcome, Problem};
-use crate::{child, palette, power, saved, setup, share, Page, Setup, Theme, TuneWindow};
+use crate::{child, palette, power, saved, setup, share, top_bar, Page, Setup, Theme, TuneWindow};
 
 /// Set by AnviLLM, which has let go of its model then.
 const FROM_ANVILLM: &str = "ANVILLM_TUNE_FROM_WINDOW";
@@ -49,6 +49,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.on_leave(|| {
         let _ = slint::quit_event_loop();
     });
+    top_bar::connect(&ui);
     setup::connect(&ui, &stop);
     ui.set_has_model(setup::has_model());
     if !ui.get_has_model() {

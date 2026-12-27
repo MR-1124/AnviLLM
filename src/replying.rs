@@ -18,7 +18,7 @@ use crate::stats::Stats;
 use crate::tooling;
 use crate::tools::{self, Activity};
 use crate::transcript::Message;
-use crate::{attaching, clock, editing, exchange, status, unloading, AppWindow};
+use crate::{attaching, clock, editing, exchange, page_check, status, unloading, AppWindow};
 
 /// As often as the brain moves, so both can share a repaint.
 const STREAM_FRAME: Duration = Duration::from_millis(50);
@@ -136,6 +136,10 @@ pub fn keep_going(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
         let (Some(timers), ui) = (again.upgrade(), weak.unwrap()) else {
             return;
         };
+        if app.borrow().page_check.running() {
+            page_check::work(&ui, &app, &timers);
+            return;
+        }
         if !app.borrow().writing() {
             tooling::work(&ui, &app, &timers);
             return;
@@ -152,6 +156,10 @@ fn stream(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
     let mut end = None;
     let events = app.borrow_mut().model.poll();
     if events.is_empty() {
+        {
+            let state = &mut *app.borrow_mut();
+            state.transcript.catch_up(&state.chats[state.current].messages);
+        }
         refresh_if_stale(ui, app);
         return;
     }
@@ -160,7 +168,7 @@ fn stream(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
         let folder = app.folder();
         let chat = &mut app.chats[app.current];
         let messages = &mut chat.messages;
-        if messages.last().is_none_or(|message| message.from_user || !message.tools.is_empty()) {
+        if messages.last().is_none_or(|message| message.from_user || message.check.is_some() || !message.tools.is_empty()) {
             messages.push(Message { cloud: app.model.cloud().is_some(), ..Message::default() });
         }
         let message = messages.last_mut().expect("just added");
@@ -214,7 +222,11 @@ fn stream(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
         if let Some(tokens) = counted {
             chat.context = Some(Counted::new(tokens, messages));
         }
-        app.transcript.update(messages, true);
+        // The end of an answer and its tools are shown at once.
+        match end.is_some() || app.tooling.active {
+            true => app.transcript.update(messages, true),
+            false => app.transcript.update_in_time(messages),
+        }
     }
     refresh_if_stale(ui, app);
     if let Some(end) = end {

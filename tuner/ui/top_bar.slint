@@ -1,0 +1,50 @@
+// The top bar, with the same buttons as in AnviLLM. Connected in `src/top_bar.rs`.
+
+import { Theme } from "../../ui/widgets.slint";
+import { WindowButtons } from "../../ui/window_buttons.slint";
+
+export global Frame {
+    // Windows moves the window by the bar.
+    in property <bool> native;
+    in property <bool> is-maximized;
+    in property <bool> maximize-hover;
+    in property <image> logo;
+    callback minimize;
+    callback maximize;
+    // The window has another size, so it may be maximized or not any more.
+    callback resized;
+}
+
+export component TopBar inherits Rectangle {
+    in property <string> title;
+    callback close;
+    height: Theme.bar;
+    if !Frame.native: WindowMoveArea {
+        TouchArea { double-clicked => { Frame.maximize(); } }
+    }
+    Image {
+        x: 12px;
+        width: 18px;
+        height: 18px;
+        source: Frame.logo;
+    }
+    Text {
+        x: 40px;
+        width: root.width - self.x - buttons.width - 10px;
+        height: 100%;
+        text: root.title;
+        color: Theme.soft;
+        font-size: 13px;
+        font-weight: 500;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    buttons := WindowButtons {
+        x: parent.width - self.width;
+        is-maximized: Frame.is-maximized;
+        maximize-hover: Frame.maximize-hover;
+        minimize => { Frame.minimize(); }
+        maximize => { Frame.maximize(); }
+        close => { root.close(); }
+    }
+}

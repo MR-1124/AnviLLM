@@ -129,7 +129,7 @@ fn phase(app: &App) -> Phase {
     }
     let messages = &app.chats[app.current].messages;
     match messages.last() {
-        Some(message) if message.from_user => return Phase::Prefill,
+        Some(message) if message.from_user || message.check.is_some() => return Phase::Prefill,
         Some(message) if message.text.is_empty() => return Phase::Think,
         _ => {}
     }

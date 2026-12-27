@@ -16,6 +16,8 @@ const MOST_PIXELS_ACROSS: u32 = 16_000;
 
 pub enum Source {
     File(PathBuf),
+    /// A picture that the program itself has made.
+    Bytes(Vec<u8>),
     /// From the Windows clipboard: a bitmap without its file header.
     Bitmap(Vec<u8>),
 }
@@ -47,6 +49,7 @@ pub fn prepare(source: Source) -> Result<Prepared, String> {
             let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
             read_file(file).map_err(|reason| format!("{name} was not added: {reason}"))
         }
+        Source::Bytes(bytes) => from_bytes(bytes).map_err(|error| error.to_string()),
         Source::Bitmap(bytes) => {
             let decoder = BmpDecoder::new_without_file_header(Cursor::new(bytes));
             let picture = decoder.and_then(DynamicImage::from_decoder);

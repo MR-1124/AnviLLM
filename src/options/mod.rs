@@ -4,6 +4,7 @@
 
 #![allow(dead_code)]
 
+mod beside_model;
 mod check;
 mod file;
 mod flags;
@@ -12,6 +13,7 @@ pub mod here;
 mod list;
 mod option;
 mod per_model;
+mod place;
 #[cfg(test)]
 mod tests;
 
@@ -20,7 +22,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-pub use file::place;
+pub use place::place;
 pub use help::show_if_asked;
 pub use list::{named, GROUPS};
 pub use option::{shown, Group, Kind, Setting, Used};
@@ -45,7 +47,7 @@ pub struct Mistake {
 impl Options {
     /// The flags of this start and the file as it is now.
     pub fn read() -> Result<Self, String> {
-        let options = Self { file: file::read(&file::place()?)?, flags: flags::given()? };
+        let options = Self { file: file::read(&place()?)?, flags: flags::given()? };
         options.check().map_err(|mistake| format!("{}: {}", named(mistake.setting).flag(), mistake.text))?;
         Ok(options)
     }
@@ -79,7 +81,7 @@ impl Options {
     /// A path in the settings file may start in that file's folder.
     pub fn path(&self, name: &str) -> Option<PathBuf> {
         let path = PathBuf::from(self.text(name)?);
-        match file::place() {
+        match place() {
             Ok(file) if !self.by_flag(name) => Some(file.with_file_name("").join(path)),
             _ => Some(path),
         }
@@ -119,7 +121,7 @@ impl Options {
                 new.file.remove(setting.name);
             }
         }
-        let place = file::place().map_err(mistake)?;
+        let place = place().map_err(mistake)?;
         if setting.name == "model" {
             new.file = per_model::change(&self.file, &new.file, &place).map_err(mistake)?;
         }

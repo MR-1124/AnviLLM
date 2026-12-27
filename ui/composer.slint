@@ -52,6 +52,10 @@ export component Composer inherits Rectangle {
     }
     public function focus-input() { input.focus(); }
     public function input-text() -> string { return input.text; }
+    public function has-selection() -> bool {
+        return input.has-focus && input.anchor-position-byte-offset != input.cursor-position-byte-offset;
+    }
+    public function clear-selection() { input.clear-selection(); }
     public function is-empty() -> bool { return input.text == ""; }
     function submit() {
         if ((input.text != "" || root.attached.length > 0)) {

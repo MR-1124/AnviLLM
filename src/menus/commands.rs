@@ -7,7 +7,7 @@ use super::{close, entry, show, Entry, Kind, Menu};
 use crate::app::{Shared, Timers};
 use crate::effort::Effort;
 use crate::replying::start_reply;
-use crate::{notes, status, waiting, AppWindow};
+use crate::{attaching, notes, status, waiting, AppWindow};
 
 const COMMANDS: [(&str, &str, Action); 15] = [
     ("/file", "Add a picture or text file", Action::AddFiles),
@@ -80,6 +80,7 @@ fn is_command(word: &str) -> bool {
 pub fn send(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, text: &str) {
     close(ui, app);
     match read(text) {
+        Line::Message if attaching::hold(ui, app, text) => {}
         Line::Message if app.borrow().busy => waiting::keep(ui, app, text),
         Line::Message => start_reply(ui, app, timers, text),
         Line::Command(action) => actions::run(ui, app, timers, action),

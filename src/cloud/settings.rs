@@ -47,6 +47,7 @@ pub fn open(ui: &AppWindow, app: &Shared, at: Option<usize>) {
     form.set_known(at.is_some());
     form.set_address(service.address.as_str().into());
     form.set_key(SharedString::new());
+    form.set_key_keeper(key::keeper().unwrap_or_default().into());
     form.set_model(service.model.as_str().into());
     form.set_pictures(service.pictures);
     form.set_private(service.private);
@@ -72,7 +73,7 @@ pub(super) fn say(ui: &AppWindow, text: &str) {
 fn address_edited(ui: &AppWindow, app: &Shared) {
     let form = ui.global::<CloudSettings>();
     let address = form.get_address();
-    form.set_has_key(Address::read(&address).ok().is_some_and(|address| key::load(&address).is_some()));
+    form.set_has_key(Address::read(&address).ok().is_some_and(|address| key::has(&address)));
     form.set_can_be_private(is_command_code(&address));
     form.set_here(Address::read(&address).is_ok_and(|address| address.is_here()));
     // Another service has other models, and an answer that is on its way is not about this one.
@@ -106,13 +107,14 @@ fn save(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
     let mut service = written(ui);
     let saved = service.place().and_then(|address| {
         let typed = !ui.global::<CloudSettings>().get_key().trim().is_empty();
-        match key_for(ui, &address)? {
-            Some(key) if typed => key::save(&address, &key),
-            None if !address.is_here() => Err("Type your key first".to_owned()),
-            _ => Ok(()),
+        match typed {
+            true => key_for(ui, &address)?.map_or(Ok(()), |key| key::save(&address, &key)),
+            false if !address.is_here() && !key::has(&address) => Err("Type your key first".to_owned()),
+            false => Ok(()),
         }
     });
     if let Err(problem) = saved {
+        ui.global::<CloudSettings>().set_key_keeper(key::keeper().unwrap_or_default().into());
         return say(ui, &problem);
     }
     match picking::check(app, &service) {

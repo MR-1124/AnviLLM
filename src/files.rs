@@ -112,8 +112,7 @@ fn read_text(path: &Path) -> Result<String, String> {
         return Err("it is larger than 8 MB".to_owned());
     }
     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
-    let text = String::from_utf8(bytes).ok().filter(|text| !text.contains('\0'));
-    text.ok_or_else(|| "it is not a text file".to_owned())
+    crate::encoding::decode(bytes).ok_or_else(|| "it is not a text file".to_owned())
 }
 
 #[cfg(test)]

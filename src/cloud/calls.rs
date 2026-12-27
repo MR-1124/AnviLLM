@@ -37,11 +37,14 @@ impl Arriving {
     pub fn piece(&mut self, piece: &Value) -> String {
         let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
         let (index, id, function) = (piece["index"].as_u64(), text(&piece["id"]), &piece["function"]);
-        let known = self.calls.iter().rposition(|part| match index {
-            Some(_) => part.index == index,
+        let named = function["name"].as_str().is_some_and(|name| !name.is_empty());
+        let same = self.calls.iter().rposition(|part| !id.is_empty() && part.index == index && part.id == id);
+        let known = same.or(self.calls.iter().rposition(|part| match index {
+            // Some services count every call as 0. A new id with a name begins a new one then.
+            Some(_) => part.index == index && !(named && !id.is_empty() && !part.id.is_empty()),
             // Without a number, a new id or name begins a new call.
             None => (id.is_empty() || part.id == id) && function["name"].is_null(),
-        });
+        }));
         let part = match known {
             Some(at) => &mut self.calls[at],
             None => {

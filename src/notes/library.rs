@@ -27,10 +27,13 @@ const COMMON: &str = " hello hi hey thanks thank please ok okay yes no yeah nope
     as by be or we he she do did does it if so my me your about och att det som en ett är på för med \
     jag du den har inte om av till vad hur när var kan ska vi de han hon hej tack ja nej ";
 
+/// The piece where a word stands, and how often.
+type Place = (usize, u32);
+
 struct Piece {
     line: usize,
     text: String,
-    words: HashMap<String, u32>,
+    /// How many words it has.
     length: usize,
 }
 
@@ -39,6 +42,9 @@ struct Source {
     /// Time and size of the file, to see when it changes.
     stamp: (Option<SystemTime>, u64),
     pieces: Vec<Piece>,
+    /// The pieces that have a word, and how often. So a question looks up its words once for each
+    /// file and not for each piece.
+    words: HashMap<String, Vec<Place>>,
 }
 
 /// A piece of a note that fits the question.
@@ -64,7 +70,7 @@ impl Library {
         self.sources.retain(|path, _| known.contains(path));
         for path in &files {
             let name = path.strip_prefix(notes).unwrap_or(path).to_string_lossy().replace('\\', "/");
-            self.read(path, || Some((name, std::fs::read_to_string(path).ok()?)));
+            self.read(path, || Some((name, crate::encoding::decode(std::fs::read(path).ok()?)?)));
         }
         for path in chats {
             self.read(path, || chat(path).map(|(title, text)| (format!("Chat “{title}”"), text)));
@@ -83,7 +89,8 @@ impl Library {
             true => text().unwrap_or_default(),
             false => Default::default(),
         };
-        self.sources.insert(path.to_owned(), Source { name, stamp, pieces: cut(&text) });
+        let (pieces, words) = cut(&text);
+        self.sources.insert(path.to_owned(), Source { name, stamp, pieces, words });
     }
 
     pub fn count(&self) -> usize {
@@ -93,34 +100,43 @@ impl Library {
     /// The best pieces for a question, best first. `without` is the chat it is asked in.
     pub fn find(&self, question: &str, without: Option<&Path>, most: usize) -> Vec<Found> {
         let wanted: HashSet<String> = words(question).into_iter().collect();
-        let sources = || self.sources.iter().filter(|(path, _)| Some(path.as_path()) != without);
-        let pieces = || sources().flat_map(|(_, source)| source.pieces.iter().map(move |piece| (source, piece)));
-        let count = pieces().count() as f64;
-        let average = pieces().map(|(_, piece)| piece.length).sum::<usize>() as f64 / count.max(1.0);
+        let wanted: Vec<String> = wanted.into_iter().collect();
+        let sources = || self.sources.iter().filter(|(path, _)| Some(path.as_path()) != without).map(|(_, source)| source);
+        let count = sources().map(|source| source.pieces.len()).sum::<usize>() as f64;
+        let words = sources().flat_map(|source| &source.pieces).map(|piece| piece.length).sum::<usize>();
+        let average = words as f64 / count.max(1.0);
+        // For each source: the words of the question that it has, and where.
+        type Having<'a> = (&'a Source, Vec<(usize, &'a [Place])>);
+        let having: Vec<Having> = sources()
+            .map(|source| {
+                let places = wanted.iter().enumerate();
+                (source, places.filter_map(|(word, text)| Some((word, source.words.get(text)?.as_slice()))).collect())
+            })
+            .collect();
+        let mut with = vec![0; wanted.len()];
+        for (word, places) in having.iter().flat_map(|(_, words)| words) {
+            with[*word] += places.len();
+        }
         // Rare words say more than those that are everywhere.
-        let weights: HashMap<&String, f64> = wanted
-            .iter()
-            .map(|word| {
-                let with = pieces().filter(|(_, piece)| piece.words.contains_key(word)).count() as f64;
-                (word, ((count - with + 0.5) / (with + 0.5) + 1.0).ln())
-            })
-            .collect();
-        let all: f64 = weights.values().sum();
-        let mut hits: Vec<(f64, &Source, &Piece)> = pieces()
-            .filter_map(|(source, piece)| {
-                let (mut score, mut shared) = (0.0, 0.0);
-                for (word, weight) in &weights {
-                    if let Some(&times) = piece.words.get(*word) {
-                        let times = times as f64;
-                        let long = 0.25 + 0.75 * piece.length as f64 / average;
-                        score += weight * times * 2.2 / (times + 1.2 * long);
-                        shared += weight;
-                    }
+        let weight = |with: usize| ((count - with as f64 + 0.5) / (with as f64 + 0.5) + 1.0).ln();
+        let weights: Vec<f64> = with.into_iter().map(weight).collect();
+        let all: f64 = weights.iter().sum();
+        let mut hits: Vec<(f64, &Source, &Piece)> = Vec::new();
+        for (source, words) in having {
+            // The score of each piece, and how much of the question it shares.
+            let mut scores = vec![(0.0, 0.0); if words.is_empty() { 0 } else { source.pieces.len() }];
+            for (word, places) in words {
+                for &(at, times) in places {
+                    let times = f64::from(times);
+                    let long = 0.25 + 0.75 * source.pieces[at].length as f64 / average;
+                    scores[at].0 += weights[word] * times * 2.2 / (times + 1.2 * long);
+                    scores[at].1 += weights[word];
                 }
-                (shared > 0.0 && shared >= all * LEAST_IN_COMMON).then_some((score, source, piece))
-            })
-            .collect();
-        hits.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.name.cmp(&b.1.name)));
+            }
+            let fits = scores.into_iter().zip(&source.pieces).filter(|((_, shared), _)| *shared > 0.0 && *shared >= all * LEAST_IN_COMMON);
+            hits.extend(fits.map(|((score, _), piece)| (score, source, piece)));
+        }
+        hits.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.name.cmp(&b.1.name)).then(a.2.line.cmp(&b.2.line)));
         hits.truncate(most);
         let found = hits.into_iter().map(|(_, source, piece)| Found {
             place: format!("{}:{}", source.name, piece.line),
@@ -153,36 +169,57 @@ fn list(folder: &Path, depth: usize, files: &mut Vec<PathBuf>) {
     }
 }
 
-/// Cut a text into pieces, at an empty line if there is one in the second half of a piece.
-fn cut(text: &str) -> Vec<Piece> {
-    let lines: Vec<&str> = text.lines().collect();
+/// Cut a text into pieces, at an empty line if there is one in the second half of a piece. Also
+/// gives the words of all pieces.
+fn cut(text: &str) -> (Vec<Piece>, HashMap<String, Vec<Place>>) {
+    let lines: Vec<(usize, &str)> = text.lines().enumerate().flat_map(|(at, line)| parts(line).map(move |part| (at + 1, part))).collect();
     let mut pieces = Vec::new();
+    let mut places: HashMap<String, Vec<Place>> = HashMap::new();
     let mut start = 0;
     while start < lines.len() {
         let mut end = start;
         let mut length = 0;
-        while end < lines.len() && (end == start || length + lines[end].len() < PIECE) {
-            length += lines[end].len() + 1;
+        while end < lines.len() && (end == start || length + lines[end].1.len() < PIECE) {
+            length += lines[end].1.len() + 1;
             end += 1;
-            if length > PIECE / 2 && lines.get(end).is_some_and(|line| line.trim().is_empty()) {
+            if length > PIECE / 2 && lines.get(end).is_some_and(|(_, line)| line.trim().is_empty()) {
                 break;
             }
         }
-        let first = lines[start..end].iter().position(|line| !line.trim().is_empty());
+        let first = lines[start..end].iter().position(|(_, line)| !line.trim().is_empty());
         if let Some(first) = first {
-            let text: String = lines[start + first..end].join("\n").chars().take(2 * PIECE).collect();
-            let mut counts = HashMap::new();
+            let lines = &lines[start + first..end];
+            let text = lines.iter().map(|(_, line)| *line).collect::<Vec<_>>().join("\n");
             let all = words(&text);
             let length = all.len();
             for word in all {
-                *counts.entry(word).or_insert(0) += 1;
+                let places = places.entry(word).or_default();
+                match places.last_mut().filter(|(piece, _)| *piece == pieces.len()) {
+                    Some((_, times)) => *times += 1,
+                    None => places.push((pieces.len(), 1)),
+                }
             }
-            let line = start + first + 1;
-            pieces.push(Piece { line, text: text.trim_end().to_owned(), words: counts, length });
+            pieces.push(Piece { line: lines[0].0, text: text.trim_end().to_owned(), length });
         }
         start = end;
     }
-    pieces
+    (pieces, places)
+}
+
+/// A line that is longer than a piece, such as a paragraph or a whole file without line ends, in
+/// several parts. They end after a space if there is one.
+fn parts(line: &str) -> impl Iterator<Item = &str> {
+    let mut rest = Some(line);
+    std::iter::from_fn(move || {
+        let text = rest?;
+        if text.len() <= 2 * PIECE {
+            return rest.take();
+        }
+        let most = (0..=PIECE).rev().find(|&at| text.is_char_boundary(at))?;
+        let end = text[..most].rfind(' ').map_or(most, |at| at + 1);
+        rest = Some(&text[end..]);
+        Some(&text[..end])
+    })
 }
 
 fn words(text: &str) -> Vec<String> {

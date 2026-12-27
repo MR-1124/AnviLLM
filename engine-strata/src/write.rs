@@ -3,11 +3,12 @@
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use rusting_strata::gpu_model::GpuModel;
+use rusting_strata::copy_guess::CopyGuesses;
 use rusting_strata::ops::Sampler;
 use rusting_strata::tokenizer::Tokenizer;
 
 use crate::families::Family;
+use crate::runner::Runner;
 use crate::think_limit::{
     think_budget_action_with_cap, think_cap_threshold, update_think_state, ThinkBudgetAction,
 };
@@ -21,15 +22,19 @@ pub struct Written {
     pub drafts: (usize, usize),
     /// The answer was cut off inside its thoughts and their end was forced into the state.
     pub thoughts_closed: bool,
+    /// There was no room for the rest.
+    pub cut: bool,
 }
 
 pub struct Writer<'w, 'm> {
-    pub gpu: &'w mut GpuModel<'m>,
+    pub runner: &'w mut (dyn Runner + 'm),
     pub family: &'w dyn Family,
     pub tokenizer: &'w Tokenizer,
     pub sampler: &'w mut Sampler,
+    /// Guesses copied from the chat, if they are on. It knows the prompt already (`CopyGuesses::for_reply`).
+    pub copies: Option<&'w mut CopyGuesses>,
     /// Called before and after each step of the model, for the brain.
-    pub watch: &'w mut dyn FnMut(&mut GpuModel<'m>, Step),
+    pub watch: &'w mut dyn FnMut(&mut (dyn Runner + 'm), Step),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -49,7 +54,7 @@ impl Writer<'_, '_> {
     ) -> Result<Written> {
         let _awake = crate::power::awake();
         let begin = Instant::now();
-        let before = self.gpu.drafts;
+        let before = self.runner.drafts();
         let ends = self.tokenizer.eos_ids();
         let thoughts = self.family.thoughts().filter(|_| thinking);
         let thinking = thoughts.is_some();
@@ -60,7 +65,7 @@ impl Writer<'_, '_> {
         let cap = think_cap_threshold(most, close_len.max(1));
         // `fed`: tokens the model has taken in. `row`: where the last one lies in its last step.
         let (mut out, mut fed) = (Vec::new(), Vec::new());
-        let (mut row, mut shown, mut ended) = (0, 0, false);
+        let (mut row, mut shown, mut ended, mut cut) = (0, 0, false, false);
         let (mut in_think, mut thinking_seen) = (thinking, thinking);
         let (mut nudged, mut capped) = (false, false);
         let mut next = if most > 0 { self.sampler.pick(logits)? as u32 } else { return Ok(Written::default()) };
@@ -71,17 +76,22 @@ impl Writer<'_, '_> {
                 update_think_state(&out, &open, &close, &mut in_think, &mut thinking_seen);
                 self.show(&out, &mut shown, piece)?;
             }
-            if stopped() || out.len() >= most {
+            if stopped() {
+                break;
+            }
+            if out.len() >= most {
+                cut = true;
                 break;
             }
             let first = usize::from(fed.is_empty());
             let left = most - out.len();
-            let guesses = self.gpu.k;
-            self.gpu.k = guesses.min(left.saturating_sub(1 - first));
-            (self.watch)(self.gpu, Step::Before);
-            let step = self.gpu.spec_step(next, row, self.sampler);
-            (self.watch)(self.gpu, Step::After);
-            self.gpu.k = guesses;
+            let guesses = left.saturating_sub(1 - first);
+            (self.watch)(self.runner, Step::Before);
+            let step = match &mut self.copies {
+                Some(copies) => self.runner.copy_step(copies, next, row, left, guesses, self.sampler),
+                None => self.runner.step(next, row, guesses, self.sampler),
+            };
+            (self.watch)(self.runner, Step::After);
             let (taken, after, last) = step?;
             (next, row) = (after, last);
             fed.extend_from_slice(&taken);
@@ -91,6 +101,7 @@ impl Writer<'_, '_> {
                     break 'steps;
                 }
                 if out.len() == most {
+                    cut = true;
                     break 'steps;
                 }
                 out.push(token);
@@ -151,23 +162,26 @@ impl Writer<'_, '_> {
             thoughts_closed = true;
         }
         self.keep(&fed, row, out.len(), ended)?;
-        let after = self.gpu.drafts;
+        let after = self.runner.drafts();
         let drafts = (after.0 - before.0, after.1 - before.1);
         if std::env::var_os("ANVILLM_DEBUG_TIMING").is_some() {
             eprintln!("[drafts] guessed {}, right {}", drafts.0, drafts.1);
         }
-        Ok(Written { tokens: out, time: begin.elapsed(), drafts, thoughts_closed })
+        Ok(Written { tokens: out, time: begin.elapsed(), drafts, thoughts_closed, cut })
     }
 
     /// Lets the model take in tokens that it did not choose. Returns its numbers after the last one.
     fn force(&mut self, tokens: &[u32], row: &mut usize) -> Result<Vec<f32>> {
         let mut logits = Vec::new();
         // One at a time, so that the brain sees each step.
-        for token in tokens {
-            (self.watch)(self.gpu, Step::Before);
-            let step = self.gpu.force_tokens(std::slice::from_ref(token), row);
-            (self.watch)(self.gpu, Step::After);
+        for &token in tokens {
+            (self.watch)(self.runner, Step::Before);
+            let step = self.runner.force(token, row);
+            (self.watch)(self.runner, Step::After);
             logits = step?;
+        }
+        if let Some(copies) = &mut self.copies {
+            copies.push(tokens);
         }
         Ok(logits)
     }
@@ -185,6 +199,6 @@ impl Writer<'_, '_> {
     /// Lets the next message go on from here, without reading this answer again.
     fn keep(&mut self, fed: &[u32], row: usize, written: usize, ended: bool) -> Result<()> {
         let kept = if ended { written + 1 } else { written.min(fed.len()) };
-        self.gpu.keep_reply(fed, row, fed.len() - kept.min(fed.len()))
+        self.runner.keep(fed, row, fed.len() - kept.min(fed.len()))
     }
 }

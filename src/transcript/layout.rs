@@ -114,7 +114,7 @@ impl Transcript {
             _ => (0.0, 0.0),
         };
         layout.break_all_lines(Some(column - inset));
-        if let Role::Pictures(pictures) = &block.role {
+        if let Role::Pictures(pictures) | Role::Seen(pictures) = &block.role {
             block.text_size = (0.0, 0.0);
             block.height = row_height(pictures);
             block.layout = Some(layout);
@@ -143,7 +143,7 @@ fn gap_between(previous: Option<&Block>, block: &Block) -> f32 {
         (Role::Reply(Kind::Heading), _) => 10.0,
         (_, Role::Footer | Role::Tidied) => 18.0,
         (Role::Tool(_), Role::Tool(_)) | (Role::Changed(_), Role::Changed(_)) => 7.0,
-        (Role::Tool(_), Role::Output | Role::Diff(_)) => 8.0,
+        (Role::Tool(_), Role::Output | Role::Diff(_) | Role::Seen(_)) => 8.0,
         (Role::Question, _) | (_, Role::More { .. }) => 10.0,
         (_, Role::Buttons { .. } | Role::Continue) => 12.0,
         _ => 14.0,

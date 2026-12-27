@@ -3,6 +3,7 @@
 //! This looks at the words of a path only. The real tools also follow links on the disk, in
 //! `real/place.rs`.
 
+use super::hidden::is_hidden;
 use super::Call;
 
 /// Names that mean a device on Windows, in any folder and with any ending.
@@ -23,7 +24,7 @@ fn problem(path: &str) -> Option<&'static str> {
     if path.trim_start().starts_with(['/', '\\', '~']) || path.contains(':') {
         return Some("it doesn't start in the project folder");
     }
-    if path.contains(|c: char| c.is_control() || "<>\"|?*".contains(c)) {
+    if path.contains(|c: char| is_hidden(c) || "<>\"|?*".contains(c)) {
         return Some("it has letters that no file name has");
     }
     path.split(['/', '\\']).filter(|part| !part.is_empty() && *part != ".").find_map(|part| {
@@ -74,6 +75,7 @@ mod tests {
             "", " ", "/etc/passwd", "\\\\server\\share", "C:\\Windows", "c:file", "../secret",
             "src/../../secret", "src\\..\\..\\x", ".. /x", "a.txt:stream", "NUL", "src/con.txt",
             "COM1", "lpt9.log", "com²", "PROGRA~1/x", "build.rs.", "build.rs ", "a\0b", "~/x",
+            "a\u{202E}sr.exe", "a\u{200B}.rs",
         ] {
             assert!(problem(path).is_some(), "{path}");
         }

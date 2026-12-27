@@ -1,6 +1,7 @@
 //! What the user adds to a message, pictures and text files: by button, by dropping a file,
 //! with `/file` or from the clipboard.
 
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -25,6 +26,10 @@ pub struct Attached {
     ready: Vec<Item>,
     /// Filled by the threads that read the files.
     inbox: Arc<Mutex<Vec<Result<Item, String>>>>,
+    /// How many threads are still reading.
+    reading: usize,
+    /// The chat whose message was sent while they were. It goes as soon as they are done.
+    held: Option<String>,
 }
 
 impl Attached {
@@ -43,7 +48,7 @@ impl Attached {
 }
 
 pub fn choose(ui: &AppWindow, app: &Shared) {
-    let files = dialogs::files(ui);
+    let files = dialogs::files(ui, app);
     let (weak, app) = (ui.as_weak(), app.clone());
     let _ = slint::spawn_local(async move {
         let files = files.await;
@@ -81,9 +86,14 @@ fn is_picture(file: &Path) -> bool {
 /// Read on a thread of its own. A photo can take a tenth of a second.
 fn add(ui: &AppWindow, app: &Shared, read: impl FnOnce() -> Result<Item, String> + Send + 'static) {
     let (weak, inbox) = (ui.as_weak(), app.borrow().attached.inbox.clone());
-    app.borrow_mut().notice = None;
+    {
+        let app = &mut *app.borrow_mut();
+        app.notice = None;
+        app.attached.reading += 1;
+    }
     std::thread::spawn(move || {
-        let item = read();
+        // Whatever happens, the message must not wait forever.
+        let item = catch_unwind(AssertUnwindSafe(read)).unwrap_or_else(|_| Err("The file could not be read".to_owned()));
         if let Ok(mut inbox) = inbox.lock() {
             inbox.push(item);
         }
@@ -99,18 +109,67 @@ pub fn collect(ui: &AppWindow, app: &Shared) {
             Ok(mut inbox) => std::mem::take(&mut *inbox),
             Err(_) => return,
         };
+        app.attached.reading = app.attached.reading.saturating_sub(arrived.len());
         for item in arrived {
-            match item {
-                Ok(_) if app.attached.ready.len() >= MOST => {
-                    app.notice = Some(format!("A message can have {MOST} files"));
+            let problem = match item {
+                Ok(_) if app.attached.ready.len() >= MOST => format!("A message can have {MOST} files"),
+                Ok(item) => {
+                    app.attached.ready.push(item);
+                    continue;
                 }
-                Ok(item) => app.attached.ready.push(item),
-                Err(problem) => app.notice = Some(problem),
-            }
+                Err(problem) => problem,
+            };
+            app.notice = Some(problem);
+            // The user decides whether the message goes without it.
+            app.attached.held = None;
         }
     }
     show(ui, app);
+    say_if_blind(app);
     status::refresh(ui, app);
+}
+
+/// A message was sent while its files are still being read. It stays in the box until they are
+/// there. Returns false when there is nothing to wait for.
+pub fn hold(ui: &AppWindow, app: &Shared, text: &str) -> bool {
+    {
+        let app = &mut *app.borrow_mut();
+        if app.attached.reading == 0 {
+            return false;
+        }
+        app.attached.held = Some(app.chats[app.current].id.clone());
+        app.notice = Some("The message goes as soon as its file is read".to_owned());
+    }
+    ui.invoke_put_text(text.into());
+    status::refresh(ui, app);
+    true
+}
+
+/// The message that was held, once all files are there and its chat is still on screen.
+pub fn held(ui: &AppWindow, app: &Shared) -> Option<String> {
+    {
+        let app = &mut *app.borrow_mut();
+        if app.attached.reading > 0 {
+            return None;
+        }
+        let chat = app.attached.held.take()?;
+        app.notice = None;
+        if chat != app.chats[app.current].id {
+            return None;
+        }
+    }
+    let text = ui.invoke_input_text().into();
+    ui.invoke_put_text("".into());
+    Some(text)
+}
+
+/// While the message can still wait for a model that sees.
+fn say_if_blind(app: &Shared) {
+    let app = &mut *app.borrow_mut();
+    let picture = app.attached.ready.iter().any(|item| matches!(item, Item::Picture(_)));
+    if picture && app.notice.is_none() {
+        app.notice = app.blind().map(|why| format!("The model can't see this picture: {why}"));
+    }
 }
 
 /// Something that needs no reading. Returns false when the message is full.

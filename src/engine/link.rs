@@ -32,6 +32,10 @@ pub struct Usage {
     pub read: Option<(usize, Duration)>,
     /// How full the context is now.
     pub context: usize,
+    /// It had more to say, but there was no room for more tokens.
+    pub cut: bool,
+    /// Pictures of the chat that it did not get to see.
+    pub unseen: usize,
 }
 
 pub(super) enum Event {
@@ -107,14 +111,12 @@ impl Link {
             if job.stopped() || job.ahead && !self.reads_ahead {
                 continue;
             }
-            if !info.pictures {
-                job.request.describe_pictures();
-            }
+            let hidden = if info.pictures { 0 } else { job.request.describe_pictures() };
             job.request.effort = info.efforts.nearest(job.request.effort);
             let result = answer(&job);
             job.flush();
             job.send(match result {
-                Ok(usage) => Event::Done(usage),
+                Ok(usage) => Event::Done(Usage { unseen: usage.unseen + hidden, ..usage }),
                 Err(problem) => Event::Failed(problem),
             });
         }

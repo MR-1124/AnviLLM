@@ -19,6 +19,8 @@ fn no_source_file_grows_too_big() {
             let path = entry.unwrap().path();
             if path.is_dir() {
                 folders.push(path);
+            } else if path.ends_with("Cargo.lock") {
+                // Written by cargo, one entry for each library.
             } else if let Ok(text) = fs::read_to_string(&path) {
                 let lines = text.lines().count();
                 let exception = EXCEPTIONS.iter().find(|(name, _, _)| path == root.join(name));

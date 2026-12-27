@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use super::body::body;
 use super::http::{self, Ask, Piece};
-use super::key::Key;
+use super::key::{self, Key};
 use super::limits;
 use super::problem;
 use super::service::{is_command_code, Service};
@@ -45,7 +45,8 @@ impl Model for CloudModel {
         Some(self.service.origin())
     }
 
-    fn run(self: Box<Self>, link: Link) -> Result<(), String> {
+    fn run(mut self: Box<Self>, link: Link) -> Result<(), String> {
+        self.key = self.key.or_else(|| key::load(&self.service.place().ok()?));
         let info = Info { context_tokens: self.service.context, pictures: self.service.pictures, efforts: Offered::ALL };
         link.serve(info, |job| self.answer(job));
         Ok(())
@@ -85,6 +86,9 @@ impl CloudModel {
 
     fn ask(&self, job: &Job) -> Result<End, String> {
         let host = self.service.host();
+        if self.key.is_none() && !self.service.place()?.is_here() {
+            return Err(format!("There is no key for {host}. {}", key::MISSING));
+        }
         let body = body(&self.service, &job.request, self.simple.get())?;
         let letters = body.len();
         let running = http::start(Ask {
@@ -147,7 +151,7 @@ impl CloudModel {
         // Not every service counts.
         let (read, written) = answer.counts.unwrap_or((tokens(letters), tokens(written)));
         let writing = started.map_or(Duration::ZERO, |started: Instant| started.elapsed());
-        Ok(End::Done(Usage { written, writing, context: read + written, read: None }))
+        Ok(End::Done(Usage { written, writing, context: read + written, read: None, cut: answer.cut, unseen: 0 }))
     }
 
     fn without_key(&self, text: &str) -> String {

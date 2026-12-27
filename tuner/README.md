@@ -4,9 +4,15 @@
 windows or other settings. It looks at the computer, suggests a model that runs on it, loads it, checks it and
 sets everything. A speed test then finds the fastest settings, for those who want it. It is a program of its
 own. AnviLLM only has a button that starts it, and lets go of its model meanwhile. The button is there when
-`anvillm-tune.exe` lies beside `anvillm-gui.exe`.
+`anvillm-tune.exe` lies beside `anvillm-gui.exe` (on Linux `anvillm-tune` beside `anvillm`). What the computer is made of comes from
+`computer.rs` and `setup/disk.rs`, for Linux in a file of their own each.
 
-Without a model it opens with the suggestion, otherwise with the speed test and the button "Get another model".
+Without a model it opens with the suggestion, otherwise with the speed test. "Get another model" (`ui/another.slint`)
+is on that page and on the one with the result.
+
+The top bar (`ui/top_bar.slint`, `src/top_bar.rs`) is drawn like the one of AnviLLM, with its window buttons
+(`ui/window_buttons.slint` there). `src/frame.rs` and `src/icon.rs` of AnviLLM are used as they are: they tell
+Windows which part moves the window, and give it the icon in the right size.
 
 ## Getting a model (`src/setup/`)
 
@@ -15,6 +21,7 @@ Without a model it opens with the suggestion, otherwise with the speed test and 
 | `data/models.json` | The models: files, sizes, SHA-256, and the computers that each one runs on. From the smallest to the best |
 | `fit.rs` | The best one that fits, and one smaller one to choose instead |
 | `disk.rs` | Free room, and drives that are hard disks |
+| `folder.rs`, `awake.rs` | Choosing a folder, and no sleep during a download. On Linux over the desktop's portal and `systemd-inhibit` |
 | `fetch.rs`, `whole.rs` | The room first, then file by file, each one checked by its SHA-256 before it gets its name |
 | `pieces.rs` | One file over 8 connections at once, in pieces of 32 MB |
 | `configure.rs` | Sets everything in `anvillm-model.json` |
@@ -35,11 +42,18 @@ Without a model it opens with the suggestion, otherwise with the speed test and 
   another large library, and its users have reported stops on Windows. How fast this is there has not been measured yet.
 - **The folder** is `AnviLLM models` in the user's own folder, or on the drive with the most room if it is too
   full there. 5 GB stay free. It can be changed.
+- **Every file that it loads is noted** (`../src/downloads.rs`) before the first byte, so that uninstalling AnviLLM can offer
+  to delete it. A file that was there already isn't noted, because it may be the user's own.
 - **Settings**: the model, its pictures file, its name, and one thread for each real core of the processor. The
-  context window, K/V types and the room on the graphics card have defaults that are right for these models. What the
+  context window, K/V types and the room on the graphics card have defaults that are right for Qwen4. Small models bring
+  their own values in `data/models.json`: a context of 16,384, no guessing, and their maker's temperature, top-p and top-k. What the
   user has set stays: the model before this one keeps its settings, and one can go back to it in the settings.
 - The table of computers is that of the README on GitHub. **Only 16 GB with a 6 GB card has been tried**, with another
   file of the same size. The other rows are calculated. ISTA's first part with Unsloth's second one has not been tried yet.
+
+- **Weak computers** get Qwen3.5: 4B with a card from 4 GB, 2B on the processor without a card that can be used. A line
+  under the offer says so, and what Qwen4 would need. On a processor the speed test reads a shorter text, and no
+  answer takes longer than 20 seconds. 4B on a real card has not been tried yet.
 
 ## What it tunes
 
@@ -93,5 +107,5 @@ Put `anvillm-tune.exe` beside `anvillm-gui.exe`. It needs the same DLLs and read
 Without the feature, `anvillm-tune --simulated` goes through every step with a made-up computer, download and speeds.
 `ANVILLM_TUNE_COMPUTER=32,12` makes that one with 32 GB of RAM and a 12 GB card. Tests: `cargo test` in here.
 
-`src/options/`, `src/palette.rs` and `src/engine/strata/settings.rs` of the window are used as they are, so
+`src/options/`, `src/palette.rs`, `src/frame.rs`, `src/icon.rs` and `src/engine/strata/settings.rs` of the window are used as they are, so
 the list of settings is in one place. Everything that touches the engine is in `src/measure.rs`.

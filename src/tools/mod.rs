@@ -13,6 +13,8 @@ mod catalog;
 mod diff;
 mod draft;
 mod early;
+mod hidden;
+mod limit;
 mod opening;
 mod parse;
 mod path;
@@ -28,14 +30,13 @@ pub use catalog::{Kind, Parameter, Tool, OPEN_FILE, REACT, RUN_COMMAND};
 pub use diff::{Change, Line};
 pub use draft::describe;
 pub use early::refuse as refuse_early;
+pub use limit::Limit;
 pub use opening::{is_looked_at, offered, opening, opens_later, set_opening, Opening};
 pub use parse::{parse, Broken, JSON_VALUE};
 pub use real::{find_to_open, launch, RealRunner};
 pub use real::{forget_copy, is_kept, keep_copies_in, tidy_copies, turn, Undo};
 pub use simulated::SimulatedRunner;
 
-/// How often the model may use tools before it has to answer.
-pub const MAX_ROUNDS: usize = 16;
 /// Calls that may run from one reply.
 const MAX_CALLS: usize = 8;
 

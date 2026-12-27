@@ -128,6 +128,22 @@ fn broken_calls_tell_the_model_what_to_change() {
 }
 
 #[test]
+fn a_call_after_code_counts() {
+    let read = call("read_file", &[("path", "a.rs")]);
+    for before in ["```cargo test``` ran.\n", "```\ncode\n```\n", "So:\n```\ncode that never ends\n", "````\n```\n````\n"] {
+        let reply = parse(&format!("{before}{read}"), true);
+        assert_eq!((reply.calls.len(), reply.text.contains("tool_call")), (1, false), "{before}");
+    }
+    let two = parse(&format!("```\ncode\n{read}\n{read}"), true);
+    assert_eq!(two.calls.len(), 2);
+    // An example stays an example, and so does one that goes on after it.
+    for example in [format!("```\n{read}\n```"), format!("````\n```\n{read}\n```\n````"), format!("```\n{read}\nmore")] {
+        assert_eq!(parse(&example, true).calls.len(), 0, "{example}");
+    }
+    assert_eq!(parse(&format!("```\n{read}"), false).calls.len(), 0, "the end may still come");
+}
+
+#[test]
 fn each_mode_asks_for_the_right_calls() {
     let ask = |mode, name: &str, arguments: &[(&str, &str)]| {
         let mut approvals = Approvals::default();
@@ -149,6 +165,9 @@ fn each_mode_asks_for_the_right_calls() {
     let mut approvals = Approvals::default();
     approvals.mode = Mode::Auto;
     let call = activity("run_command", &compile).call.unwrap();
+    approvals.allow_for_chat(&call);
+    assert!(!approvals.may_run(&call), "rustc is looked at every time, like cargo");
+    let call = activity("run_command", &[("argv", "[\"gcc\", \"-c\", \"a.c\"]")]).call.unwrap();
     approvals.allow_for_chat(&call);
     assert!(approvals.may_run(&call));
     for part in ["last", " last "] {

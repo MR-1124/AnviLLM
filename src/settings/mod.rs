@@ -7,6 +7,7 @@ mod cloud;
 mod model;
 mod notifications;
 mod results;
+mod tool_limit;
 
 use std::rc::Rc;
 
@@ -33,6 +34,7 @@ pub fn connect(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
     notifications::connect(to);
     results::connect(to);
     advanced::connect(to);
+    tool_limit::connect(to);
 }
 
 pub fn open(ui: &AppWindow, app: &Shared) {
@@ -53,6 +55,7 @@ pub fn refresh(ui: &AppWindow, app: &Shared) {
     notifications::show(ui, app);
     results::show(ui, app);
     advanced::show(ui, app);
+    tool_limit::show(ui, app);
 }
 
 pub fn close(ui: &AppWindow, app: &Shared) {

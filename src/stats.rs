@@ -21,6 +21,10 @@ pub struct Stats {
     pub writing: Duration,
     /// Tokens that were really read, without those the model still knew, and the time for that.
     pub read: Option<(usize, Duration)>,
+    /// The last round ended because there was no room for more tokens.
+    pub cut: bool,
+    /// Pictures that the model did not get to see in the last round.
+    pub unseen: usize,
 }
 
 impl Stats {
@@ -38,6 +42,8 @@ impl Stats {
     pub fn add(&mut self, usage: Usage) {
         self.written += usage.written;
         self.writing += usage.writing;
+        self.cut = usage.cut;
+        self.unseen = usage.unseen;
         if let Some((tokens, time)) = usage.read.filter(|(tokens, _)| *tokens >= WORTH_MEASURING) {
             let (before, long) = self.read.unwrap_or_default();
             self.read = Some((before + tokens, long + time));

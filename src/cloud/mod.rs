@@ -3,10 +3,10 @@
 //! model of the last time. Nothing here touches the network before a message is sent to such a model,
 //! or the user asks a service what it has.
 
-mod address;
+pub mod address;
 mod body;
 mod calls;
-mod http;
+pub mod http;
 mod json;
 mod key;
 mod limits;
@@ -25,6 +25,7 @@ mod tests;
 
 use std::rc::Rc;
 
+pub use key::forget_all as forget_all_keys;
 pub use remember::{at_start, Chosen};
 pub use service::Service;
 
@@ -67,10 +68,9 @@ pub enum Pending {
     GoOn,
 }
 
-/// With the key that Windows keeps for it.
+/// It gets its key itself, on its own thread, because a keyring may have to be unlocked first.
 fn connect(service: Service) -> Box<dyn Model> {
-    let key = service.place().ok().and_then(|address| key::load(&address));
-    Box::new(CloudModel::new(service, key))
+    Box::new(CloudModel::new(service, None))
 }
 
 /// Change to a cloud model, or back to the one on this computer.

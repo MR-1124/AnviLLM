@@ -1,4 +1,4 @@
-//! For trying things out on other systems: a server on this computer, without HTTPS.
+//! On Linux: a server on this computer. All others need HTTPS (`secure.rs`).
 
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{Shutdown, TcpStream};
@@ -8,7 +8,7 @@ use super::{Ask, Failure, Piece, Stop};
 pub(super) fn carry_out(ask: &Ask, stop: &Stop, tell: &mut dyn FnMut(Piece) -> bool) -> Result<(), Failure> {
     let address = &ask.address;
     if address.secure {
-        return Err(Failure::NotReached);
+        return super::secure::carry_out(ask, stop, tell);
     }
     let failure = |error: std::io::Error| match error.kind() {
         ErrorKind::ConnectionRefused => Failure::NotReached,

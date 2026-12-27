@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use slint::ComponentHandle;
 
 use crate::app::Shared;
+use crate::notify::Reason;
 use crate::tools::{self, Activity, Opening, State, OPEN_FILE};
 use crate::transcript::Message;
 use crate::{exchange, menus, notify, AppWindow};
@@ -24,16 +25,17 @@ fn shown(activity: &Activity) -> Option<&str> {
 
 /// The answer on screen is finished. With "Ask" its files were opened as soon as that was allowed.
 ///
-/// Returns whether something opens right now. While the window is minimized it waits.
-pub fn finished(ui: &AppWindow, app: &Shared) -> bool {
+/// Returns what is left to tell when something opens right now. While the window is minimized it
+/// waits, and the end of the answer is told as always.
+pub fn finished(ui: &AppWindow, app: &Shared) -> Option<Reason> {
     if tools::opening() != Opening::Auto || app.borrow().model.simulated() {
-        return false;
+        return None;
     }
     let file = {
         let app = app.borrow();
         let messages = &app.chats[app.current].messages;
         let Some(last) = messages.len().checked_sub(1) else {
-            return false;
+            return None;
         };
         let path = wanted(&messages[exchange::around(messages, last)]);
         path.zip(app.folder()).map(|(path, folder)| tools::find_to_open(&folder, path))
@@ -41,21 +43,20 @@ pub fn finished(ui: &AppWindow, app: &Shared) -> bool {
     match file {
         Some(Ok(file)) => {
             // Nothing jumps up while the user is busy elsewhere. The notification comes first.
-            let away = notify::is_minimized(ui);
-            match away {
-                true => app.borrow_mut().result = Some(file),
-                false => {
-                    notify::opens_file(ui, app);
-                    launch(ui, file);
-                }
+            if notify::is_minimized(ui) {
+                app.borrow_mut().result = Some(file);
+                return None;
             }
-            !away
+            // Asked first: the program takes the front.
+            let left = notify::opens_file(ui, app);
+            launch(ui, file);
+            Some(left)
         }
         Some(Err(problem)) => {
             menus::say(ui, app, &problem);
-            false
+            None
         }
-        None => false,
+        None => None,
     }
 }
 
@@ -117,10 +118,11 @@ pub fn has_button(messages: &[Message], (message, call): (usize, usize), streami
 
 /// The model writes the same path in more than one way.
 fn same_file(one: &str, other: &str) -> bool {
-    let parts = |path: &str| -> Vec<String> {
-        path.split(['/', '\\']).filter(|part| !part.is_empty() && *part != ".").map(str::to_owned).collect()
-    };
-    parts(one) == parts(other)
+    fn parts(path: &str) -> impl Iterator<Item = &str> {
+        // From the end, where paths differ most.
+        path.rsplit(['/', '\\']).filter(|part| !part.is_empty() && *part != ".")
+    }
+    parts(one).eq(parts(other))
 }
 
 /// A file in the chat that can have the button. Programs can't: a click could be a slip.

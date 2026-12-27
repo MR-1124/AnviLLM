@@ -38,8 +38,6 @@ mod tests;
 mod text;
 mod undo;
 mod verify;
-#[cfg(windows)]
-mod windows_job;
 
 #[derive(Default)]
 pub struct RealRunner {

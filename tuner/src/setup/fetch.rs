@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::models::{File, List, Model};
 use super::{disk, pieces, whole};
+use crate::downloads::{self, Download};
 use crate::from_strata::download;
 
 /// Windows needs some room for itself.
@@ -75,6 +76,7 @@ fn one(list: &List, file: &File, folder: &Path, tell: Tell) -> Result<(), Ended>
         // Perhaps it is the user's own, so it stays.
         return Err(Ended::Problem(format!("Another file with this name is there already: {}. Move it away or choose another folder.", place.display())));
     }
+    note(&place, file.bytes);
     pieces::load(&list.address(file), &part, file.bytes, list.piece, tell)?;
     if !check(&part, file, tell)? {
         let gone = pieces::forget(&part).and_then(|()| std::fs::remove_file(&part));
@@ -87,6 +89,13 @@ fn one(list: &List, file: &File, folder: &Path, tell: Tell) -> Result<(), Ended>
     // Only notes, which nobody needs any more.
     let _ = pieces::forget(&part);
     Ok(())
+}
+
+/// For uninstalling. Without the note the file only stays then, so a problem here stops nothing.
+fn note(place: &Path, bytes: u64) {
+    if let Some(notes) = downloads::notes().filter(|_| !cfg!(test)) {
+        let _ = downloads::add(&notes, Download { file: place.to_owned(), bytes });
+    }
 }
 
 fn check(place: &Path, file: &File, tell: Tell) -> Result<bool, Ended> {
@@ -114,7 +123,9 @@ mod tests {
     #[test]
     fn a_broken_connection_and_a_stop_lose_nothing() {
         let (list, asked) = made_up::serve(made_up::Speed::Full);
-        let (wanted, folder) = (&list.models[0], folder("resume"));
+        // One in two parts, with pictures.
+        let wanted = list.models.iter().find(|model| model.model.len() == 2).unwrap();
+        let folder = folder("resume");
         let all = wanted.bytes();
         assert_eq!(missing(&list, wanted, &folder), all);
 

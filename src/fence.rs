@@ -1,0 +1,42 @@
+//! Lines that begin and end a block of code in Markdown: at least three backticks or tildes.
+
+pub struct Fence {
+    sign: char,
+    length: usize,
+}
+
+impl Fence {
+    /// The fence that begins on this line, and the name of the language after it.
+    pub fn opens(line: &str) -> Option<(Self, &str)> {
+        let line = line.trim();
+        let sign = line.chars().next().filter(|sign| ['`', '~'].contains(sign))?;
+        let language = line.trim_start_matches(sign);
+        let length = line.len() - language.len();
+        // With more backticks on the line it is code inside a sentence, such as ```ls``` alone.
+        let inside = sign == '`' && language.contains('`');
+        (length >= 3 && !inside).then(|| (Self { sign, length }, language.trim()))
+    }
+
+    /// At least as long as the one that began the block, and nothing after it.
+    pub fn closes(&self, line: &str) -> bool {
+        let line = line.trim();
+        line.len() >= self.length && line.chars().all(|letter| letter == self.sign)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Fence;
+
+    #[test]
+    fn a_fence_ends_with_its_own_kind() {
+        let (fence, language) = Fence::opens("  ````md \n").unwrap();
+        assert_eq!(language, "md");
+        assert!(fence.closes("````") && fence.closes(" ````` \n"));
+        assert!(!fence.closes("```") && !fence.closes("````md") && !fence.closes("~~~~") && !fence.closes(""));
+        assert!(Fence::opens("~~~ a`b").is_some_and(|(fence, _)| fence.closes("~~~")));
+        for line in ["```ls -la```", "``", "`a`", "text ```", ""] {
+            assert!(Fence::opens(line).is_none(), "{line}");
+        }
+    }
+}

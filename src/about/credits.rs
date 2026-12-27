@@ -43,6 +43,13 @@ pub fn list() -> Vec<Credit> {
         "https://creativecommons.org/licenses/by/4.0/",
     ));
     list.push(credit(
+        "three.js",
+        "3D for web pages, for when the model checks its own pages without internet.",
+        "https://threejs.org",
+        "MIT License",
+        "https://github.com/mrdoob/three.js/blob/dev/LICENSE",
+    ));
+    list.push(credit(
         "Fonts",
         "Inter, Geist, Source Serif 4 and JetBrains Mono, reduced and renamed.",
         "",

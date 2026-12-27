@@ -2,10 +2,13 @@
 
 use rusting_strata::cuda::cannot_run::CannotRun;
 
-use crate::Config;
+use crate::{no_driver, Config};
 
 /// `None` when it is something else.
 pub fn card_problem(problem: &anyhow::Error, config: &Config) -> Option<String> {
+    if let Some(help) = no_driver::problem(problem) {
+        return Some(help);
+    }
     let usual = Config::default();
     let usual_types = config.cache_type_k == usual.cache_type_k && config.cache_type_v == usual.cache_type_v;
     Some(match problem.downcast_ref::<CannotRun>()? {

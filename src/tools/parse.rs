@@ -19,6 +19,7 @@ use super::call::words;
 use super::catalog::{self, REACT, RUN_COMMAND};
 use super::opening::offered;
 use super::Call;
+use crate::fence::Fence;
 
 pub(super) const OPEN: &str = "<tool_call>";
 pub(super) const CLOSE: &str = "</tool_call>";
@@ -85,11 +86,16 @@ pub fn parse(source: &str, complete: bool) -> Reply {
 /// The next call that is not an example inside a code block, and whether it is a bare one.
 fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
     let mut at = 0;
-    let mut in_code = false;
+    // The block of code that is open, and where its text begins.
+    let mut code: Option<(Fence, usize)> = None;
     for line in text.split_inclusive('\n') {
-        if line.trim_start().starts_with("```") {
-            in_code = !in_code;
-        } else if !in_code {
+        if let Some((fence, _)) = &code {
+            if fence.closes(line) {
+                code = None;
+            }
+        } else if let Some((fence, _)) = Fence::opens(line) {
+            code = Some((fence, at + line.len()));
+        } else {
             if let Some(found) = line.find(OPEN) {
                 // `<tool_call>` in backticks is only talk about calls.
                 if !line[..found].ends_with('`') {
@@ -101,7 +107,22 @@ fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
         }
         at += line.len();
     }
-    None
+    // Models forget to end a block of code. Calls at the very end of the reply are still meant.
+    let (_, from) = code.filter(|_| complete)?;
+    let found = text[from..].match_indices(OPEN).map(|(at, _)| from + at);
+    let mut found = found.filter(|&at| text[..at].ends_with('\n') && only_calls(&text[at..]));
+    found.next().map(|at| (at, false))
+}
+
+/// Whole calls and nothing else.
+fn only_calls(mut text: &str) -> bool {
+    while let Some(body) = text.trim_start().strip_prefix(OPEN) {
+        match read_call(body, false) {
+            (Some(Ok(_)), end) => text = &body[end..],
+            _ => return false,
+        }
+    }
+    text.trim().is_empty()
 }
 
 fn starts_bare_call(line: &str) -> bool {

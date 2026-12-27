@@ -52,6 +52,8 @@ pub fn new_chat(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, project: Opti
         // Reuse a chat that was started but never written in.
         if app.chats[0].is_new() {
             app.chats[0].project = project;
+            // It may have been emptied after something was allowed in it, for another project.
+            app.tooling.approvals.forget();
         } else {
             app.chats.insert(0, Chat::new(project));
             app.current += 1;
@@ -188,6 +190,7 @@ pub fn press(ui: &AppWindow, app: &Shared, x: f32, y: f32) {
         app.transcript.press(x, y + app.scroll.at, click);
     }
     refresh(ui, app);
+    ui.invoke_clear_input_selection();
     ui.invoke_focus_input();
 }
 

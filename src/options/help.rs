@@ -1,4 +1,4 @@
-//! `--help`: all flags, for whoever starts the program from a terminal.
+//! `--help`: all flags, for whoever starts the program from a terminal. `--licenses`: every license as one text.
 
 use std::fmt::Write as _;
 
@@ -6,15 +6,20 @@ use super::option::{Kind, Setting};
 use super::GROUPS;
 
 /// Returns true when that was all the user wanted.
-pub fn show_if_asked() -> bool {
-    let asked = std::env::args().any(|argument| argument == "--help" || argument == "-h");
-    if asked {
-        #[cfg(windows)]
-        reach_terminal();
-        // Someone may have closed the other end.
-        let _ = std::io::Write::write_all(&mut std::io::stdout(), text().as_bytes());
-    }
-    asked
+pub fn show_if_asked(licenses: fn() -> String) -> bool {
+    let wanted = std::env::args().skip(1).find_map(|argument| match argument.as_str() {
+        "--help" | "-h" => Some(text()),
+        "--licenses" => Some(licenses()),
+        _ => None,
+    });
+    let Some(wanted) = wanted else {
+        return false;
+    };
+    #[cfg(windows)]
+    reach_terminal();
+    // Someone may have closed the other end.
+    let _ = std::io::Write::write_all(&mut std::io::stdout(), wanted.as_bytes());
+    true
 }
 
 /// A window program has no terminal by itself, but the one it was started from can be used.
@@ -33,7 +38,7 @@ fn reach_terminal() {
 pub fn text() -> String {
     let mut text = format!(
         "\nAnviLLM {}\n\n\
-         The flags are llama.cpp's. The same names work in anvillm-model.json beside the program,\n\
+         The flags are llama.cpp's. The same names work in anvillm-model.json,\n\
          for example \"ctx-size\": 16384. A flag wins over the file, and the file over the default.\n",
         env!("CARGO_PKG_VERSION")
     );
@@ -43,7 +48,7 @@ pub fn text() -> String {
             let _ = write!(text, "{}", lines(setting));
         }
     }
-    text += "\nWindow\n  --simulated\n        Prepared replies, without a model.\n  -h, --help\n        This text.\n\n";
+    text += "\nWindow\n  --simulated\n        Prepared replies, without a model.\n  -h, --help\n        This text.\n  --licenses\n        The license of every part.\n\n";
     text
 }
 

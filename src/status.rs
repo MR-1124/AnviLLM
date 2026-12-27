@@ -70,6 +70,7 @@ pub fn refresh(ui: &AppWindow, app: &Shared) {
     let asked = is_asked(&app.chats[app.current].messages);
     let state = match (app.busy, app.tooling.active, app.model.simulated()) {
         (true, true, _) if asked => "Waiting for your answer".to_owned(),
+        (true, _, _) if app.page_check.running() => "Checking the page in a hidden browser".to_owned(),
         (true, true, true) => "Using simulated tools".to_owned(),
         (true, true, false) => "Using tools".to_owned(),
         (true, false, _) if matches!(model, State::Loading(_)) => app.loading.about_message(),
@@ -91,7 +92,7 @@ pub fn refresh(ui: &AppWindow, app: &Shared) {
     let state = app.loading.explained().filter(|_| loads_here).unwrap_or(state);
     let place = app.place();
     let state = match app.busy {
-        true => place.working(state, app.silence().filter(|_| !app.tooling.active)),
+        true => place.working(state, app.silence().filter(|_| app.writing())),
         false => place.idle(state),
     };
     ui.set_model_in_cloud(place.is_cloud());

@@ -31,6 +31,8 @@ pub(super) enum Part {
     WholeFile,
     /// The files that an answer has changed.
     Changed,
+    /// What the hidden browser saw.
+    Check,
 }
 
 #[derive(Clone, Copy, PartialEq)]

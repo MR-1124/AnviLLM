@@ -9,31 +9,39 @@ mod experts;
 pub mod families;
 mod free_vram;
 mod load;
+mod load_card;
 mod loading;
 mod measured;
 pub mod model_files;
+pub mod no_driver;
+mod nvrtc_beside;
 mod picture_prompt;
 mod pictures;
 mod power;
 mod prompt;
 mod read;
 mod room;
+mod runner;
 #[cfg(test)]
 mod same_prompt;
 mod sampler;
+mod smaller_parts;
 #[cfg(test)]
 mod small_model;
 mod start_file;
+#[cfg(test)]
+mod table_beside;
 pub mod think_limit;
 pub mod untrusted;
 mod write;
 
 pub use card_problem::card_problem;
-pub use config::{Config, ThinkEffort};
+pub use config::{Config, RunOn, ThinkEffort};
 pub use families::Family;
-pub use experts::{counts as expert_counts, report as report_experts, watcher, ExpertPlace, ExpertUse};
+pub use experts::{report as report_experts, watcher, ExpertPlace, ExpertUse};
 pub use load::{open_gguf, tokenizer_from_file, with_model, with_model_watched, Loaded};
 pub use loading::{was_stopped, Step as LoadingStep};
+pub use rusting_strata::copy_guess::CopyGuesses;
 pub use rusting_strata::gguf::Gguf;
 pub use rusting_strata::tokenizer::Tokenizer;
 pub use pictures::{PictureId, Pictures};
@@ -42,5 +50,5 @@ pub use read::{read, Read};
 pub use room::is_full;
 pub use sampler::sampler;
 pub use start_file::{read_and_save, restore};
-pub use rusting_strata::gpu_model::GpuModel;
+pub use runner::{Counts, Runner};
 pub use write::{Step, Writer, Written};

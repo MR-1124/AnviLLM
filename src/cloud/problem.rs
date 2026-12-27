@@ -20,7 +20,7 @@ pub fn failed(failure: Failure, host: &str) -> String {
         Failure::Slow => format!("{host} took too long to answer. Try again"),
         Failure::NotSafe => format!("{host} could not prove who it is, so nothing was sent"),
         Failure::Broken => format!("The connection to {host} broke off. Try again"),
-        Failure::Other(number) => format!("Windows could not reach {host} (error {number})"),
+        Failure::Other(number) => format!("The system could not reach {host} (error {number})"),
     }
 }
 

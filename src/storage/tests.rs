@@ -1,7 +1,7 @@
 use super::*;
 use crate::files::File;
 use crate::tidy::Hidden;
-use crate::tools::{parse, Activity, State};
+use crate::tools::{parse, Activity, Limit, State};
 
 struct Folder(PathBuf);
 
@@ -23,6 +23,28 @@ impl Drop for Folder {
 
 fn line(id: &str) -> ChatLine {
     ChatLine { id: id.to_owned(), title: "Å title".to_owned(), project: None, shared: None }
+}
+
+#[test]
+fn the_newest_save_wins_and_is_seen_at_once() {
+    let folder = Folder::new();
+    let (storage, _) = folder.open();
+    let chat = |count: usize| vec![Message::user(&"long text ".repeat(20_000)); count];
+    for count in 1..6 {
+        storage.save_chat_later(line("a1"), &chat(count)).unwrap();
+    }
+    assert_eq!(storage.clone().load_chat("a1").unwrap().len(), 5);
+    storage.save_chat_later(line("a1"), &chat(7)).unwrap();
+    storage.save_chat(line("a1"), &chat(1)).unwrap();
+    assert_eq!(storage.load_chat("a1").unwrap().len(), 1);
+    storage.save_chat_later(line("a1"), &chat(3)).unwrap();
+    storage.delete_chat("a1").unwrap();
+    assert!(storage.load_chat("a1").is_err() && storage.late.wait().is_ok());
+
+    // An error comes out with the next one.
+    std::fs::create_dir(folder.0.join("chats/a2.new")).unwrap();
+    storage.save_chat_later(line("a2"), &chat(1)).unwrap();
+    assert!(storage.save_chat_later(line("a2"), &chat(1)).is_err());
 }
 
 #[test]
@@ -115,4 +137,46 @@ fn added_files_and_what_was_tidied_come_back() {
     assert_eq!(storage.texts(), [("c1".to_owned(), "a.md\n\n".to_owned())]);
     assert_eq!(messages[0].files, [file]);
     assert_eq!((messages[1].hidden, messages[1].tidied.as_str()), (hidden, "Made room."));
+}
+
+#[test]
+fn a_chat_that_was_not_saved_stays_in_memory() {
+    use crate::app::{build, Chat, Contents};
+    let folder = Folder::new();
+    let (storage, _) = folder.open();
+    let app = build(parley::FontContext::new(), Contents::Examples { extra_chats: 0 });
+    let app = &mut *app.borrow_mut();
+    app.storage = Some(storage);
+    app.projects.clear();
+    app.chats = vec![Chat::new(None), Chat::new(None)];
+    app.current = 0;
+    app.chats[0].messages.push(Message::user("One"));
+    app.save_chat();
+    assert_eq!(app.save_problem, None);
+
+    // Something is in the way of this one file, while the list can still be saved.
+    let blocked = folder.0.join("chats").join(format!("{}.new", app.chats[0].id));
+    std::fs::create_dir(&blocked).unwrap();
+    app.chats[0].messages.push(Message::user("Two"));
+    app.save_chat();
+    assert!(app.save_problem.is_some());
+    app.load_chat(1);
+    assert_eq!(app.chats[0].messages.len(), 2);
+    assert!(app.save_problem.is_some());
+
+    std::fs::remove_dir(&blocked).unwrap();
+    app.load_chat(1);
+    assert!(!app.chats[0].loaded && app.save_problem.is_none());
+    app.load_chat(0);
+    assert_eq!(app.chats[0].messages.len(), 2);
+}
+
+#[test]
+fn the_limit_for_tools_comes_back() {
+    let folder = Folder::new();
+    let (storage, _) = folder.open();
+    assert_eq!(serde_json::from_str::<List>("{\"version\":1}").unwrap().tool_limit, None, "older files");
+    storage.save_list(List { tool_limit: Some(Limit::None.name()), ..List::default() }).unwrap();
+    let list = folder.open().1.unwrap();
+    assert_eq!(list.tool_limit.and_then(|name| Limit::named(&name)), Some(Limit::None));
 }

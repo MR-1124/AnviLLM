@@ -87,7 +87,7 @@ fn convert(turn: &engine::Turn, add: Add) -> Result<Turn> {
     let pictures = there.into_iter().map(|picture| add(picture)).collect::<Result<_>>()?;
     let text = match gone.len() {
         0 => turn.text.clone(),
-        count => format!("[{count} picture(s) that no longer exist.]\n\n{}", turn.text).trim_end().to_owned(),
+        count => format!("[{count} picture(s) that no longer exist. Don't guess what they show.]\n\n{}", turn.text).trim_end().to_owned(),
     };
     Ok(Turn { thoughts: turn.thinking.clone(), pictures, ..Turn::new(role, &text) })
 }
@@ -139,7 +139,7 @@ mod tests {
         let mut conversation = Conversation::default();
         take_up(&mut conversation, &[look]);
         assert_eq!(conversation.turns[0].pictures, [7]);
-        assert_eq!(conversation.turns[0].text, "[1 picture(s) that no longer exist.]\n\nLook");
+        assert_eq!(conversation.turns[0].text, "[1 picture(s) that no longer exist. Don't guess what they show.]\n\nLook");
     }
 
     #[test]

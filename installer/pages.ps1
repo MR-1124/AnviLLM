@@ -1,4 +1,4 @@
-# The pages of the installer. make-installer.ps1 runs this file after the others in this folder.
+# The pages of the installer. make-installer.ps1 runs this file after folder.ps1, parts.ps1 and desktop.ps1.
 #   first page (Start, Update or Repair) -> Progress -> Done or Failed
 
 $locked = "INSTALLFOLDER ~<< ProgramFiles64Folder OR INSTALLFOLDER ~<< ProgramFilesFolder OR INSTALLFOLDER ~<< WindowsFolder"
@@ -39,11 +39,12 @@ Add-Events Update "Install" @(
 Add-Events Update "Cancel" @(, @("EndDialog", "Exit"))
 Set-TabOrder Update $order
 
-$order = "Close", "Repair"
-Add-Page Repair "AnviLLM is already installed" @("Close=Close", "Repair=&Repair") $order "Close" "Close"
+$order = "Close", "Repair", "Uninstall"
+Add-Page Repair "AnviLLM is already installed" @("Close=Close", "Uninstall=&Uninstall...", "Repair=&Repair") $order "Close" "Close"
 Add-Text Repair "About" @(20, 62, 330, 44) "You'll find AnviLLM in the Start menu. It is in this folder:`r`n[INSTALLFOLDER]"
-Add-Text Repair "Hint" @(20, 112, 330, 60) "If it doesn't start, click Repair to put its files back. Your chats and settings stay.`r`n`r`nTo remove AnviLLM, open Settings > Apps > Installed apps in Windows."
+Add-Text Repair "Hint" @(20, 112, 330, 60) "If it doesn't start, click Repair to put its files back. Your chats and settings stay.`r`n`r`nUninstall first asks what should be deleted."
 Add-Events Repair "Repair" @(@("Reinstall", "ALL"), $stay)
+Add-Events Repair "Uninstall" @(@("DoAction", "AskWhatGoes"), @("EndDialog", "Exit"))
 Add-Events Repair "Close" @(, @("EndDialog", "Exit"))
 Set-TabOrder Repair $order
 
@@ -97,8 +98,8 @@ Add-Row CustomAction "Action", "Type", "Source", "Target" "OpenAnviLLM", 226, "I
 Add-Events Done "Close" @(@("DoAction", "OpenAnviLLM", "OPENANVILLM"), $stay)
 Set-TabOrder Done $order
 
-Add-Page Failed "AnviLLM wasn't installed" @(, "Close=Close") @(, "Close") "Close" "Close"
-Add-Text Failed "About" @(20, 62, 330, 80) "Something stopped the installer, and your PC is as it was before.`r`n`r`nStart the installer once more. If it stops again, choose another folder."
+Add-Page Failed "Something went wrong" @(, "Close=Close") @(, "Close") "Close" "Close"
+Add-Text Failed "About" @(20, 62, 330, 80) "The installer had to stop, and the program is as it was before.`r`n`r`nTry it once more. If it stops again while installing, choose another folder."
 Add-Events Failed "Close" @(, @("EndDialog", "Exit"))
 Set-TabOrder Failed @(, "Close")
 
@@ -133,7 +134,7 @@ foreach ($name in $buttons.Keys) {
 $page = "Action", "Condition", "Sequence"
 Add-Row InstallUISequence $page "Start", "NOT Installed AND NOT OLDVERSION", 1230
 Add-Row InstallUISequence $page "Update", "NOT Installed AND OLDVERSION", 1231
-Add-Row InstallUISequence $page "Repair", "Installed AND NOT REMOVE AND NOT REINSTALL", 1232
-Add-Row InstallUISequence $page "Progress", $null, 1280
-Add-Row InstallUISequence $page "Done", 'NOT REMOVE', -1
+Add-Row InstallUISequence $page "Repair", "Installed AND NOT UNINSTALLER AND NOT REMOVE AND NOT REINSTALL", 1232
+Add-Row InstallUISequence $page "Progress", "NOT UNINSTALLER", 1280
+Add-Row InstallUISequence $page "Done", 'NOT UNINSTALLER AND NOT REMOVE', -1
 Add-Row InstallUISequence $page "Failed", $null, -3

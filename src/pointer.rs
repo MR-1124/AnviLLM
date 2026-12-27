@@ -14,7 +14,7 @@ use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, LogicalPosition, Timer, TimerMode};
 
 use crate::app::Shared;
-use crate::{attaching, forge, results, tips, zoom, AppWindow};
+use crate::{attaching, forge, notify, results, tips, zoom, AppWindow};
 
 const PAUSE: Duration = Duration::from_millis(16);
 
@@ -83,6 +83,7 @@ pub fn watch(ui: &AppWindow, app: &Shared) {
                 }
             }
             NativeEvent::Focused(in_front) => {
+                notify::focus(&app, *in_front);
                 if let Some(ui) = weak.upgrade() {
                     forge::in_front(&ui, &app, *in_front);
                     if *in_front {

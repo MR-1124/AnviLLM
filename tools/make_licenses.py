@@ -2,7 +2,7 @@
 
     python3 tools/make_licenses.py
 
-Writes data/library-licenses.txt. Run it again when Cargo.lock has changed. It only reads the
+Writes data/library-licenses.txt for Windows and data/library-licenses-linux.txt. Run it again when Cargo.lock has changed. It only reads the
 libraries' own files, which cargo has already downloaded.
 """
 
@@ -12,9 +12,8 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "data" / "library-licenses.txt"
 CHOICE = ["--features", "strata"]
-TARGET = "x86_64-pc-windows-msvc"
+TARGETS = {"x86_64-pc-windows-msvc": "library-licenses.txt", "x86_64-unknown-linux-gnu": "library-licenses-linux.txt"}
 NAMES = re.compile(r"^(licen[sc]e|copying|copyright|notice|unlicense)", re.I)
 # Ours, or named by itself in src/about/licenses.rs.
 OWN = re.compile(r"^(anvillm|rusting_strata)")
@@ -27,9 +26,9 @@ def cargo(*words):
     return subprocess.run(["cargo", *words], cwd=ROOT, check=True, capture_output=True, text=True).stdout
 
 
-def used():
+def used(target):
     """Name and version of everything that ends up in the program."""
-    tree = cargo("tree", *CHOICE, "--target", TARGET, "-e", "normal", "--prefix", "none", "-f", "{p}")
+    tree = cargo("tree", *CHOICE, "--target", target, "-e", "normal", "--prefix", "none", "-f", "{p}")
     return {(line.split()[0], line.split()[1].lstrip("v")) for line in tree.splitlines() if line.strip()}
 
 
@@ -46,8 +45,8 @@ def files(folder, license):
     return found
 
 
-def main():
-    wanted = used()
+def write(target, out):
+    wanted = used(target)
     packages = json.loads(cargo("metadata", "--format-version", "1", *CHOICE))["packages"]
     texts, lines, without = {}, [], []
     for package in sorted(packages, key=lambda p: (p["name"], p["version"])):
@@ -70,10 +69,11 @@ def main():
         parts.append("These came without a license file. Their authors name the license above:\n\n" + "\n".join(rows))
     for text, names in texts.values():
         parts.append(f"{', '.join(dict.fromkeys(names))}\n\n{text}")
-    OUT.write_text(f"\n\n{LINE}\n".join(parts) + "\n", "utf-8", newline="\n")
-    print(f"{len(lines)} libraries, {len(texts)} texts, {len(without)} without one: {OUT.stat().st_size // 1024} KB")
+    out.write_text(f"\n\n{LINE}\n".join(parts) + "\n", "utf-8", newline="\n")
+    print(f"{len(lines)} libraries, {len(texts)} texts, {len(without)} without one: {out.stat().st_size // 1024} KB")
     for name, license, *_ in without:
         print("  ", name, license)
 
 
-main()
+for target, name in TARGETS.items():
+    write(target, ROOT / "data" / name)

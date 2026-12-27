@@ -1,6 +1,7 @@
 // Things that most people never need to change. Connected in `src/settings/advanced.rs`.
 
 import { Heading, SettingLine, Switch, Scroller } from "controls.slint";
+import { ToolLimitLine } from "tool_limit.slint";
 
 export global AdvancedSettings {
     in property <bool> room-early;
@@ -16,6 +17,7 @@ export component AdvancedSection inherits Scroller {
         padding-left: 22px;
         padding-right: 22px;
         Heading { text: "Advanced"; }
+        ToolLimitLine { }
         SettingLine {
             title: "Make room early in long jobs";
             about: "Leaves out old file texts a little earlier and many at once. Fewer waits, but the model may have to open a file again.";

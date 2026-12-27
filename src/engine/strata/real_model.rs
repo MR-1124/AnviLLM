@@ -15,14 +15,14 @@ use crate::transcript::Message;
 
 const LOOK: Duration = Duration::from_millis(50);
 
-struct Chat {
-    model: Connection,
-    messages: Vec<Message>,
+pub(super) struct Chat {
+    pub model: Connection,
+    pub messages: Vec<Message>,
 }
 
 impl Chat {
     /// Asks and waits for the answer, or stops it when `enough` says so.
-    fn ask(&mut self, text: &str, mut enough: impl FnMut(&Message, Option<f32>) -> bool) {
+    pub fn ask(&mut self, text: &str, mut enough: impl FnMut(&Message, Option<f32>) -> bool) {
         self.messages.push(Message::user(text));
         self.model.start(&self.messages, Path::new(""), Effort::Off);
         let asked = Instant::now();

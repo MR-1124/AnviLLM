@@ -2,6 +2,76 @@
   "source": "https://huggingface.co",
   "models": [
     {
+      "name": "Qwen3.5 2B",
+      "version": "Q4_K_M",
+      "fits": [
+        [
+          8,
+          0
+        ]
+      ],
+      "model": [
+        {
+          "repo": "unsloth/Qwen3.5-2B-GGUF",
+          "commit": "802854bfd388ed92748de119df31327962811548",
+          "path": "Qwen3.5-2B-Q4_K_M.gguf",
+          "save_as": "Qwen3.5-2B-Q4_K_M.gguf",
+          "bytes": 1280835840,
+          "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
+        }
+      ],
+      "pictures": {
+        "repo": "unsloth/Qwen3.5-2B-GGUF",
+        "commit": "5d6d00d4a1799638a6a3e338739833dfe807a03f",
+        "path": "mmproj-F16.gguf",
+        "save_as": "mmproj-Qwen3.5-2B-F16.gguf",
+        "bytes": 668227264,
+        "sha256": "7035e9cb8d7c6a9681d07eef9a364783e86ea4cd73faab2eabb4f43a101830c7"
+      },
+      "settings": {
+        "ctx-size": 16384,
+        "spec-type": "none",
+        "temp": 0.7,
+        "top-p": 0.8,
+        "top-k": 20
+      }
+    },
+    {
+      "name": "Qwen3.5 4B",
+      "version": "IQ4_XS",
+      "fits": [
+        [
+          8,
+          4
+        ]
+      ],
+      "model": [
+        {
+          "repo": "unsloth/Qwen3.5-4B-GGUF",
+          "commit": "2a157ff0d35f1d022f4df2ee75bc630c4df0284e",
+          "path": "Qwen3.5-4B-IQ4_XS.gguf",
+          "save_as": "Qwen3.5-4B-IQ4_XS.gguf",
+          "bytes": 2477053088,
+          "sha256": "658a9e7e406deb06d0179755e3c14f6a82915a4be4962a2f92a64d948d2e572f"
+        }
+      ],
+      "pictures": {
+        "repo": "unsloth/Qwen3.5-4B-GGUF",
+        "commit": "b2413f923af33948a30ef771cdac7bc0f253bc97",
+        "path": "mmproj-F16.gguf",
+        "save_as": "mmproj-Qwen3.5-4B-F16.gguf",
+        "bytes": 672423616,
+        "sha256": "cd88edcf8d031894960bb0c9c5b9b7e1fea6ebee02b9f7ce925a00d12891f864"
+      },
+      "settings": {
+        "ctx-size": 16384,
+        "spec-type": "none",
+        "temp": 0.7,
+        "top-p": 0.8,
+        "top-k": 20
+      }
+    },
+    {
       "name": "Qwen4 35B-A3B",
       "version": "GSQ-RCO IQ3_XXS",
       "fits": [

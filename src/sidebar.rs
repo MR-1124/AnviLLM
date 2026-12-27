@@ -3,6 +3,8 @@
 //! Every line has the same height, so the lines on screen follow directly from the scroll
 //! position. Slint only gets those, however many chats there are.
 
+use std::collections::HashSet;
+
 use crate::app::Chat;
 use crate::projects::Project;
 use crate::SideItem;
@@ -30,7 +32,8 @@ impl Sidebar {
     pub fn rebuild(&mut self, projects: &[Project], chats: &[Chat]) {
         self.lines.clear();
         if let Some(found) = &self.found {
-            let fits = chats.iter().enumerate().filter(|(_, chat)| found.contains(&chat.id));
+            let ids: HashSet<&String> = found.iter().collect();
+            let fits = chats.iter().enumerate().filter(|(_, chat)| ids.contains(&chat.id));
             let lines = fits.map(|(index, _)| Line::Chat { index: index as u32, nested: false });
             self.lines.push(Line::Title(if found.is_empty() { "No chat found" } else { "Found" }));
             self.lines.extend(lines);

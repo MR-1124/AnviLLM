@@ -1463,8 +1463,10 @@ impl<'a> Model<'a> {
         vc.extend_from_slice(v);
         let scale = 1.0 / (hd as f32).sqrt();
         let mut out = vec![0f32; nh * hd];
-        let mut sc = vec![0f32; cells.len()];
-        for i in 0..nh {
+        let (kc, vc) = (&kc[..], &vc[..]);
+        // AnviLLM: the heads of a long chat are shared among the threads. The same sums, so the same bits.
+        let head = |(i, oh): (usize, &mut [f32])| {
+            let mut sc = vec![0f32; cells.len()];
             let g = i / (nh / nkv);
             let qh = &q[i * hd..(i + 1) * hd];
             for (&t, s) in cells.iter().zip(sc.iter_mut()) {
@@ -1472,7 +1474,6 @@ impl<'a> Model<'a> {
                 *s = qh.iter().zip(kt).map(|(a, b)| a * b).sum::<f32>() * scale;
             }
             ops::softmax_sink(&mut sc, sinks.get(i).copied());
-            let oh = &mut out[i * hd..(i + 1) * hd];
             for (&t, p) in cells.iter().zip(&sc) {
                 let vt = &vc[(t * nkv + g) * hd..(t * nkv + g + 1) * hd];
                 for (o, vv) in oh.iter_mut().zip(vt) { *o += p * vv; }
@@ -1481,6 +1482,11 @@ impl<'a> Model<'a> {
                 let gate = &qg[i * qs + hd..(i + 1) * qs];
                 for (o, gg) in oh.iter_mut().zip(gate) { *o *= ops::sigmoid(*gg); }
             }
+        };
+        if cells.len() < 256 {
+            out.chunks_mut(hd).enumerate().for_each(head);
+        } else {
+            out.par_chunks_mut(hd).enumerate().for_each(head);
         }
         out
     }

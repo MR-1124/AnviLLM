@@ -1,19 +1,12 @@
-//! `anvillm-model.json` beside the program. It can be written by hand as well.
+//! What is in `anvillm-model.json`. It can be written by hand as well.
 
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::{Map, Value};
 
 use super::list::all;
 use super::Values;
-
-const NAME: &str = "anvillm-model.json";
-
-pub fn place() -> Result<PathBuf, String> {
-    let program = std::env::current_exe().map_err(|error| error.to_string())?;
-    Ok(program.with_file_name(NAME))
-}
 
 /// Without a file, nothing is set.
 pub fn read(file: &Path) -> Result<Values, String> {
@@ -60,7 +53,9 @@ pub fn write(file: &Path, values: &Values) -> Result<(), String> {
 /// Write beside the old file and swap them, so a crash never leaves half a file.
 pub fn replace(file: &Path, text: &str) -> Result<(), String> {
     let new = file.with_extension("new");
-    std::fs::write(&new, text)
+    let folder = file.parent().map_or(Ok(()), std::fs::create_dir_all);
+    folder
+        .and_then(|()| std::fs::write(&new, text))
         .and_then(|()| std::fs::rename(&new, file))
         .map_err(|error| format!("could not be saved in {}: {error}", file.display()))
 }

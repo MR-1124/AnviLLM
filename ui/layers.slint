@@ -9,13 +9,14 @@ import { AppearanceSettings } from "settings/appearance.slint";
 import { NotificationSettings } from "settings/notifications.slint";
 import { ResultSettings } from "settings/results.slint";
 import { AdvancedSettings } from "settings/advanced.slint";
+import { ToolLimitSettings } from "settings/tool_limit.slint";
 
 import { CloudSettings, CloudSettingsLayer, FoundModel } from "cloud_settings.slint";
 
 import { About, AboutLayer, Credit } from "about.slint";
 
 export { About, Credit, Viewer, ProjectSettings, CloudSettings, FoundModel, SettingsPage }
-export { ModelSettings, ModelSetting, SettingKind, CloudList, CloudLine, AppearanceSettings, NotificationSettings, ResultSettings, AdvancedSettings }
+export { ModelSettings, ModelSetting, SettingKind, CloudList, CloudLine, AppearanceSettings, NotificationSettings, ResultSettings, AdvancedSettings, ToolLimitSettings }
 
 export component Layers inherits Rectangle {
     in property <image> logo;

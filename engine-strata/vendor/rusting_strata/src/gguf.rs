@@ -139,6 +139,10 @@ impl Drop for Map {
     fn drop(&mut self) { if self.2 { crate::weights::unmapped(self.0.len()); } }
 }
 
+/// Lists inside lists that a file may have. Real files have one level. Without a limit a made-up file runs the
+/// stack over, which ends the whole program.
+const DEEPEST_LIST: usize = 8;
+
 struct Cur<'a> { b: &'a [u8], p: usize }
 
 impl<'a> Cur<'a> {
@@ -154,7 +158,9 @@ impl<'a> Cur<'a> {
         let n = usize::try_from(self.u64()?).context("GGUF string length out of range")?;
         Ok(String::from_utf8_lossy(self.take(n)?).into_owned())
     }
-    fn val(&mut self, t: u32) -> anyhow::Result<Value> {
+    fn val(&mut self, t: u32) -> anyhow::Result<Value> { self.val_in(t, 0) }
+    /// `depth`: how many lists this value lies in.
+    fn val_in(&mut self, t: u32, depth: usize) -> anyhow::Result<Value> {
         Ok(match t {
             0 => Value::U8(self.take(1)?[0]),
             1 => Value::I8(self.take(1)?[0] as i8),
@@ -166,10 +172,11 @@ impl<'a> Cur<'a> {
             7 => Value::Bool(self.take(1)?[0] != 0),
             8 => Value::Str(self.str()?),
             9 => {
+                if depth >= DEEPEST_LIST { bail!("GGUF lists are nested too deeply"); }
                 let (et, n) = (self.u32()?, usize::try_from(self.u64()?).context("GGUF array length out of range")?);
                 if n > self.b.len().saturating_sub(self.p) { bail!("GGUF array length exceeds remaining data"); }
                 let mut a = Vec::with_capacity(n.min(1024));
-                for _ in 0..n { a.push(self.val(et)?); }
+                for _ in 0..n { a.push(self.val_in(et, depth + 1)?); }
                 Value::Arr(a)
             }
             10 => Value::U64(self.u64()?),
@@ -1242,6 +1249,21 @@ fn read_anon(f: &std::fs::File, len: usize, path: &Path) -> anyhow::Result<memma
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deeply_nested_lists_are_an_error() {
+        let nested = |depth: usize| {
+            let mut bytes = Vec::new();
+            for level in 0..depth {
+                bytes.extend(if level + 1 == depth { 0u32 } else { 9 }.to_le_bytes());
+                bytes.extend(1u64.to_le_bytes());
+            }
+            bytes.push(7);
+            bytes
+        };
+        assert!(Cur { b: &nested(DEEPEST_LIST), p: 0 }.val(9).is_ok());
+        assert!(Cur { b: &nested(60_000), p: 0 }.val(9).unwrap_err().to_string().contains("nested"));
+    }
 
     #[test]
     fn minicpm5_rejects_incompatible_gate_router_and_bias_at_load() {

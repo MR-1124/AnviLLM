@@ -5,9 +5,12 @@ import { Button } from "../../ui/form.slint";
 import { BetaMark } from "../../ui/beta.slint";
 import { CopyResult } from "copy.slint";
 import { Words, Point, Speed, Bar } from "parts.slint";
+import { AnotherModel } from "another.slint";
+import { TopBar, Frame } from "top_bar.slint";
+import { WindowButtonsPlace } from "../../ui/window_buttons.slint";
 import { Setup, Offer, SuggestPage, LoadingPage, ReadyPage } from "setup.slint";
 
-export { Theme, Palette, Setup, Offer }
+export { Theme, Palette, Setup, Offer, Frame, WindowButtonsPlace }
 
 // A model first: suggest, loading, ready. Then the speed test, for those who want it.
 export enum Page { before, running, done, suggest, loading, ready }
@@ -17,9 +20,15 @@ export component TuneWindow inherits Window {
     background: Theme.window;
     default-font-size: 14px;
     preferred-width: 520px;
-    preferred-height: 500px;
+    preferred-height: 560px;
     min-width: 440px;
-    min-height: 460px;
+    min-height: 520px;
+    icon: Frame.logo;
+    // The top bar is drawn here. Windows still knows it as one, see `src/frame.rs` of AnviLLM.
+    no-frame: true;
+    resize-border-width: Frame.native ? 0px : 6px;
+    changed width => { Frame.resized(); }
+    changed height => { Frame.resized(); }
 
     in-out property <Page> page;
     // Started by itself, so AnviLLM may still have its model loaded.
@@ -44,14 +53,23 @@ export component TuneWindow inherits Window {
     callback put-back;
     callback leave;
 
+    TopBar {
+        x: 0; y: 0;
+        width: 100%;
+        title: "Auto tune";
+        close => { root.leave(); }
+    }
     VerticalLayout {
+        y: Theme.bar;
+        height: root.height - Theme.bar;
         padding: 26px;
+        padding-top: 12px;
         spacing: 14px;
         HorizontalLayout {
             alignment: LayoutAlignment.start;
             spacing: 10px;
             Text {
-                text: root.page == Page.before ? "Auto tune"
+                text: root.page == Page.before ? "Find the fastest settings"
                     : root.page == Page.suggest ? (Setup.problem == "" ? "A model for your computer" : "No model fits")
                     : root.page == Page.loading ? "Getting your model"
                     : root.page == Page.ready ? "Ready to chat"
@@ -68,7 +86,7 @@ export component TuneWindow inherits Window {
         if root.page == Page.ready: ReadyPage { alone: root.alone; }
         if root.page == Page.before: VerticalLayout {
             spacing: 14px;
-            Words { text: "Finds the fastest settings for your computer. It runs speed tests for about 10 minutes, longer on a slower computer. The answers stay just as good."; }
+            Words { text: "Auto tune runs speed tests for about 10 minutes, longer on a slower computer. The answers stay just as good."; }
             Rectangle {
                 background: Theme.card;
                 border-radius: 10px;
@@ -103,13 +121,13 @@ export component TuneWindow inherits Window {
             Words { text: root.better ? root.changes : "Nothing else was clearly faster, so nothing was changed."; }
             Words { text: "Copy result takes your graphics card, processor, RAM, these settings and speeds, to share if you like. Nothing is sent by itself."; color: Theme.muted; font-size: 13px; }
         }
+        if (root.page == Page.before || root.page == Page.done) && root.has-model: AnotherModel { }
         if root.note != "": Text { text: root.note; color: Theme.accent-text; font-size: 13px; wrap: word-wrap; }
         Rectangle { vertical-stretch: 1; }
         HorizontalLayout {
             spacing: 10px;
             if root.page == Page.before || root.page == Page.done: HorizontalLayout {
                 spacing: 10px;
-                if root.page == Page.before: Button { text: "Get another model"; clicked => { Setup.open(); } }
                 if root.tuned: Button { text: "Back to the defaults"; clicked => { root.put-back(); } }
             }
             if root.page == Page.ready: Button { text: "Speed test (about 10 min)"; clicked => { root.page = Page.before; } }
@@ -136,4 +154,6 @@ export component TuneWindow inherits Window {
             }
         }
     }
+    // Without it, this window and AnviLLM behind it look like one.
+    Rectangle { width: 100%; height: 100%; border-width: 1px; border-color: Theme.line; }
 }

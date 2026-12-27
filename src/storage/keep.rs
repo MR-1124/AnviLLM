@@ -5,7 +5,7 @@ use crate::app::{App, Chat};
 use crate::cloud::Chosen;
 use crate::fonts::{self, Font};
 use crate::projects::Project;
-use crate::tools;
+use crate::tools::{self, Limit};
 use crate::transcript::Message;
 use crate::undoing;
 use crate::welcome;
@@ -17,6 +17,8 @@ impl App {
         self.effort = list.effort;
         self.notify.on = list.notifications.unwrap_or(true);
         self.room_early = list.room_early.unwrap_or(true);
+        self.page_check.on = list.check_pages;
+        self.tool_limit = list.tool_limit.and_then(|name| Limit::named(&name)).unwrap_or_default();
         self.forge.on = list.forge.unwrap_or(true);
         self.brain.show_paths(list.brain_paths.unwrap_or(true));
         self.text_size = list.text_size.and_then(|name| TextSize::named(&name)).unwrap_or_default();
@@ -38,6 +40,7 @@ impl App {
                 title: line.title,
                 messages: Vec::new(),
                 loaded: false,
+                unsaved: false,
                 context: None,
                 shared: line.shared,
                 conversation: None,
@@ -60,17 +63,25 @@ impl App {
         self.renew_welcome_title();
     }
 
-    /// Read a chat before it is shown, and let go of the others.
+    /// Read a chat before it is shown, and let go of the others. One that could not be saved stays
+    /// in memory until it is.
     pub fn load_chat(&mut self, index: usize) {
-        let Some(storage) = &self.storage else {
+        if self.storage.is_none() {
             return;
-        };
-        for (at, chat) in self.chats.iter_mut().enumerate() {
-            if at != index && chat.loaded && !chat.messages.is_empty() {
+        }
+        for at in (0..self.chats.len()).filter(|at| *at != index) {
+            if self.chats[at].unsaved {
+                self.save_messages(at);
+            }
+            let chat = &mut self.chats[at];
+            if chat.loaded && !chat.unsaved && !chat.messages.is_empty() {
                 chat.messages = Vec::new();
                 chat.loaded = false;
             }
         }
+        let Some(storage) = &self.storage else {
+            return;
+        };
         let chat = &mut self.chats[index];
         if chat.loaded {
             return;
@@ -96,13 +107,33 @@ impl App {
 
     /// Save the chat on screen and its line in the list.
     pub fn save_chat(&mut self) {
+        if self.storage.is_none() || self.chats[self.current].messages.is_empty() {
+            return;
+        }
+        self.save_messages(self.current);
+        self.save_list();
+    }
+
+    fn save_messages(&mut self, at: usize) {
+        let chat = &self.chats[at];
+        let Some(storage) = &self.storage else {
+            return;
+        };
+        let result = storage.save_chat(self.line(chat), &chat.messages);
+        self.chats[at].unsaved = result.is_err();
+        self.note_problem(result);
+    }
+
+    /// Between rounds of tools, when more will follow. The list has not changed since the question,
+    /// and the end of the answer saves everything once more and says how that went.
+    pub fn save_chat_later(&mut self) {
         let chat = &self.chats[self.current];
         let (Some(storage), false) = (&self.storage, chat.messages.is_empty()) else {
             return;
         };
-        let result = storage.save_chat(self.line(chat), &chat.messages);
-        self.note_problem(result);
-        self.save_list();
+        if let Err(error) = storage.save_chat_later(self.line(chat), &chat.messages) {
+            self.save_problem = Some(format!("Not saved: {error}"));
+        }
     }
 
     pub fn save_list(&mut self) {
@@ -116,6 +147,8 @@ impl App {
             notifications: Some(self.notify.on),
             open_results: Some(tools::opening().name().to_owned()),
             room_early: Some(self.room_early),
+            check_pages: self.page_check.on,
+            tool_limit: Some(self.tool_limit.name()),
             forge: Some(self.forge.on),
             brain_paths: Some(self.brain.has_paths()),
             text_size: Some(self.text_size.name().to_owned()),
@@ -165,9 +198,14 @@ impl App {
         }
     }
 
-    /// Shown in the status line until saving works again.
+    /// Shown in the status line until saving works again. That the list could be saved says
+    /// nothing about a chat that could not.
     fn note_problem(&mut self, result: std::io::Result<()>) {
-        self.save_problem = result.err().map(|error| format!("Not saved: {error}"));
+        match result {
+            Err(error) => self.save_problem = Some(format!("Not saved: {error}")),
+            Ok(()) if self.chats.iter().any(|chat| chat.unsaved) => {}
+            Ok(()) => self.save_problem = None,
+        }
     }
 }
 

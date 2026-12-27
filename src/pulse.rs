@@ -68,7 +68,7 @@ impl App {
             return Doing::Looking;
         }
         match self.chats[self.current].messages.last() {
-            Some(message) if message.from_user || !message.tools.is_empty() => Doing::Reading,
+            Some(message) if message.from_user || message.check.is_some() || !message.tools.is_empty() => Doing::Reading,
             Some(message) if message.source.is_empty() => Doing::Thinking,
             _ => Doing::Writing,
         }

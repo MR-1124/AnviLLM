@@ -257,7 +257,7 @@ fn the_model_reads_calls_results_and_pictures() {
     let turns = Request::new(&[old], Path::new("p"), Effort::Low).turns;
     assert_eq!((turns[0].text.as_str(), turns[0].thinking.as_str()), (call, ""));
     assert_eq!(turns[1].text, REMOVED);
-    request.describe_pictures();
+    assert_eq!((request.describe_pictures(), request.describe_pictures()), (1, 0));
     assert!(request.turns[0].pictures.is_empty() && request.turns[0].text.ends_with("Look"));
     assert!(request.turns[0].text.contains("can't see"));
 }

@@ -1,6 +1,9 @@
 //! Shows why the program had to stop. A window program has no terminal to print to, so without
 //! this it would just disappear.
 
+#[cfg(not(windows))]
+mod desktop_box;
+
 /// Show crashes too, from any thread.
 pub fn show_crashes() {
     std::panic::set_hook(Box::new(|crash| {
@@ -40,4 +43,5 @@ fn open(title: &str, message: &str, kind: u32) {
 #[cfg(not(windows))]
 fn open(title: &str, message: &str, _: u32) {
     eprintln!("{title}: {message}");
+    desktop_box::open(title, message);
 }

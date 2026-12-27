@@ -18,7 +18,7 @@ pub fn drop_old(turns: &mut [Turn], context: usize, tokens: &dyn Fn(PictureId) -
         let count = turn.pictures.len();
         if count > 0 {
             total -= turn.pictures.drain(..).map(tokens).sum::<usize>();
-            turn.text = format!("[{count} picture(s), too long ago to still see.]\n\n{}", turn.text);
+            turn.text = format!("[{count} picture(s), too long ago to still see. Don't guess what they show.]\n\n{}", turn.text);
         }
     }
 }
@@ -36,6 +36,6 @@ mod tests {
         assert_eq!(turns[0].pictures, [2]);
         drop_old(&mut turns, 1000, &|_| 200);
         assert_eq!((turns[0].pictures.len(), turns[1].pictures.len(), turns[2].pictures.len()), (0, 0, 1));
-        assert_eq!(turns[0].text, "[1 picture(s), too long ago to still see.]\n\nLook");
+        assert_eq!(turns[0].text, "[1 picture(s), too long ago to still see. Don't guess what they show.]\n\nLook");
     }
 }

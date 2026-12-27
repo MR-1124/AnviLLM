@@ -6,19 +6,26 @@ use crate::small_model;
 use crate::{start_text, Exact, Role, Scribe};
 
 const QWEN4: &str = "Reasoning effort is set to {{ effort }} <think> {{ message.content }}";
-const QWEN36: &str = "<think> {{ message.content }} <tool_call><function=";
+const QWEN36: &str = "<think> {{ message.content }} <tool_call><function= <tool_response>";
+const QWEN3: &str = "<think> {{ message.content }} <tool_call> {name, arguments} <tool_response>";
 
 #[test]
 fn the_model_file_says_which_family_it_is() {
     let of = |name, architecture, template| super::of(&small_model::open(name, architecture, template));
     assert_eq!(of("own", "qwen4exp", Some(QWEN4)).unwrap().name(), "Qwen4");
     assert_eq!(of("bare", "qwen4exp", None).unwrap().name(), "Qwen4");
+    for (name, architecture) in [("small", "qwen35"), ("older", "qwen35moe")] {
+        assert_eq!(of(name, architecture, Some(QWEN36)).unwrap().name(), "Qwen3.5");
+    }
+    let thinks = |name, template| super::thinks_unasked(&small_model::open(name, "qwen35", Some(template)));
+    assert!(thinks("large", "{% if enable_thinking is defined and enable_thinking is false %}"));
+    assert!(!thinks("little", "{% if enable_thinking is defined and enable_thinking is true %}"));
     for (name, architecture, template) in
-        [("older", "qwen35moe", Some(QWEN36)), ("flash", "qwen4exp", Some(QWEN36)), ("gemma", "gemma4", None)]
+        [("another talk", "qwen35", Some(QWEN3)), ("nothing said", "qwen35", None), ("flash", "qwen4exp", Some(QWEN36)), ("gemma", "gemma4", None)]
     {
         let problem = of(name, architecture, template).err().expect(architecture).to_string();
         assert!(problem.starts_with(&format!("AnviLLM can't talk to this kind of model yet ({architecture}).")));
-        assert!(problem.contains("It works with Qwen4."));
+        assert!(problem.contains("It works with Qwen4, Qwen3.5."));
     }
 }
 

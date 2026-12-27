@@ -19,6 +19,8 @@ mod fast_bpe;
 pub mod quant;
 pub mod weights;
 pub mod ops;
+pub mod copy_guess;
+mod crew;
 mod sampler_cut;
 pub mod sampling;
 pub mod grammar;

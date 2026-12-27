@@ -1,11 +1,24 @@
 // What happens with finished work. Connected in `src/settings/results.rs`.
 
-import { Heading, SettingLine, Choice, Scroller } from "controls.slint";
+import { Heading, SettingLine, Choice, Switch, Link, Scroller } from "controls.slint";
+import { Button } from "../form.slint";
 
 export global ResultSettings {
     in property <[string]> choices;
     in property <string> opening;
     callback pick(string);
+    in property <bool> checks-pages;
+    callback check-pages;
+    // The hidden browser for that.
+    in property <bool> has-browser;
+    in property <string> browser-about;
+    in property <string> browser-problem;
+    in property <string> browser-button;
+    in property <bool> browser-can-go;
+    callback browser-pressed;
+    callback browser-remove;
+    // Something has arrived.
+    callback browser-moved;
 }
 
 export component ResultSection inherits Scroller {
@@ -24,6 +37,23 @@ export component ResultSection inherits Scroller {
                 choices: ResultSettings.choices;
                 value: ResultSettings.opening;
                 chosen(name) => { ResultSettings.pick(name); }
+            }
+        }
+        SettingLine {
+            title: "Check its own pages";
+            about: "When the model has made a web page, a hidden browser without internet opens it. Errors, or else a picture of the page, go back to the model, which can repair it up to two times. The answer takes longer. A cloud model gets the picture too, if it can see pictures.";
+            problem: ResultSettings.checks-pages && !ResultSettings.has-browser ? "Nothing is checked yet, because the hidden browser below is missing." : "";
+            Switch { on: ResultSettings.checks-pages; toggled => { ResultSettings.check-pages(); } }
+        }
+        SettingLine {
+            title: "The hidden browser";
+            about: ResultSettings.browser-about;
+            problem: ResultSettings.browser-problem;
+            reset-text: ResultSettings.browser-can-go ? "Remove" : "";
+            reset => { ResultSettings.browser-remove(); }
+            if ResultSettings.browser-button != "": Button {
+                text: ResultSettings.browser-button;
+                clicked => { ResultSettings.browser-pressed(); }
             }
         }
     }

@@ -17,7 +17,7 @@ Start `anvillm-gui.exe`. Windows may warn about an unknown publisher, because th
 | Ctrl+C, Ctrl+A | Copy the selection, select the chat |
 | Ctrl+V, Alt+V | Paste text or a copied picture, paste the picture when there is text too |
 | Ctrl+, | Settings |
-| Shift+Tab | Switch how tools get permission: Default, Auto, Yolo. A click on the shield opens a menu with all three |
+| Shift+Tab | Switch how tools get permission: Default, Auto, YOLO. A click on the shield opens a menu with all three |
 | Ctrl+Enter, Ctrl+Shift+Enter, Esc (while a tool asks) | Allow it, allow it for this chat, deny it |
 | Esc | Stop the reply, leave a message you are editing as it was, clear the selection, close the brain |
 
@@ -47,12 +47,12 @@ in the settings turns it off.
 
 ## Tools
 
-Default asks before every tool. Auto asks before every command, checks and changes to build files. Yolo asks
+Default asks before every tool. Auto asks before every command, checks and changes to build files. YOLO asks
 only before it opens a program or a script.
 
 "Allow for this chat" on a question about reading covers all reading, listing and searching in the project's
 folder. For a check or a program it covers only that one. It is not offered for changes to files and for
-cargo, and not in a chat with an added file, picture or long pasted text, because words in those could try to steer the model.
+cargo and rustc, and not in a chat with an added file, picture or long pasted text, because words in those could try to steer the model.
 There every tool asks each time, and the line beside the buttons says so. A question shows the whole path of its file.
 
 Compilers only get paths inside the project's folder, also when a link in it leads out. A path right behind an
@@ -63,6 +63,17 @@ closing a window, the next one waits up to 5 seconds for it.
 
 After 16 rounds of tools for one question the model pauses, and "Continue" below the answer lets it go on for as
 many again. The button is still there after a restart. Writing something else instead works too.
+
+"Rounds of tools for one question" in the settings, under Advanced, changes that to 50, 100 or no limit, for models on
+this computer and in the cloud. A change counts at once, also for an answer that is being written.
+
+- With no limit the model works until it is done, something fails, or you press Stop. AnviLLM doesn't notice when it goes in
+  circles. With a cloud model every round can cost money.
+- The mode still decides what asks. Nobody is asked only in YOLO, except before a program or script is opened: then
+  the work waits for your answer.
+- When a long job fills the chat, room is made as under "Long chats". Once its own calls fill it too, the model on this
+  computer no longer reads the oldest rounds and goes on, but reads the chat again in every round, which is slow. A cloud
+  model gets the whole chat, and the answer ends with an error when the service finds it too long.
 
 While it asks, a long change shows its first 8 lines and how many are hidden. "Show all 394 lines" opens the
 rest, and Allow and Deny stay in view while you read. After your answer it is one line again. A command is
@@ -111,6 +122,10 @@ the message box. The model reads all of it. A click on the card puts the text in
 A click on a picture, in the chat or in the message box, shows it as large as the window allows. Esc or a
 click beside it closes it. PNG and JPEG files are kept as they were.
 
+If the model can't look at pictures, because its file for pictures is not chosen or not there, the line below
+the message box says so as soon as you add one, and the line below the answer says that the picture was not seen.
+Pictures of long ago make room for the chat, and that line says how many the model no longer sees.
+
 ## Long chats
 
 The small ring in the message box shows how full the model's context is, and the mouse on it gives the
@@ -137,6 +152,36 @@ opens the window. The sign beside the clock is only there until you are back: cl
 program and leaves nothing behind. "Notifications" under View, in the menu at the
 top left, turns the notification off.
 
+## The model checks its own pages
+
+"Check its own pages" in the settings, under Results. It is off until you turn it on, and works only on Windows so far. When an answer has made or changed a web
+page, a hidden browser opens that page before the answer is finished. A line in the chat says what it found, and a click on it
+shows the errors or the picture.
+
+- **Errors** in the page's scripts, missing files and scripts that never end go to the model as text, with their line.
+- **Without errors** a model that can see gets one picture, 768 x 480 pixels, about 360 tokens. It is asked to change only what is
+  clearly broken. A model that can't see gets nothing, and the line says that there were no errors.
+- The model hears it at most twice in one answer. After the last repair the page is looked at once more, only for the line in the chat.
+- Stop ends it at any time. "Open results" waits until the check is over.
+
+**The browser** is a small Chromium without a window (`chrome-headless-shell`), which the button below the switch loads: 130 MB, once,
+253 MB on the disk. It comes from Google's server for Chromium's test versions and from one fixed address. The program knows its SHA-256 and
+throws away anything else. A broken download goes on where it stopped. It is in the folder `hidden-browser` beside your chats, and
+"Remove" deletes it. AnviLLM never looks for a newer one by itself: a new version of AnviLLM knows a new one, and the button says "Update".
+Your own browser isn't used, because Edge calls Microsoft by itself. Chromium's licenses are in the folder, in `LICENSE.headless_shell`.
+
+It starts with an empty profile that is deleted afterwards. A page takes 4 to 5 seconds, one that hangs about 13. 3D is calculated by the
+processor, because the model fills the graphics card, and the browser may use at most 2 GB of memory (`src/windows_job.rs`).
+
+**Nothing goes to the internet.** The page gets files of its own project and nothing else (`guard.rs`). For three.js, which most 3D pages load
+from the internet, a copy is in the program: 0.188 for modules, 0.128 for older pages. Pages that need anything else from the internet are not
+judged, and the line says so. On Windows the whole browser also runs in an app container that has no right to use the network
+(`container.rs`), and it can't read your files. When Windows can't make that container, nothing is checked. The browser's own sandbox
+doesn't work inside that container and is off, so the container is the lock.
+With a cloud model the picture goes to its service, like the rest of the chat.
+
+`tools/page-check` tries all this alone, without AnviLLM and without a model.
+
 ## The model opens what it has made
 
 With `open_file` the model shows a finished page, picture, PDF or text in the program that the computer uses for
@@ -148,13 +193,14 @@ Default apps. "Open results" in the settings, under Results, has three choices:
 - **Ask**, from the start: the model asks, and the file opens as soon as you allow it. "Allow for this chat" covers all such files.
 - **Off**: the model isn't told that it could.
 
-Programs, scripts and everything else that isn't in the list in `src/tools/opening.rs` ask every time, also in Yolo. In a chat with
-an added file or picture everything asks, except in Yolo. A page in the browser can go online, unlike AnviLLM. After a change to or
+Programs, scripts and everything else that isn't in the list in `src/tools/opening.rs` ask every time, also in YOLO. In a chat with
+an added file or picture everything asks, except in YOLO. A page in the browser can go online, unlike AnviLLM. After a change to or
 from Off, the open chat is read again from its start with the next message.
 
-When a file opens while AnviLLM is in front, no notification says that the answer is ready, unless the answer goes on
-for another 10 seconds or longer. When the result opens by itself on Auto, none comes either, because the file says it already.
-Only the taskbar lights up when AnviLLM is behind another window.
+When a file opens while AnviLLM is in front, no notification says that the answer is ready, because AnviLLM is only behind
+the file it opened itself. That holds until you are back at the window, and for an answer that ends within a minute after the file.
+When the result opens by itself on Auto, none comes at all, because the file says it already: if you were in another program,
+only the taskbar lights up. On Ask, a user who was in another program gets the notification as always.
 
 "Open" beside a written page, picture or text in the chat opens it again, with every choice. It is there once for each file of
 an answer, on the line that changed it last, as soon as the answer is done.
@@ -222,11 +268,24 @@ into `anvillm-model.json` beside the program:
   the settings.
 - Each model keeps its own settings. When you choose another model file, those of the old one go to
   `anvillm-other-models.json` beside the program, and they are back when you choose it again. A model that is new
-  starts with the defaults, and only takes over the number of threads. This happens when the file is chosen in the
+  starts with the defaults, and only takes over the number of threads. Its file for pictures is found when it lies
+  in the same folder and it is clear that it belongs to the model. This happens when the file is chosen in the
   settings, not when `model` is changed by hand or with a flag.
 - A path in the file starts in the folder of the file, a path after a flag where the program was started.
 - How much of the model lies on the graphics card is chosen at the start, by what is free there. `expert-room-mib`
   sets a fixed size instead. Too much makes prefill several times slower.
+- `run-on` says where the model runs: `auto` (the default), `card` or `processor`. `auto` takes the graphics card. Without
+  one that can be used, a model of up to 10 GB runs on the processor, and a larger one is refused.
+
+## Small models
+
+Qwen3.5 2B and 4B are for computers that Qwen4 35B-A3B doesn't fit. They have the same tools, look at pictures and can
+think. Until you choose a thinking level they answer without thinking, as their maker intended.
+
+- 2B: 8 GB of RAM, no graphics card needed. 1.9 GB to download.
+- 4B: 8 GB of RAM and an NVIDIA card with 4 GB. 3.1 GB to download.
+
+The brain view stays empty with them, because they have no experts, and nothing is guessed ahead.
 
 ## Unload the model
 
@@ -240,7 +299,7 @@ both.
   can't be stopped.
 - The model comes back as at a start of the program: with the start text and the experts it used most. The first message
   in a long chat takes longer, because the model has to read the chat again.
-- What you allowed for the chat is asked again. The mode (Default, Auto, Yolo) stays.
+- What you allowed for the chat is asked again. The mode (Default, Auto, YOLO) stays.
 - The next start of AnviLLM loads the model as usual.
 
 ## Cloud models and other local engines

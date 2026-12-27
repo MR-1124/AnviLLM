@@ -94,8 +94,9 @@ fn edited(ui: &AppWindow, app: &Shared) {
 }
 
 fn change_folder(ui: &AppWindow, app: &Shared) {
-    let app = app.clone();
-    choose_folder(ui, move |ui, folder| {
+    let own = app.clone();
+    choose_folder(ui, app, move |ui, folder| {
+        let app = own;
         let taken = {
             let app = app.borrow();
             app.owner_of(&folder, open_project(&app))

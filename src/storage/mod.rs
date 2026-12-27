@@ -11,6 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 mod format;
 mod keep;
+mod late;
 
 pub use keep::start;
 pub use format::{ChatLine, List, SavedProject};
@@ -22,6 +23,7 @@ use crate::transcript::Message;
 #[derive(Clone)]
 pub struct Storage {
     folder: PathBuf,
+    late: late::Late,
 }
 
 impl Storage {
@@ -43,7 +45,7 @@ impl Storage {
     /// Also says what was saved, or `None` at the very first start.
     pub fn open(folder: PathBuf) -> io::Result<(Self, Option<List>)> {
         std::fs::create_dir_all(folder.join("chats"))?;
-        let storage = Self { folder };
+        let storage = Self { folder, late: Default::default() };
         let list = storage.list()?;
         Ok((storage, list))
     }
@@ -95,6 +97,7 @@ impl Storage {
     }
 
     fn read_chat(&self, id: &str) -> io::Result<SavedChat> {
+        let _ = self.late.wait();
         let chat = read::<SavedChat>(&self.chat_file(id))?;
         if chat.version > VERSION {
             return Err(io::Error::other("it was saved by a newer version"));
@@ -128,7 +131,16 @@ impl Storage {
     pub fn save_chat(&self, line: ChatLine, messages: &[Message]) -> io::Result<()> {
         let messages = messages.iter().map(Into::into).collect();
         let file = self.chat_file(&line.id);
+        // This one is newer, so only its own result counts.
+        let _ = self.late.wait();
         write(&file, &SavedChat { version: VERSION, line, messages })
+    }
+
+    /// The same without waiting for the disk. An error is the one of the save before.
+    pub fn save_chat_later(&self, line: ChatLine, messages: &[Message]) -> io::Result<()> {
+        let messages = messages.iter().map(Into::into).collect();
+        let file = self.chat_file(&line.id);
+        self.late.start(file, SavedChat { version: VERSION, line, messages })
     }
 
     pub fn pictures(&self) -> PathBuf {
@@ -141,6 +153,7 @@ impl Storage {
     }
 
     pub fn delete_chat(&self, id: &str) -> io::Result<()> {
+        let _ = self.late.wait();
         if let Ok(chat) = self.read_chat(id) {
             for name in chat.picture_names() {
                 pictures::delete(&self.pictures(), name);

@@ -4,22 +4,32 @@
 use super::Effort;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Offered([bool; Effort::ALL.len()]);
+pub struct Offered {
+    has: [bool; Effort::ALL.len()],
+    /// Before the user has chosen one.
+    usual: Effort,
+}
 
 impl Offered {
-    pub const ALL: Self = Self([true; Effort::ALL.len()]);
+    pub const ALL: Self = Self { has: [true; Effort::ALL.len()], usual: Effort::High };
 
     #[cfg(any(test, feature = "strata"))]
     pub fn those(has: impl Fn(Effort) -> bool) -> Self {
-        Self(Effort::ALL.map(has))
+        Self { has: Effort::ALL.map(has), ..Self::ALL }
+    }
+
+    #[cfg(any(test, feature = "strata"))]
+    pub fn usually(self, usual: Effort) -> Self {
+        Self { usual, ..self }
     }
 
     pub fn iter(self) -> impl DoubleEndedIterator<Item = Effort> {
-        Effort::ALL.into_iter().zip(self.0).filter(|(_, has)| *has).map(|(effort, _)| effort)
+        Effort::ALL.into_iter().zip(self.has).filter(|(_, has)| *has).map(|(effort, _)| effort)
     }
 
     /// Thinking stays thinking, and off stays off, if the model can do that.
     pub fn nearest(self, wish: Effort) -> Effort {
+        let wish = if wish.is_usual() { self.usual } else { wish };
         let place = |effort: Effort| Effort::ALL.iter().position(|&one| one == effort).unwrap_or(0);
         let far = |effort: &Effort| ((*effort == Effort::Off) != (wish == Effort::Off), place(*effort).abs_diff(place(wish)));
         self.iter().min_by_key(far).unwrap_or(Effort::Off)
@@ -42,6 +52,9 @@ mod tests {
         assert_eq!(only(&[High, Low]).nearest(Off), Low, "it can't stop thinking, so as little as it can");
         assert_eq!(only(&[Off]).nearest(XHigh), Off);
         assert_eq!(only(&[]).nearest(High), Off);
+        assert_eq!(Offered::ALL.nearest(Effort::Usual), High);
+        let small = only(&[High, Off]).usually(Off);
+        assert_eq!((small.nearest(Effort::Usual), small.nearest(High)), (Off, High), "until the user has chosen");
         assert_eq!(only(&[XHigh, Low]).iter().collect::<Vec<_>>(), [XHigh, Low]);
     }
 }

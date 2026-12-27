@@ -50,10 +50,39 @@ It installs for one user, normally in `%LOCALAPPDATA%\Programs\AnviLLM`, without
 the Start menu. The script needs nothing but Windows. The installer isn't signed, so Windows may warn about an
 unknown publisher. Its first page has the folder, lets people change it and asks for an icon on the desktop, and its
 last page says that AnviLLM is installed and can open it. A newer version replaces the old one in the same folder and remembers
-the answer about the icon. Uninstalling, in the
-settings of Windows, leaves the chats (`%LOCALAPPDATA%\AnviLLM`) and the chosen settings where they are.
+the answer about the icon. Uninstalling in the
+settings of Windows leaves the chats (`%LOCALAPPDATA%\AnviLLM`), the settings and the models where they are.
+**Uninstall AnviLLM** in the Start menu asks about each of the three first, with its size and place, and no box has a tick
+at the start (`src/uninstalling/`, `installer/uninstall.ps1`). Only files with names that AnviLLM gives are deleted, and only models
+that Auto tune downloaded, and with the settings the hidden browser that checks pages (`hidden-browser` beside the chats, 253 MB).
+Auto tune notes its models in `%LOCALAPPDATA%\AnviLLM\downloaded-models.json`. The folder `AnviLLM` in the
+user's own folder (sandbox and notes) and RustingStrata's `%LOCALAPPDATA%\rusting_strata` always stay.
 `msiexec /i <.msi file> /qn INSTALLFOLDER=<folder> DESKTOPICON=0` installs without any page and without the icon. The pages are in `installer/pages.ps1`.
 `msiexec /a <.msi file> /qn TARGETDIR=<empty folder>` unpacks it without installing anything.
+
+### On Linux
+
+`sh linux/package.sh <folder>` builds the window with RustingStrata and Auto tune, and makes two packages, without a graphics
+card: a `.deb` for Debian and Ubuntu, and a `.tar.xz` with an `install.sh` for all others and for people without
+administrator rights. Both have the finished code for GTX 10, GTX 16 and RTX 20, 30, 40 and 50 cards. `linux/README.md` goes along.
+
+The code for the cards is made with the NVRTC of CUDA 12.9, which is packed too, for other cards and other types of K/V. Code
+from CUDA 13 needs a driver from 580 on, and Debian 13 has 550 (`engine-strata/src/nvrtc_beside.rs`).
+
+`linux/try-https.sh` tries HTTPS against two servers on this computer. The test of the keyring says in
+`src/cloud/key/keyring.rs` how to run it. Compared to Windows, these files do it on Linux:
+
+| Feature | File | On Linux |
+|---|---|---|
+| Choosing files and folders | `src/dialogs.rs`, `src/dialogs/missing.rs` | The desktop's portal, or zenity. Says so when there is neither |
+| Notifications | `src/notify/desktop.rs` | `notify-send` |
+| Messages without a window | `src/problem/desktop_box.rs` | zenity, kdialog or xmessage, and the terminal |
+| Pictures from the clipboard | `src/pictures/clipboard_linux.rs` | X11, and Wayland through XWayland |
+| Cloud models | `src/cloud/http/secure.rs` | rustls, with the certificates of the system. A proxy comes from `HTTPS_PROXY` |
+| Saved keys | `src/cloud/key/linux.rs`, `src/cloud/key/keyring.rs` | The desktop's keyring. Without one, only until AnviLLM closes |
+| Model settings | `src/options/place.rs` | With the chats, because the program's folder can't be written |
+| Auto tune | `tuner/src/computer/linux.rs`, `tuner/src/setup/disk/linux.rs`, `tuner/src/power.rs` | Card from the driver, the rest from `/proc` and `/sys` |
+| NVIDIA's driver is missing | `engine-strata/src/no_driver.rs` | Says what to install |
 
 ## Measure it
 
@@ -99,11 +128,13 @@ that AnviLLM's process also holds the model.
 | `src/conversation.rs`, `replying.rs`, `side_panel.rs`, `sidebar.rs`, `brain_panel.rs` | One file per area of the window |
 | `src/options/` | The settings of the model on this computer. Each is described once, in `list/`, for the flags, the file, `--help` and the settings page |
 | `src/options/per_model.rs` | Keeps the settings of each model apart |
-| `engine-strata/src/families/` | How each kind of model is talked to, one folder for each. Only Qwen4 so far |
+| `engine-strata/src/families/` | How each kind of model is talked to, one folder for each. Qwen4 and Qwen3.5 |
+| `engine-strata/src/runner/` | Where the model runs: `card.rs` on the graphics card, `processor/` without one, for small models |
 | `src/settings/`, `ui/settings/` | The settings page: a frame, shared controls, and one file for each section |
 | `src/forge/`, `ui/forge.slint`, `tools/forge_art.py` | The forge on the start screen. `mod.rs` says how to take it out |
 | `src/project_settings.rs`, `instructions.rs`, `ui/project_settings.slint` | The settings of a project, and what the model is told about it |
 | `src/notify.rs`, `src/notify/balloon.rs` | The sign in the taskbar and the notification |
+| `src/notify/front.rs`, `src/notify/opened.rs` | Whether you are at the window, or at a file that AnviLLM has opened over it |
 | `src/projects.rs`, `scrolling.rs` | Projects and their folders, where the chat is scrolled to |
 | `src/transcript/` | Text layout, selection and drawing of a chat |
 | `src/markdown.rs`, `formulas.rs` | Answers from Markdown, and simple LaTeX formulas as readable text |
@@ -113,9 +144,14 @@ that AnviLLM's process also holds the model.
 | `src/tools/real/edit.rs`, `src/tools/real/edit/` | `edit_file`: `loose.rs` finds a piece whose spaces are a little wrong, if only one place fits, `closest.rs` shows the model what the file really has |
 | `src/tools/real/instead.rs` | Which tool does the work of `sed`, `grep` and the like |
 | `src/tools/opening.rs`, `src/settings/results.rs`, `ui/settings/results.slint` | Auto, Ask or Off for opening files, and what counts as harmless |
+| `src/tools/limit.rs`, `src/settings/tool_limit.rs`, `ui/settings/tool_limit.slint` | How many rounds of tools one question gets |
 | `src/tools/early.rs` | Stops a `write_file` before its text when the file is there already and no mode says to replace it |
 | `src/transcript/added.rs` | The cards of files and pasted texts. A click shows what is in them |
 | `src/undoing/changed.rs`, `src/undoing.rs`, `src/tools/real/undo/`, `src/transcript/changed_files.rs` | Undo and Redo for files: which files and the click, what the model hears, the copies, the line below the answer |
+| `src/page_check/`, `src/transcript/page_check.rs` | After an answer: which page is checked, what the model and the user read about it |
+| `src/page_check/browser/` | The hidden browser's file: where it is from, loading, checking and unpacking it |
+| `src/page_check/look/` | The hidden browser: start, lock, what a page may load, errors and pictures. Knows nothing of the window |
+| `data/three/` | three.js for pages that are checked, 1.5 MB |
 | `src/results.rs`, `src/transcript/open_button.rs` | Opens the result after an answer, and the Open button in the chat |
 | `src/tooling.rs` | Connects the tools to the window |
 | `src/demo.rs`, `script.rs` | The prepared replies |
@@ -141,6 +177,7 @@ that AnviLLM's process also holds the model.
 | `src/menus/leaving.rs` | Closes the menu when another chat comes on screen, because it belongs to the old one |
 | `src/renaming.rs`, `menus/rows.rs` | New names for chats, and the menus in the sidebar |
 | `src/viewer.rs`, `ui/viewer.slint` | One picture, large |
+| `src/frame.rs`, `src/icon.rs`, `ui/window_buttons.slint` | What the top bar shares with Auto tune: moving the window, its icon and its three buttons |
 | `src/tune/`, `ui/tune.slint` | Only the way to Auto tune: its button, its line in the settings, and starting it |
 | `tuner/` | Auto tune, a program of its own. See [its README](../tuner/README.md) |
 | `src/about/`, `ui/about.slint` | About, in the menu under Help: version, licenses and donations |

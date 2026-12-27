@@ -5,6 +5,7 @@
 mod about;
 mod app;
 mod attaching;
+mod base64;
 mod brain;
 mod brain_panel;
 mod clock;
@@ -15,13 +16,16 @@ mod conversation;
 mod cost;
 mod demo;
 mod dialogs;
+mod downloads;
 mod editing;
 mod effort;
+mod encoding;
 mod ending;
 mod pulse;
 mod engine;
 mod exchange;
 mod experts;
+mod fence;
 mod files;
 mod finishing;
 mod fonts;
@@ -44,6 +48,7 @@ mod notes;
 mod notify;
 mod only_one;
 mod options;
+mod page_check;
 mod palette;
 mod pasting;
 mod pictures;
@@ -74,12 +79,15 @@ mod tools;
 mod transcript;
 mod tune;
 mod undoing;
+mod uninstalling;
 mod unloading;
 mod viewer;
 mod waiting;
 mod wakeups;
 mod welcome;
 mod window;
+#[cfg(windows)]
+mod windows_job;
 mod zoom;
 
 use std::rc::Rc;
@@ -92,7 +100,7 @@ slint::include_modules!();
 
 fn main() {
     problem::show_crashes();
-    if options::show_if_asked() {
+    if uninstalling::done_if_asked() || options::show_if_asked(about::all_licenses) {
         return;
     }
     if let Err(error) = run() {

@@ -114,7 +114,7 @@ impl Scripted {
             from = end;
         }
         let letters: usize = job.request.turns.iter().map(|turn| turn.text.len() + turn.thinking.len()).sum();
-        Usage { written, writing: started.elapsed(), context: letters / 4 + written, read: None }
+        Usage { written, writing: started.elapsed(), context: letters / 4 + written, read: None, cut: false, unseen: 0 }
     }
 }
 
@@ -136,7 +136,7 @@ fn reply_to(job: &Job, turn: usize) -> &'static Reply {
 /// Less effort means fewer thoughts, as with the real model.
 fn thoughts(all: &'static str, effort: Effort) -> &'static str {
     match effort {
-        Effort::XHigh | Effort::High => all,
+        Effort::XHigh | Effort::Usual | Effort::High => all,
         Effort::Low => all.split_inclusive('.').next().unwrap_or_default(),
         Effort::Off => "",
     }

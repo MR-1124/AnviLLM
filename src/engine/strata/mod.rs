@@ -43,6 +43,8 @@ mod real_think;
 mod real_unload;
 #[cfg(test)]
 mod real_spaces;
+#[cfg(test)]
+mod real_repeat;
 
 use anvillm_engine_strata::{was_stopped, with_model_watched, Pictures, ThinkEffort};
 
@@ -79,7 +81,7 @@ impl Model for Strata {
             return Ok(());
         }
         let watch = loading::watch(&link);
-        let pictures = Pictures::new(&config, link.looking());
+        let mut pictures = Pictures::new(&config, link.looking());
         let first = config.clone();
         let worked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             with_model_watched(&first, watch, move |loaded| {
@@ -87,7 +89,9 @@ impl Model for Strata {
                 experts::describe(&board, loaded.shape);
                 let family = loaded.family;
                 let efforts = Offered::those(|one| family.efforts().contains(&effort(one)));
+                let efforts = if loaded.thinks_unasked { efforts } else { efforts.usually(Effort::Off) };
                 config.effort = effort(efforts.nearest(Effort::default()));
+                pictures.for_model(loaded.width);
                 let pictures_too = pictures.can_see() && family.picture_marks().is_some();
                 let info = Info { context_tokens: config.context, pictures: pictures_too, efforts };
                 let mut chat = Chat::new(loaded, pictures, board);
@@ -128,7 +132,7 @@ impl Model for Strata {
 fn effort(effort: Effort) -> ThinkEffort {
     match effort {
         Effort::XHigh => ThinkEffort::XHigh,
-        Effort::High => ThinkEffort::High,
+        Effort::Usual | Effort::High => ThinkEffort::High,
         Effort::Low => ThinkEffort::Low,
         Effort::Off => ThinkEffort::Off,
     }

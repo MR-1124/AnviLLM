@@ -4,6 +4,7 @@
 //! code is in the project, and rustc runs macros that it built before. So Auto asks before each of them.
 
 use super::{inside, instead::instead};
+use crate::tools::hidden::is_hidden;
 
 /// Compilers and cargo. No shells and no interpreters, which would run any text as a program.
 const PROGRAMS: [&str; 6] = ["cargo", "rustc", "gcc", "clang", "cc", "cl"];
@@ -57,7 +58,7 @@ pub fn plain_name(program: &str) -> String {
 
 fn problem(program: &str, argument: &str, before: Option<&str>) -> Option<&'static str> {
     let small = argument.to_lowercase();
-    if argument.chars().any(char::is_control) {
+    if argument.chars().any(is_hidden) {
         return Some("it has invisible letters");
     }
     // `-B` changes where gcc looks for its parts, but `-b` is harmless.

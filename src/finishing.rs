@@ -9,8 +9,7 @@ use crate::conversation::refresh;
 use crate::notify::{self, Reason};
 use crate::replying::{ask, begin};
 use crate::tidy::Moment;
-use crate::tools::MAX_ROUNDS;
-use crate::{clock, editing, results, status, waiting, AppWindow};
+use crate::{clock, editing, page_check, results, status, waiting, AppWindow};
 
 /// How a reply ended.
 pub enum End {
@@ -47,6 +46,10 @@ pub fn stop_reply(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
 }
 
 pub fn finish(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, end: End) {
+    // The answer goes on when its page has to be looked at first.
+    if matches!(end, End::Done) && page_check::start(ui, app) {
+        return;
+    }
     let done = matches!(end, End::Done | End::Paused);
     let whole = matches!(end, End::Done);
     let reason = match end {
@@ -61,6 +64,7 @@ pub fn finish(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, end: End) {
             return;
         }
         app.stop_tools();
+        app.stop_page_check();
         app.busy = false;
         app.model.stop();
         timers.stream.stop();
@@ -68,7 +72,10 @@ pub fn finish(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, end: End) {
         if app.model.disobeyed() {
             by += " · it thought although thinking is off";
         }
-        let numbers = format!("{}{}{by}", app.model.speed(), app.stats.prefill());
+        let mut numbers = format!("{}{}{by}", app.model.speed(), app.stats.prefill());
+        if let Some(unseen) = app.unseen() {
+            numbers = format!("{unseen} · {numbers}");
+        }
         let messages = &mut app.chats[app.current].messages;
         if let Some(message) = messages.last_mut().filter(|message| !message.from_user) {
             message.draft = None;
@@ -76,9 +83,10 @@ pub fn finish(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, end: End) {
             message.time = Some(clock::now());
             message.paused = matches!(end, End::Paused);
             message.note = match end {
+                End::Done if app.stats.cut => format!("Cut off at the token limit · {numbers}"),
                 End::Done => format!("Done · {numbers}"),
                 End::Stopped => format!("Stopped · {numbers}"),
-                End::Paused => format!("Paused after {MAX_ROUNDS} rounds of tools · {numbers}"),
+                End::Paused => format!("Paused after {} rounds of tools · {numbers}", app.tooling.rounds),
                 End::Failed(problem) => format!("The model could not answer: {problem}"),
             };
         }
@@ -91,7 +99,7 @@ pub fn finish(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, end: End) {
     ui.set_busy(false);
     status::refresh(ui, app);
     refresh(ui, app);
-    let opened = whole && results::finished(ui, app);
+    let opened = if whole { results::finished(ui, app) } else { None };
     if !done {
         waiting::give_back(ui, app);
     } else if let Some(next) = waiting::take(ui, app) {
@@ -100,7 +108,7 @@ pub fn finish(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, end: End) {
     } else {
         app.borrow_mut().read_ahead();
     }
-    if let Some(reason) = reason {
-        notify::tell(ui, app, if opened { Reason::Opened } else { reason });
+    if let Some(reason) = opened.or(reason) {
+        notify::tell(ui, app, reason);
     }
 }

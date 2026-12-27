@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=AnviLLM
+Comment=Chat with an AI that runs on this computer
+Exec=anvillm
+Icon=anvillm
+Terminal=false
+Categories=Utility;
+Keywords=AI;LLM;Chat;Model;GGUF;
+StartupNotify=true
+StartupWMClass=anvillm

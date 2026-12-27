@@ -72,6 +72,7 @@ name = "anvillm-engine-strata"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "image",
  "rayon",
  "rusting_strata",
  "serde_json",

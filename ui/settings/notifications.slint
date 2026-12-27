@@ -17,7 +17,7 @@ export component NotificationSection inherits Scroller {
         padding-right: 22px;
         Heading { text: "Notifications"; }
         SettingLine {
-            title: "Show a Windows notification";
+            title: "Show a notification";
             about: "When an answer that took 10 seconds or longer is ready, or a tool waits for you, while you do something else. The taskbar lights up either way.";
             Switch { on: NotificationSettings.on; toggled => { NotificationSettings.toggled(); } }
         }

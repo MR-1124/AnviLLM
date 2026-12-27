@@ -103,24 +103,9 @@ mod system {
     }
 }
 
-/// Only to try the window.
 #[cfg(not(windows))]
-mod system {
-    use std::path::{Path, PathBuf};
-
-    pub fn free(folder: &Path) -> Option<u64> {
-        let out = std::process::Command::new("df").args(["-B1", "--output=avail"]).arg(folder).output().ok()?;
-        String::from_utf8(out.stdout).ok()?.lines().nth(1)?.trim().parse().ok()
-    }
-
-    pub fn drives() -> Vec<PathBuf> {
-        Vec::new()
-    }
-
-    pub fn turns(_folder: &Path) -> bool {
-        false
-    }
-}
+#[path = "disk/linux.rs"]
+mod system;
 
 #[cfg(test)]
 mod tests {

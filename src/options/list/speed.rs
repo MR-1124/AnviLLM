@@ -8,6 +8,16 @@ pub const SPEED: Group = Group {
     used: Used::LoadedAgain,
     settings: &[
         Setting {
+            name: "run-on",
+            short: &[],
+            old: None,
+            title: "Where the model runs",
+            about: "auto takes the graphics card, and the processor for a small model when there is no card for it. processor \
+                    is slow and only good for small models.",
+            kind: Choice(&["auto", "card", "processor"]),
+            default: "auto",
+        },
+        Setting {
             name: "ubatch-size",
             short: &["-ub"],
             old: Some("micro_batch"),

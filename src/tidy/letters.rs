@@ -40,5 +40,6 @@ pub fn parts(message: &Message) -> Parts {
         .sum();
     let thoughts = if message.hidden.thoughts { 0 } else { message.thinking.len() };
     let files: usize = message.files.iter().map(|file| file.text.len()).sum();
-    Parts { text: message.source.len().max(message.text.len()), files, thoughts, results }
+    let check = message.check.as_ref().map_or(0, |check| check.for_model.len());
+    Parts { text: message.source.len().max(message.text.len()), files, thoughts, results: results + check }
 }

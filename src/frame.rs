@@ -3,10 +3,12 @@
 //! The window has no system title bar, but Windows is still told which parts act as one.
 //! That keeps dragging, edge snapping, double-click, the Alt+Space menu and the Windows 11
 //! layout menu over the maximise button working like in any other window.
+//!
+//! Auto tune (`tuner/`) uses this file too, so it knows nothing about either window.
 
 use std::cell::{Cell, RefCell};
 
-use crate::{icon, zoom};
+use crate::icon;
 
 type Handle = isize;
 
@@ -80,12 +82,15 @@ pub enum Event {
 thread_local! {
     static LISTENER: RefCell<Option<Box<dyn Fn(Event)>>> = const { RefCell::new(None) };
     static BUTTONS: Cell<Buttons> = const { Cell::new(Buttons { left: 0.0, right: 0.0 }) };
+    static SCALE: Cell<fn() -> f32> = const { Cell::new(|| 1.0) };
     static ON_MAXIMIZE: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Take over hit testing for `window`. Call on the thread that owns the window.
-pub fn attach(window: Handle, buttons: Buttons, listener: impl Fn(Event) + 'static) {
+/// Take over hit testing for `window`. Call on the thread that owns the window. `scale` tells the
+/// screen pixels for one of Slint's.
+pub fn attach(window: Handle, buttons: Buttons, scale: fn() -> f32, listener: impl Fn(Event) + 'static) {
     BUTTONS.set(buttons);
+    SCALE.set(scale);
     LISTENER.with(|slot| *slot.borrow_mut() = Some(Box::new(listener)));
     // SAFETY: `window` is a live window of this thread, and the procedure removes itself
     // when the window is destroyed.
@@ -157,7 +162,7 @@ unsafe extern "system" fn procedure(
             return hit_test(
                 (x as f32, y as f32),
                 ((rect.right - rect.left) as f32, (rect.bottom - rect.top) as f32),
-                zoom::scale(),
+                SCALE.get()(),
                 IsZoomed(window) != 0,
                 BUTTONS.get(),
             );

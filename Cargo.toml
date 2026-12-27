@@ -2,7 +2,7 @@
 name = "anvillm-gui"
 # Shown in the sidebar, in the file details and in reports. New features raise the middle number,
 # fixes the last one.
-version = "0.41.0"
+version = "0.42.0"
 edition = "2021"
 description = "A private AI chat for Windows that runs on your own computer"
 publish = false
@@ -25,6 +25,9 @@ serde_json = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp"] }
 # Patterns for searching in files. The small version of regex.
 regex-lite = "0.1"
+# The hidden browser for the page check: whether the file is the right one, and unpacking it.
+sha2 = { version = "0.10", default-features = false }
+flate2 = "1"
 # The version Slint uses itself.
 parley = { version = "0.12", default-features = false, features = ["std"] }
 anvillm-engine-strata = { path = "engine-strata", optional = true }
@@ -34,12 +37,19 @@ anyhow = { version = "1", optional = true }
 slint = { version = "~1.19.1", default-features = false, features = ["backend-winit", "raw-window-handle-06"] }
 # Holds a program and everything it starts together, shows notifications, talks to cloud services
 # and keeps their keys. Slint uses this version too.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Networking_WinHttp", "Win32_Security", "Win32_Security_Credentials", "Win32_System_Com", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Networking_WinHttp", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Credentials", "Win32_Security_Isolation", "Win32_System_Com", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 # The system's window for choosing a folder.
 rfd = { version = "0.18", default-features = false }
 
 [target.'cfg(not(windows))'.dependencies]
-slint = { version = "~1.19.1", default-features = false, features = ["backend-winit-x11"] }
+slint = { version = "~1.19.1", default-features = false, features = ["backend-winit-x11", "raw-window-handle-06"] }
+# The desktop's window for choosing files, asked over D-Bus, and pictures from the clipboard. Slint brings arboard.
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+# HTTPS for cloud models, with the certificates of the system. RustingStrata brings the same library.
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
+# Asks the desktop's keyring over D-Bus. Slint brings it.
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+arboard = { version = "3", default-features = false, features = ["image-data"] }
 
 [build-dependencies]
 slint-build = "~1.19.1"

@@ -28,6 +28,7 @@ fn only_harmless_commands_may_run() {
         &["cargo", "--color", "never", "publish"],
         &["cargo", "-C", "sub", "build"],
         &["cargo", "watch"],
+        &["rustc", "a\u{202E}sr.b"],
         &["cargo", "build", "--config", "x"],
         &["cargo", "build", "-Zunstable"],
         &["cargo", "build", "--manifest-path", "../Cargo.toml"],

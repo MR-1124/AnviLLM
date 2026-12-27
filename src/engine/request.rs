@@ -45,15 +45,18 @@ impl Request {
         Self { turns, effort, conversation: String::new() }
     }
 
-    /// For a model that can't look at pictures.
-    pub(super) fn describe_pictures(&mut self) {
+    /// For a model that can't look at pictures. Returns how many there are.
+    pub(super) fn describe_pictures(&mut self) -> usize {
+        let mut all = 0;
         for turn in &mut self.turns {
             let count = std::mem::take(&mut turn.pictures).len();
+            all += count;
             if count > 0 {
-                let note = format!("[{count} attached picture(s), which you can't see.]");
+                let note = format!("[{count} attached picture(s), which you can't see. Say so, and don't guess what they show.]");
                 turn.text = format!("{note}\n\n{}", turn.text).trim_end().to_owned();
             }
         }
+        all
     }
 }
 
@@ -70,6 +73,14 @@ fn add(turns: &mut Vec<Turn>, message: &Message, folder: &Path) {
         parts.extend((!message.text.is_empty()).then(|| message.text.clone()));
         let text = parts.join("\n\n");
         turns.push(Turn { pictures: pictures.collect(), ..turn(Role::User, &text) });
+        return;
+    }
+    if let Some(check) = &message.check {
+        // Not said by anyone, but every model knows how to answer the user's side.
+        if !check.for_model.is_empty() {
+            let pictures = message.pictures.iter().map(|picture| folder.join(&picture.name));
+            turns.push(Turn { pictures: pictures.collect(), ..turn(Role::User, &check.for_model) });
+        }
         return;
     }
     // Without calls, `source` can end in a call that was cut off when the user stopped it.

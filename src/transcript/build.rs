@@ -1,5 +1,7 @@
 //! Turns the messages of a chat into blocks.
 
+use std::time::Instant;
+
 use super::reaction::{from_tool, reaction_to, start_of, Start};
 use super::selection::Position;
 use super::{Block, Message, Role, Transcript};
@@ -10,6 +12,7 @@ impl Transcript {
     /// Bring the blocks in line with the messages. Blocks whose text did not change keep
     /// their layout, so a streamed token only lays out the paragraph it lands in.
     pub fn update(&mut self, messages: &[Message], streaming: bool) {
+        let begun = Instant::now();
         self.streaming = streaming;
         let mut index = 0;
         let mut start = 0;
@@ -69,6 +72,10 @@ impl Transcript {
                 self.put_group(&mut index, &mut group, messages);
                 self.put(&mut index, number, Role::Reply(kind), &text, spans);
             }
+            if let Some(check) = &message.check {
+                self.put_group(&mut index, &mut group, messages);
+                self.put_check(&mut index, number, message, check);
+            }
             self.put_tools(&mut index, number, messages, &mut group);
             // The buttons of an answer stand on its last line, so one that broke off needs one too.
             let ended = messages.get(number + 1).map_or(!streaming, |next| next.from_user);
@@ -97,6 +104,8 @@ impl Transcript {
             }
         }
         self.place();
+        let now = Instant::now();
+        self.pace.done(now - begun, now);
     }
 
     pub(super) fn put(

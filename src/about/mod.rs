@@ -7,6 +7,7 @@ mod maker;
 #[cfg(test)]
 mod tests;
 
+pub use licenses::text as all_licenses;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::{menus, About, AppWindow};

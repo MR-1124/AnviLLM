@@ -1,8 +1,8 @@
 //! Which experts the model used for the tokens it just wrote, and where they were.
 
 use rusting_strata::expert_observe::ObservedExpert;
-use rusting_strata::gpu_model::GpuModel;
 
+use crate::runner::{Counts, Runner};
 use crate::write::Step;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -22,18 +22,14 @@ pub struct ExpertUse {
     pub weight: u8,
 }
 
-/// The counts before an answer, handed to `report` afterwards.
-pub fn counts(gpu: &GpuModel<'_>) -> (usize, usize, usize) {
-    (gpu.hits, gpu.misses, gpu.cache.as_ref().map_or(0, |cache| cache.swaps))
-}
-
-/// What one answer found on the card and how often experts were swapped, behind the debug variable.
-pub fn report(before: (usize, usize, usize), gpu: &GpuModel<'_>) {
+/// What one answer found on the card and how often experts were swapped, behind the debug variable. `before`: the
+/// counts before it.
+pub fn report(before: Counts, runner: &dyn Runner) {
     if std::env::var_os("ANVILLM_DEBUG_TIMING").is_none() {
         return;
     }
-    let (hits, misses) = (gpu.hits - before.0, gpu.misses - before.1);
-    let swaps = gpu.cache.as_ref().map_or(0, |cache| cache.swaps) - before.2;
+    let now = runner.counts();
+    let (hits, misses, swaps) = (now.hits - before.hits, now.misses - before.misses, now.swaps - before.swaps);
     let asked = hits + misses;
     let share = if asked == 0 { 0.0 } else { 100.0 * hits as f64 / asked as f64 };
     eprintln!("[experts] hits {hits}, misses {misses}, found {share:.1} %, swaps {swaps}");
@@ -43,18 +39,19 @@ pub fn report(before: (usize, usize, usize), gpu: &GpuModel<'_>) {
 pub fn watcher<'m>(
     wanted: impl Fn() -> bool,
     report: impl Fn(Vec<ExpertUse>),
-) -> impl FnMut(&mut GpuModel<'m>, Step) {
+) -> impl FnMut(&mut (dyn Runner + 'm), Step) {
     let debug = std::env::var_os("ANVILLM_DEBUG_TIMING").is_some();
     let mut steps = 0_usize;
-    move |gpu, step| match step {
-        Step::Before => {
-            gpu.observer.take();
-            gpu.observer.on = wanted();
+    move |runner, step| match (step, runner.observer()) {
+        (_, None) => {}
+        (Step::Before, Some(observer)) => {
+            observer.take();
+            observer.on = wanted();
         }
-        Step::After => {
+        (Step::After, Some(observer)) => {
             // Off again at once: nothing is collected while a prompt is read.
-            if std::mem::take(&mut gpu.observer.on) {
-                let used = used(gpu.observer.take());
+            if std::mem::take(&mut observer.on) {
+                let used = used(observer.take());
                 if debug && steps % 100 == 0 {
                     let layer: Vec<u8> = used.iter().filter(|one| one.layer == used[0].layer).map(|one| one.weight).collect();
                     eprintln!("[weights] step {steps}, first layer {layer:?}");

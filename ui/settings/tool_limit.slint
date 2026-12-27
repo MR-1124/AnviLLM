@@ -1,0 +1,22 @@
+// How long the model may work with its tools, a line of the section Advanced. Connected in
+// `src/settings/tool_limit.rs`.
+
+import { SettingLine, Choice } from "controls.slint";
+
+export global ToolLimitSettings {
+    in property <[string]> choices;
+    in property <string> limit;
+    in property <bool> endless;
+    callback pick(string);
+}
+
+export component ToolLimitLine inherits SettingLine {
+    title: "Rounds of tools for one question";
+    about: "How many times the model may use its tools before it pauses with a \"Continue\" button. Default, Auto and YOLO still decide which tools ask first. With a cloud model, every round can cost money.";
+    problem: ToolLimitSettings.endless ? "The model works until it is done or you press Stop. It can get stuck, or do a lot you didn't want, while you are away." : "";
+    Choice {
+        choices: ToolLimitSettings.choices;
+        value: ToolLimitSettings.limit;
+        chosen(name) => { ToolLimitSettings.pick(name); }
+    }
+}

@@ -22,6 +22,7 @@ use crate::message_bar::Bar;
 use crate::notes::Notes;
 use crate::notify::Notify;
 use crate::options::Options;
+use crate::page_check::PageCheck;
 use crate::projects::Project;
 use crate::settings::ModelPage;
 use crate::script::{self, PROJECTS, SAMPLES};
@@ -32,7 +33,7 @@ use crate::stats::Stats;
 use crate::storage::{self, new_id, Storage};
 use crate::thinking::Stopwatch;
 use crate::tooling::Tooling;
-use crate::tools::{self, Opening};
+use crate::tools::{self, Limit, Opening};
 use crate::transcript::{Message, Transcript};
 use crate::tune::Tuning;
 use crate::waiting::Waiting;
@@ -51,6 +52,8 @@ pub struct Chat {
     /// Empty while the chat is only on the disk.
     pub messages: Vec<Message>,
     pub loaded: bool,
+    /// The last try to save it failed, so the messages are only in memory.
+    pub unsaved: bool,
     /// The model's count after the last answer.
     pub context: Option<Counted>,
     /// The service that has got everything in this chat. `None` once something was only said to
@@ -63,7 +66,7 @@ pub struct Chat {
 impl Chat {
     pub fn new(project: Option<usize>) -> Self {
         let title = NEW_CHAT.to_owned();
-        Self { id: new_id(), title, project, messages: Vec::new(), loaded: true, context: None, shared: None, conversation: None }
+        Self { id: new_id(), title, project, messages: Vec::new(), loaded: true, unsaved: false, context: None, shared: None, conversation: None }
     }
 
     /// Nothing was written in it yet.
@@ -84,6 +87,8 @@ pub struct App {
     pub tooling: Tooling,
     /// Room is made early in long jobs, see `src/tidy/long_task.rs`.
     pub room_early: bool,
+    /// How long the model may work with its tools before it pauses.
+    pub tool_limit: Limit,
     pub effort: Effort,
     /// `None` when nothing should or can be saved.
     pub storage: Option<Storage>,
@@ -106,6 +111,7 @@ pub struct App {
     pub notify: Notify,
     /// It opens when the user is back.
     pub result: Option<PathBuf>,
+    pub page_check: PageCheck,
     pub forge: Forge,
     pub text_size: TextSize,
     pub tune: Tuning,
@@ -205,6 +211,7 @@ pub fn build(fonts: parley::FontContext, contents: Contents) -> Shared {
         transcript: Transcript::new(fonts),
         tooling: Tooling::new(model.simulated()),
         room_early: true,
+        tool_limit: Limit::default(),
         cloud: Cloud::starting_with(active),
         effort: Effort::default(),
         storage: None,
@@ -221,6 +228,7 @@ pub fn build(fonts: parley::FontContext, contents: Contents) -> Shared {
         notes: Notes::default(),
         notify: Notify::default(),
         result: None,
+        page_check: PageCheck::default(),
         forge: Forge::default(),
         text_size: TextSize::default(),
         tune: Tuning::default(),

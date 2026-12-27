@@ -1,6 +1,6 @@
 //! What the engine gets from the user's settings (`src/options/`).
 
-use anvillm_engine_strata::Config;
+use anvillm_engine_strata::{Config, RunOn};
 
 use crate::options::Options;
 
@@ -45,6 +45,11 @@ fn for_loading(options: &Options, config: &mut Config) {
     };
     set(&mut config.model, options.path("model"));
     config.mmproj = options.path("mmproj");
+    config.run_on = match options.text("run-on") {
+        Some("card") => RunOn::Card,
+        Some("processor") => RunOn::Processor,
+        _ => RunOn::Automatic,
+    };
     set(&mut config.pictures_on_card, options.switch("mmproj-offload"));
     config.picture_tokens = size("image-max-tokens").filter(|_| options.whole("image-max-tokens").is_some_and(|most| most > 0));
     set(&mut config.context, size("ctx-size"));
@@ -53,6 +58,7 @@ fn for_loading(options: &Options, config: &mut Config) {
     set(&mut config.cache_type_v, cache("cache-type-v"));
     set(&mut config.threads, size("threads"));
     set(&mut config.drafts, size("spec-draft-n-max"));
+    set(&mut config.copy_guesses, options.switch("copy-guesses"));
     if options.text("spec-type") == Some("none") {
         config.drafts = 0;
     }
@@ -110,10 +116,12 @@ mod tests {
         let other = |name| match name {
             "model" | "mmproj" => "other.gguf",
             "mmproj-offload" | "preheat" => "false",
+            "copy-guesses" => "false",
             "cache-type-k" | "cache-type-v" => "f16",
             "load-mode" => "mlock",
             "lazy-mode" | "flash-attn" => "off",
             "spec-type" => "none",
+            "run-on" => "processor",
             "image-max-tokens" | "ctx-size" | "predict" => "5000",
             "temp" | "top-p" | "spec-draft-p-min" => "0.5",
             "repeat-penalty" => "1.5",

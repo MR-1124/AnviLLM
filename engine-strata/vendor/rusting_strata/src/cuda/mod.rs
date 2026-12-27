@@ -17,6 +17,7 @@ mod host_share;
 mod nvrtc;
 pub mod cannot_run;
 pub mod shipped;
+pub mod usable;
 mod ring_size;
 
 pub(crate) const QTYPES: [GgmlType; 30] = {
@@ -1599,7 +1600,7 @@ impl Gpu {
             while busy.iter().any(|&(s, e, _)| s < b && a < e) { busy.pop_front().unwrap().2.synchronize()?; }
             unsafe {
                 let p = base.add(a);
-                std::ptr::copy_nonoverlapping(c.as_ptr(), p, c.len());
+                crate::crew::copy(c, p);
                 result::memcpy_htod_async(dst.addr() + (off + i * ring) as u64, std::slice::from_raw_parts(p, c.len()), st.cu_stream())?;
             }
             busy.push_back((a, b, st.record_event(None)?));

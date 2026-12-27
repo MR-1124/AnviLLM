@@ -88,6 +88,7 @@ static KV_FAIL_ABOVE: std::sync::atomic::AtomicUsize = std::sync::atomic::Atomic
 fn win_min(a: usize, b: usize) -> usize { if a == 0 || b == 0 { a.max(b) } else { a.min(b) } }
 
 mod arena;
+mod copy_step;
 mod host_share;
 mod mem_report;
 mod pictures;

@@ -1,0 +1,35 @@
+// The way to a model that suits this computer, for those who have one already.
+
+import { Theme, Icon } from "../../ui/widgets.slint";
+import { Button } from "../../ui/form.slint";
+import { Setup } from "setup.slint";
+
+export component AnotherModel inherits Rectangle {
+    background: Theme.card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.line;
+    HorizontalLayout {
+        padding: 14px;
+        padding-left: 16px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            // An arrow down into a tray.
+            Icon { shape: "M 8 2.5 L 8 9.5 M 5 6.8 L 8 9.8 L 11 6.8 M 2.8 10.5 L 2.8 13 L 13.2 13 L 13.2 10.5"; stroke: Theme.accent-text; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text { text: "Want another model?"; color: Theme.text; font-size: 13.5px; font-weight: 600; }
+            Text {
+                text: "See what fits this computer. Auto tune downloads it and sets it up.";
+                color: Theme.muted;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout { alignment: center; Button { text: "Get another model"; clicked => { Setup.open(); } } }
+    }
+}

@@ -108,7 +108,8 @@ pub fn pressed(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, event: &KeyEve
             "t" => toggle_thinking(ui, app),
             "u" => attaching::choose(ui, app),
             "v" => return attaching::paste(ui, app, false) || (!ui.get_searching() && pasting::paste(ui, app)),
-            "c" if app.borrow().transcript.has_selection() => {
+            // What was selected last counts: a press in the chat takes the selection of the box away.
+            "c" if !ui.invoke_input_has_selection() && app.borrow().transcript.has_selection() => {
                 let text = app.borrow().transcript.selected_text();
                 ui.invoke_copy_text(text.into());
             }

@@ -22,10 +22,21 @@ impl ThinkEffort {
     }
 }
 
+/// Where the model runs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum RunOn {
+    /// On the graphics card. A small model runs on the processor when there is no card for it.
+    #[default]
+    Automatic,
+    Card,
+    Processor,
+}
+
 #[derive(Clone, Debug)]
 pub struct Config {
     pub model: PathBuf,
     pub mmproj: Option<PathBuf>,
+    pub run_on: RunOn,
     /// Look at pictures on the card; the processor takes much longer.
     pub pictures_on_card: bool,
     /// Most tokens for a picture. `None`: as the model says.
@@ -38,6 +49,8 @@ pub struct Config {
     pub chunk: usize,
     /// Tokens to guess ahead, 0 is off.
     pub drafts: usize,
+    /// Also guess what the chat already holds, where that is faster (`copy_guess` in RustingStrata).
+    pub copy_guesses: bool,
     pub threads: usize,
     /// Room for experts on the card. `None`: automatic (see `room.rs`).
     pub expert_mib: Option<usize>,
@@ -61,6 +74,7 @@ impl Default for Config {
         Self {
             model: PathBuf::new(),
             mmproj: None,
+            run_on: RunOn::Automatic,
             pictures_on_card: true,
             picture_tokens: None,
             context: 32_768,
@@ -68,6 +82,7 @@ impl Default for Config {
             cache_type_v: "q8".into(),
             chunk: 2048,
             drafts: 1,
+            copy_guesses: true,
             threads: 6,
             expert_mib: None,
             free_vram_mib: 512,

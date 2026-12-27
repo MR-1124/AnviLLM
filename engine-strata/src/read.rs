@@ -3,10 +3,10 @@
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Result};
-use rusting_strata::gpu_model::GpuModel;
 use rusting_strata::term;
 
 use crate::prompt::Prompt;
+use crate::runner::{Between, Runner};
 
 pub struct Read {
     /// One number for each word of the model: how well it fits next.
@@ -18,31 +18,26 @@ pub struct Read {
 
 /// `progress` gets the tokens read and the tokens to read. `None` when it was stopped.
 pub fn read(
-    gpu: &mut GpuModel<'_>,
+    runner: &mut dyn Runner,
     prompt: &Prompt,
     stopped: &dyn Fn() -> bool,
     progress: &dyn Fn(usize, usize),
 ) -> Result<Option<Read>> {
-    run(gpu, prompt.tokens.len(), stopped, progress, |gpu, between| {
-        gpu.prefill_cached_with(&prompt.tokens, prompt.start, prompt.history, between)
-    })
+    run(prompt.tokens.len(), stopped, progress, |between| runner.read(prompt, between))
 }
 
-type Between<'b, 'm> = &'b mut dyn FnMut(&mut GpuModel<'m>) -> Result<()>;
-
 /// `prefill` gives the numbers for the next word and the tokens that it still knew.
-pub(crate) fn run<'m>(
-    gpu: &mut GpuModel<'m>,
+pub(crate) fn run(
     total: usize,
     stopped: &dyn Fn() -> bool,
     progress: &dyn Fn(usize, usize),
-    prefill: impl FnOnce(&mut GpuModel<'m>, Between<'_, 'm>) -> Result<(Vec<f32>, usize)>,
+    prefill: impl FnOnce(Between) -> Result<(Vec<f32>, usize)>,
 ) -> Result<Option<Read>> {
     let _awake = crate::power::awake();
     let begin = Instant::now();
     // It is asked between two chunks only.
-    let mut between = |_: &mut GpuModel<'m>| {
-        if let Some((known, done)) = term::reuse_progress() {
+    let mut between = |read: Option<(usize, usize)>| {
+        if let Some((known, done)) = read {
             progress(done, total.saturating_sub(known));
         }
         if stopped() {
@@ -52,7 +47,7 @@ pub(crate) fn run<'m>(
     };
     term::reuse_reset();
     progress(0, total);
-    match prefill(gpu, &mut between) {
+    match prefill(&mut between) {
         Ok((logits, known)) => {
             progress(total - known, total - known);
             let time = begin.elapsed();

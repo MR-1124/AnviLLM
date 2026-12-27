@@ -25,7 +25,7 @@ fn source(shape: (usize, usize)) -> Source {
     }
 }
 
-pub fn watcher<'m>(board: Arc<ExpertBoard>) -> impl FnMut(&mut anvillm_engine_strata::GpuModel<'m>, Step) {
+pub fn watcher<'m>(board: Arc<ExpertBoard>) -> impl FnMut(&mut (dyn anvillm_engine_strata::Runner + 'm), Step) {
     // The numbers of its experts would light up the wrong places.
     let fits = board.source().fits;
     let wanted = board.clone();

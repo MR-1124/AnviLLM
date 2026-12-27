@@ -44,6 +44,8 @@ pub struct Answer {
     /// The service's own counts: read and written.
     pub counts: Option<(usize, usize)>,
     pub ended: bool,
+    /// The service stopped it at its limit of tokens.
+    pub cut: bool,
 }
 
 impl Answer {
@@ -93,6 +95,7 @@ impl Answer {
         }
         if let Some(reason) = choice["finish_reason"].as_str() {
             self.end(&mut out);
+            self.cut = ["length", "max_tokens"].contains(&reason);
             if reason == "content_filter" {
                 return Err("The service stopped this answer because of its rules".to_owned());
             }
@@ -137,7 +140,9 @@ mod tests {
         answer.read(r#"{"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":4}}"#).unwrap();
         assert!(answer.counts == Some((10, 4)) && !answer.ended);
         answer.read(r#"{"choices":[{"delta":{},"finish_reason":"stop"}]}"#).unwrap();
-        assert!(answer.ended);
+        assert!(answer.ended && !answer.cut);
+        answer.read(r#"{"choices":[{"delta":{},"finish_reason":"length"}]}"#).unwrap();
+        assert!(answer.cut);
         assert_eq!(answer.read(r#"{"error":{"message":"Too busy"}}"#), Err("Too busy".to_owned()));
     }
 }

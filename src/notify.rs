@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use slint::winit_030::winit::window::{UserAttentionType, Window};
+use slint::winit_030::winit::window::UserAttentionType;
 use slint::winit_030::WinitWindowAccessor;
 use slint::ComponentHandle;
 
@@ -12,6 +12,14 @@ use crate::{status, AppWindow};
 
 #[cfg(windows)]
 mod balloon;
+#[cfg(not(windows))]
+mod desktop;
+mod front;
+mod opened;
+
+pub use front::is_minimized;
+use front::in_front;
+use opened::Opened;
 
 /// Nobody walks away from an answer that comes sooner than this.
 const LONG: Duration = Duration::from_secs(10);
@@ -19,8 +27,10 @@ const LONG: Duration = Duration::from_secs(10);
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Reason {
     Done,
-    /// Its result has just opened by itself, and that says it already.
+    /// Its result has just opened, and that says it already.
     Opened,
+    /// The same, right in front of a user who was at the window. That needs no sign at all.
+    Watched,
     Failed,
     /// It has used tools for long and waits for a "Continue".
     Paused,
@@ -31,7 +41,7 @@ pub enum Reason {
 impl Reason {
     fn words(self) -> &'static str {
         match self {
-            Reason::Done | Reason::Opened => "The answer is ready",
+            Reason::Done | Reason::Opened | Reason::Watched => "The answer is ready",
             Reason::Paused => "The model paused and wants to go on",
             Reason::Failed => "The model could not answer",
             Reason::Asking => "A tool waits for your permission",
@@ -40,11 +50,15 @@ impl Reason {
 
     /// More than the light in the taskbar.
     fn shows(self) -> bool {
-        self != Reason::Opened
+        !matches!(self, Reason::Opened | Reason::Watched)
     }
 
     fn matters(self, after: Duration) -> bool {
-        self == Reason::Asking || after >= LONG
+        match self {
+            Reason::Asking => true,
+            Reason::Watched => false,
+            _ => after >= LONG,
+        }
     }
 }
 
@@ -52,44 +66,59 @@ pub struct Notify {
     /// Notifications are wanted. The taskbar lights up either way.
     pub on: bool,
     asked: Instant,
+    opened: Opened,
 }
 
 impl Default for Notify {
     fn default() -> Self {
-        Self { on: true, asked: Instant::now() }
+        Self { on: true, asked: Instant::now(), opened: Opened::Nothing }
     }
 }
 
 impl Notify {
     pub fn new_question(&mut self) {
+        // `opened` stays: a message that waited is answered while the user still looks at the page.
         self.asked = Instant::now();
     }
 
     fn wants(&self, reason: Reason) -> bool {
         reason.matters(self.asked.elapsed())
     }
+
+    /// An answer that ends behind its own page is not one that ends while the user is away.
+    fn as_seen(&self, reason: Reason) -> Reason {
+        match reason {
+            Reason::Done if self.opened.covers(Instant::now()) => Reason::Opened,
+            other => other,
+        }
+    }
 }
 
-pub fn is_minimized(ui: &AppWindow) -> bool {
-    ui.window().with_winit_window(Window::is_minimized).flatten().unwrap_or(false)
+/// AnviLLM is about to open a file, and its program comes in front. Returns what is left to tell if
+/// the answer ends with this. That is settled now, whatever the window reports about its focus afterwards.
+pub fn opens_file(ui: &AppWindow, app: &Shared) -> Reason {
+    let here = in_front(ui);
+    let now = Instant::now();
+    let opened = &mut app.borrow_mut().notify.opened;
+    opened.opens(here, now);
+    match here || opened.covers(now) {
+        true => Reason::Watched,
+        false => Reason::Opened,
+    }
 }
 
-/// On Linux a minimized window can still count as focused.
-fn in_front(ui: &AppWindow) -> bool {
-    ui.window().with_winit_window(Window::has_focus).unwrap_or(true) && !is_minimized(ui)
-}
-
-/// AnviLLM opens a file, and its program comes in front. A user who was here is still looking, so
-/// the wait begins anew: only if the answer goes on for long is its end worth a notification.
-pub fn opens_file(ui: &AppWindow, app: &Shared) {
-    if in_front(ui) {
-        app.borrow_mut().notify.new_question();
+/// The window gets the focus or loses it.
+pub fn focus(app: &Shared, gained: bool) {
+    // During other work of the window nothing opens.
+    if let Ok(mut app) = app.try_borrow_mut() {
+        app.notify.opened.focus(gained, Instant::now());
     }
 }
 
 /// Does nothing while the user has the window in front.
 pub fn tell(ui: &AppWindow, app: &Shared, reason: Reason) {
     let app = app.borrow();
+    let reason = app.notify.as_seen(reason);
     if in_front(ui) || !app.notify.wants(reason) {
         return;
     }
@@ -115,10 +144,9 @@ fn show(ui: &AppWindow, title: &str, text: &str) {
     });
 }
 
-/// Only Windows is asked to show one. The rest is for building and testing.
 #[cfg(not(windows))]
 fn show(_ui: &AppWindow, title: &str, text: &str) {
-    eprintln!("notification: {title} / {text}");
+    desktop::show(title, text);
 }
 
 /// The user looks at the window again, or closes it.
@@ -152,14 +180,22 @@ mod tests {
         assert!(Reason::Asking.matters(soon));
         assert!(Reason::Done.matters(LONG));
         assert!(Reason::Opened.matters(LONG) && !Reason::Opened.shows() && Reason::Done.shows());
+        assert!(!Reason::Watched.matters(LONG * 100) && !Reason::Watched.shows());
     }
 
     #[test]
-    fn a_file_that_opens_in_front_of_the_user_is_enough() {
-        let Some(long_ago) = Instant::now().checked_sub(LONG * 2) else { return };
-        let mut notify = Notify { asked: long_ago, ..Notify::default() };
-        assert!(notify.wants(Reason::Done));
+    fn only_the_end_is_said_by_the_file_itself() {
+        let now = Instant::now();
+        let mut notify = Notify::default();
+        notify.opened.opens(true, now);
+        notify.opened.focus(false, now);
+        assert_eq!(notify.as_seen(Reason::Done), Reason::Opened);
+        for reason in [Reason::Asking, Reason::Paused, Reason::Failed] {
+            assert_eq!(notify.as_seen(reason), reason, "the user has to know");
+        }
         notify.new_question();
-        assert!(!notify.wants(Reason::Done) && notify.wants(Reason::Asking));
+        assert_eq!(notify.as_seen(Reason::Done), Reason::Opened, "a message that waited");
+        notify.opened = Opened::Nothing;
+        assert_eq!(notify.as_seen(Reason::Done), Reason::Done);
     }
 }

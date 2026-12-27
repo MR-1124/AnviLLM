@@ -51,6 +51,10 @@ pub struct Prompt {
 }
 
 impl Prompt {
+    pub(crate) fn shown(&self) -> Result<&Shown> {
+        self.shown.as_ref().context("a prompt without pictures")
+    }
+
     /// All tokens as the model gets them.
     pub fn real_tokens(&self) -> &[u32] {
         self.shown.as_ref().map_or(&self.tokens, |shown| &shown.layout.ids)

@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use super::calls::apart;
 use super::place::is_here;
 use super::service::{is_command_code, Service};
+use crate::base64;
 use crate::effort::Effort;
 use crate::engine::{tools_json, Request, Role, Turn, SYSTEM};
 
@@ -60,7 +61,7 @@ fn think(body: &mut Value, service: &Service, effort: Effort) {
         }
         (Effort::Off, false) => "none",
         (Effort::Low, _) => "low",
-        (Effort::High, _) => "high",
+        (Effort::Usual | Effort::High, _) => "high",
         (Effort::XHigh, true) => "max",
         (Effort::XHigh, false) => "xhigh",
     }
@@ -118,27 +119,13 @@ fn content(turn: &Turn) -> Result<Value, String> {
     for picture in &turn.pictures {
         let bytes = std::fs::read(picture).map_err(|error| format!("A picture could not be read: {error}"))?;
         let kind = if bytes.starts_with(&[0xff, 0xd8]) { "jpeg" } else { "png" };
-        let url = format!("data:image/{kind};base64,{}", base64(&bytes));
+        let url = format!("data:image/{kind};base64,{}", base64::write(&bytes));
         parts.push(json!({ "type": "image_url", "image_url": { "url": url } }));
     }
     if !turn.text.is_empty() {
         parts.push(json!({ "type": "text", "text": turn.text }));
     }
     Ok(parts.into())
-}
-
-fn base64(bytes: &[u8]) -> String {
-    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for three in bytes.chunks(3) {
-        let byte = |at: usize| u32::from(three.get(at).copied().unwrap_or(0));
-        let bits = byte(0) << 16 | byte(1) << 8 | byte(2);
-        for at in 0..4 {
-            let letter = LETTERS[(bits >> (18 - 6 * at) & 63) as usize] as char;
-            text.push(if at <= three.len() { letter } else { '=' });
-        }
-    }
-    text
 }
 
 #[cfg(test)]
@@ -204,7 +191,7 @@ mod tests {
     }
 
     #[test]
-    fn effort_and_bytes_are_written_as_services_expect() {
+    fn effort_is_written_as_services_expect() {
         let thinking = |address: &str, model: &str, effort| {
             let mut body = json!({});
             think(&mut body, &Service::new(address, model), effort);
@@ -219,9 +206,6 @@ mod tests {
                 let body = thinking(COMMAND_CODE, model, effort);
                 assert!(words.contains(&body["reasoning_effort"].as_str().unwrap()), "{body}");
             }
-        }
-        for (bytes, text) in [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foob", "Zm9vYg==")] {
-            assert_eq!(base64(bytes.as_bytes()), text);
         }
     }
 }

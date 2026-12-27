@@ -92,7 +92,7 @@ impl Look {
                 Self { size: 14.5, weight: 500.0, line_height: 1.45, ..body }
             }
             Role::Reply(_) => answer,
-            Role::Pictures(_) => body,
+            Role::Pictures(_) | Role::Seen(_) => body,
         }
     }
 

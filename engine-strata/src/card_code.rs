@@ -7,13 +7,16 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 use rusting_strata::cuda::shipped;
 
-use crate::Config;
+use crate::{nvrtc_beside, Config};
 
 /// Lets RustingStrata look for finished code beside the program.
 pub(crate) fn look_beside_program() {
     let folder = std::env::current_exe().ok().and_then(|program| program.parent().map(Path::to_owned));
     match folder {
-        Some(folder) => std::env::set_var("STRATA_CUBIN_SHIPPED", folder),
+        Some(folder) => {
+            nvrtc_beside::use_it(&folder);
+            std::env::set_var("STRATA_CUBIN_SHIPPED", folder);
+        }
         None => std::env::remove_var("STRATA_CUBIN_SHIPPED"),
     }
 }

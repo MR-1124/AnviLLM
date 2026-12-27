@@ -94,7 +94,7 @@ impl Transcript {
         match self.blocks.last().map(|block| &block.role) {
             Some(role) if self.streaming && role.asked() => BELOW_QUESTION + SQUARES,
             Some(Role::Tool(line)) if self.streaming && line.mark != Mark::Working => BELOW_TOOL + SQUARES,
-            Some(Role::Output | Role::Diff(_)) if self.streaming => BELOW_TOOL + SQUARES,
+            Some(Role::Output | Role::Diff(_) | Role::Seen(_)) if self.streaming => BELOW_TOOL + SQUARES,
             _ => 0.0,
         }
     }
@@ -120,7 +120,7 @@ impl Transcript {
             Role::Tool(line) if line.mark == Mark::Working => None,
             Role::Buttons { .. } => None,
             role if role.asked() => below(BELOW_QUESTION),
-            Role::Tool(_) | Role::Output | Role::Diff(_) => below(BELOW_TOOL),
+            Role::Tool(_) | Role::Output | Role::Diff(_) | Role::Seen(_) => below(BELOW_TOOL),
             Role::ThinkingToggle { .. } => Some(Spot {
                 x: block.text_at.0 + block.text_size.0 + 8.0,
                 y: block.text_at.1 + (block.text_size.1 - SQUARES) * 0.5,

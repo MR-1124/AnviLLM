@@ -1,7 +1,13 @@
-//! The key of a service. Windows keeps it in its own store for passwords (Credential Manager),
-//! tied to the address it belongs to. It is never written to a file, a chat or an error.
+//! The key of a service. Windows keeps it in its own store for passwords (Credential Manager), Linux in the desktop's
+//! keyring, tied to the address it belongs to. AnviLLM never writes it to a file, a chat or an error.
 
 use super::address::Address;
+
+#[cfg(not(windows))]
+mod keyring;
+#[cfg(not(windows))]
+#[path = "key/linux.rs"]
+mod store;
 
 /// Windows takes no longer ones.
 const LONGEST: usize = 2_000;
@@ -29,25 +35,41 @@ impl Key {
     }
 }
 
-/// The name in Windows' store.
+/// What to do when a service has none.
+pub const MISSING: &str = if cfg!(windows) {
+    "Type it again in the settings, Other models, Edit"
+} else {
+    "If your keyring is locked, unlock it and choose the model again. Or type the key again in the settings, Other models, Edit"
+};
+
+/// The name in the store.
 fn name(address: &Address) -> String {
     format!("AnviLLM/{}", address.origin())
 }
 
-pub use store::{forget, load, save};
+pub use store::{forget, forget_all, has, keeper, load, save};
 
 #[cfg(windows)]
 mod store {
     use std::ptr::null_mut;
 
     use windows_sys::Win32::Security::Credentials::{
-        CredDeleteW, CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
+        CredDeleteW, CredEnumerateW, CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
     };
 
     use super::{name, Address, Key};
 
     fn wide(text: &str) -> Vec<u16> {
         text.encode_utf16().chain([0]).collect()
+    }
+
+    /// What the form says about it.
+    pub fn keeper() -> Option<&'static str> {
+        Some("Windows")
+    }
+
+    pub fn has(address: &Address) -> bool {
+        load(address).is_some()
     }
 
     pub fn save(address: &Address, key: &Key) -> Result<(), String> {
@@ -87,29 +109,21 @@ mod store {
         // SAFETY: the name ends with a zero. If there is no such key, nothing happens.
         unsafe { CredDeleteW(target.as_ptr(), CRED_TYPE_GENERIC, 0) };
     }
-}
 
-/// Other systems are only for trying things out. The key is gone when the window closes.
-#[cfg(not(windows))]
-mod store {
-    use std::collections::HashMap;
-    use std::sync::{LazyLock, Mutex, PoisonError};
-
-    use super::{name, Address, Key};
-
-    static KEYS: LazyLock<Mutex<HashMap<String, Key>>> = LazyLock::new(Mutex::default);
-
-    pub fn save(address: &Address, key: &Key) -> Result<(), String> {
-        KEYS.lock().unwrap_or_else(PoisonError::into_inner).insert(name(address), key.clone());
-        Ok(())
-    }
-
-    pub fn load(address: &Address) -> Option<Key> {
-        KEYS.lock().unwrap_or_else(PoisonError::into_inner).get(&name(address)).cloned()
-    }
-
-    pub fn forget(address: &Address) {
-        KEYS.lock().unwrap_or_else(PoisonError::into_inner).remove(&name(address));
+    /// Every key that AnviLLM has saved, also of a service that is no longer in its list.
+    pub fn forget_all() {
+        let ours = wide("AnviLLM/*");
+        let (mut count, mut all) = (0, null_mut());
+        // SAFETY: Windows fills in both when it says so. The names live until the list goes back.
+        unsafe {
+            if CredEnumerateW(ours.as_ptr(), 0, &mut count, &mut all) == 0 {
+                return;
+            }
+            for &credential in std::slice::from_raw_parts(all, count as usize) {
+                CredDeleteW((*credential).TargetName, CRED_TYPE_GENERIC, 0);
+            }
+            CredFree(all.cast());
+        }
     }
 }
 

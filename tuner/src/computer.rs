@@ -128,27 +128,9 @@ mod parts {
     }
 }
 
-/// Only to try the window.
 #[cfg(not(windows))]
-mod parts {
-    fn value(file: &str, name: &str) -> Option<String> {
-        let text = std::fs::read_to_string(file).ok()?;
-        let line = text.lines().find(|line| line.starts_with(name))?;
-        Some(line.split_once(':')?.1.trim().to_owned())
-    }
-
-    pub fn processor() -> Option<String> {
-        value("/proc/cpuinfo", "model name")
-    }
-
-    pub fn ram_kib() -> Option<u64> {
-        value("/proc/meminfo", "MemTotal")?.split(' ').next()?.parse().ok()
-    }
-
-    pub fn card() -> Option<(String, Option<u64>, Option<(i32, i32)>)> {
-        None
-    }
-}
+#[path = "computer/linux.rs"]
+mod parts;
 
 #[cfg(test)]
 mod tests {

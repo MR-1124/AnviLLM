@@ -8,7 +8,7 @@ use super::Strata;
 use crate::engine::Connection;
 use crate::tools::Answer;
 
-fn page() -> String {
+pub(super) fn page() -> String {
     let mut page = String::from("<!DOCTYPE html>\n<html>\n<head><title>Solar system</title></head>\n<body>\n<canvas id=\"sky\"></canvas>\n<script>\nconst sky = document.getElementById('sky').getContext('2d');\n");
     let planets = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"];
     for (n, name) in planets.iter().enumerate() {

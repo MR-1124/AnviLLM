@@ -34,6 +34,23 @@ fn arguments_in_pieces_become_one_call_and_go_back_the_same() {
 }
 
 #[test]
+fn calls_with_the_same_number_are_told_apart_by_their_ids() {
+    let piece = |id: &str, name: &str, arguments: &str| {
+        json!({ "index": 0, "id": id, "function": { "name": name, "arguments": arguments } })
+    };
+    let mut arriving = Arriving::default();
+    let mut out = arriving.piece(&piece("a", "read_file", "{\"path\":"));
+    out += &arriving.piece(&piece("", "", "\"a.rs\"}"));
+    out += &arriving.piece(&piece("b", "read_file", "{\"path\":"));
+    // Some repeat the id and the name with every piece.
+    out += &arriving.piece(&piece("b", "read_file", "\"b.rs\"}"));
+    out += &arriving.finish();
+    let calls = tools::parse(&out, true).calls;
+    let paths: Vec<_> = calls.iter().map(|call| call.as_ref().ok().unwrap().get("path").unwrap()).collect();
+    assert_eq!(paths, ["a.rs", "b.rs"]);
+}
+
+#[test]
 fn a_long_file_shows_how_far_it_has_got() {
     let mut arriving = Arriving::default();
     arriving.piece(&piece(0, Some("write_file"), "{\"path\":\"a.rs\",\"content\":\"one\\n"));

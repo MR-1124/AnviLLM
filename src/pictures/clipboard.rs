@@ -43,6 +43,4 @@ pub fn picture(also_beside_text: bool) -> Option<Vec<u8>> {
 }
 
 #[cfg(not(windows))]
-pub fn picture(_also_beside_text: bool) -> Option<Vec<u8>> {
-    None
-}
+pub use super::clipboard_linux::picture;

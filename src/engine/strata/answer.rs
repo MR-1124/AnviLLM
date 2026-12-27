@@ -35,6 +35,10 @@ pub struct Chat<'l, 'm> {
     board: Arc<ExpertBoard>,
 }
 
+fn pictures_in(turns: &[crate::engine::Turn]) -> usize {
+    turns.iter().map(|turn| turn.pictures.len()).sum()
+}
+
 impl<'l, 'm> Chat<'l, 'm> {
     pub fn new(loaded: Loaded<'l, 'm>, pictures: Pictures, board: Arc<ExpertBoard>) -> Self {
         let scribe = Scribe::new(loaded.family, loaded.tokenizer);
@@ -60,7 +64,7 @@ impl<'l, 'm> Chat<'l, 'm> {
 
     /// How much of the prompt it still knows.
     pub(super) fn known(&self, prompt: &Prompt) -> usize {
-        self.loaded.gpu.cached_image_prefix(&prompt.tokens, prompt.history)
+        self.loaded.runner.known(prompt)
     }
 
     /// Reads what is new of the prompt. `None` when it was stopped.
@@ -71,11 +75,11 @@ impl<'l, 'm> Chat<'l, 'm> {
         if job.stopped() {
             return Ok(None);
         }
-        let gpu = &mut *self.loaded.gpu;
+        let runner = &mut *self.loaded.runner;
         let progress = |done, total| job.reading(done, total);
         match prompt.shown {
-            Some(_) => self.pictures.read(gpu, prompt, &stopped, &progress),
-            None => strata::read(gpu, prompt, &stopped, &progress),
+            Some(_) => self.pictures.read(runner, prompt, &stopped, &progress),
+            None => strata::read(runner, prompt, &stopped, &progress),
         }
     }
 
@@ -91,7 +95,9 @@ impl<'l, 'm> Chat<'l, 'm> {
             return Ok(Usage::default());
         };
         let stopped = || job.stopped();
-        let gpu = &mut *self.loaded.gpu;
+        let runner = &mut *self.loaded.runner;
+        let copies = self.loaded.copies.as_mut();
+        let copies = copies.map(|copies| copies.for_reply(prompt.real_tokens()));
         job.starts_thinking(thinking);
 
         let room = config.context.saturating_sub(HEADROOM + length);
@@ -104,8 +110,8 @@ impl<'l, 'm> Chat<'l, 'm> {
             job.write(piece);
         };
         let mut for_window = family.for_window();
-        let before = strata::expert_counts(gpu);
-        let written = Writer { gpu, family, tokenizer, sampler: &mut sampler, watch: &mut watch }.write(
+        let before = runner.counts();
+        let written = Writer { runner: &mut *runner, family, tokenizer, sampler: &mut sampler, copies, watch: &mut watch }.write(
             &read.logits,
             most,
             thinking,
@@ -118,13 +124,9 @@ impl<'l, 'm> Chat<'l, 'm> {
         if let Some(form) = &mut for_window {
             show(&form.finish());
         }
-        strata::report_experts(before, gpu);
+        strata::report_experts(before, runner);
         if std::env::var_os("ANVILLM_DEBUG_TIMING").is_some() {
-            let (built, stash, parked) = gpu.host_memory();
-            eprintln!(
-                "[mem] built {:.1} MiB, system-prompt stash {:.1} MiB, parked {:.1} MiB",
-                built as f64 / 1048576.0, stash as f64 / 1048576.0, parked as f64 / 1048576.0,
-            );
+            eprintln!("[mem] {}", runner.memory());
         }
         // The time for a picture would make a wrong speed.
         let looked = job.request.turns.last().is_some_and(|turn| !turn.pictures.is_empty());
@@ -133,6 +135,8 @@ impl<'l, 'm> Chat<'l, 'm> {
             written: written.tokens.len(),
             writing: written.time,
             context: length + written.tokens.len(),
+            cut: written.cut,
+            unseen: pictures_in(&job.request.turns).saturating_sub(prompt.shown.as_ref().map_or(0, |shown| shown.ids.len())),
         };
         // A stop or token limit inside the thoughts leaves them open; write.rs closed them.
         self.conversation.keep(thinking, &text, written.tokens, written.thoughts_closed);

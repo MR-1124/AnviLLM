@@ -1,7 +1,7 @@
 # Makes an installer (.msi) out of a folder from package-strata.ps1, with nothing but what is in Windows.
 # It installs for one user and needs no administrator rights. No model and no settings go into it.
 # The choice of the folder is in installer\folder.ps1, the desktop icon in installer\desktop.ps1,
-# and the pages are in installer\parts.ps1 and installer\pages.ps1.
+# and the pages are in installer\parts.ps1, installer\pages.ps1 and installer\uninstall.ps1.
 #
 # Usage: .\make-installer.ps1 <folder> <new .msi file>
 param([Parameter(Mandatory)][string]$Folder, [Parameter(Mandatory)][string]$Installer)
@@ -144,7 +144,7 @@ foreach ($name in $sequences) {
     foreach ($part in $orders[$name]) { foreach ($action in $part.Keys) { Add-Row $name "Action", "Sequence" $action, ([int]$part[$action]) } }
 }
 
-foreach ($part in "folder", "parts", "desktop", "pages") { . (Join-Path $PSScriptRoot "installer\$part.ps1") }
+foreach ($part in "folder", "parts", "desktop", "pages", "uninstall") { . (Join-Path $PSScriptRoot "installer\$part.ps1") }
 
 # What Windows shows in the details of the file. 15 = 2 (packed files) + 8 (no administrator rights).
 $summary = Use-Member $database "SummaryInformation" "GetProperty" @(20)

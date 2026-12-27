@@ -3,12 +3,14 @@
 
 mod highlight;
 mod table;
+mod words;
 
 use std::ops::Range;
 
 use self::highlight::highlight;
 pub use self::table::{Align, Cell};
-use crate::formulas::{self, Found};
+use self::words::inline;
+use crate::formulas;
 
 /// Text style of a span. The low bits are flags, the rest is a syntax colour.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -63,11 +65,11 @@ pub fn parse(source: &str, writing: bool) -> Vec<Parsed> {
     while let Some(line) = lines.next() {
         let trimmed = line.trim();
         let last = writing && lines.clone().next().is_none();
-        if let Some(language) = trimmed.strip_prefix("```") {
+        if let Some((fence, language)) = crate::fence::Fence::opens(trimmed) {
             flush(&mut paragraph, &mut blocks, false);
             let mut code = String::new();
             for line in lines.by_ref() {
-                if line.trim_start().starts_with("```") {
+                if fence.closes(line) {
                     break;
                 }
                 if !code.is_empty() {
@@ -76,7 +78,7 @@ pub fn parse(source: &str, writing: bool) -> Vec<Parsed> {
                 code.push_str(line);
             }
             let spans = highlight(&code);
-            blocks.push(Parsed { kind: Kind::Code(language.trim().to_owned()), text: code, spans });
+            blocks.push(Parsed { kind: Kind::Code(language.to_owned()), text: code, spans });
         } else if trimmed.is_empty() {
             flush(&mut paragraph, &mut blocks, false);
         } else if let Some(cells) = table::read(trimmed, &mut lines, writing) {
@@ -150,59 +152,6 @@ fn list_item(line: &str) -> Option<(String, &str)> {
     (digits > 0).then(|| (line[..=digits].to_owned(), text.trim_start()))
 }
 
-fn inline(kind: Kind, source: &str, writing: bool) -> Parsed {
-    let mut text = String::with_capacity(source.len());
-    let mut spans = Vec::new();
-    let mut style = 0u8;
-    let mut start = 0;
-    let mut rest = source;
-    while let Some(ch) = rest.chars().next() {
-        let in_code = style & Style::CODE != 0;
-        if !in_code && rest.starts_with("\\$") {
-            text.push('$');
-            rest = &rest[2..];
-            continue;
-        }
-        if !in_code && matches!(ch, '$' | '\\') {
-            let before = source[..source.len() - rest.len()].chars().next_back();
-            match formulas::at_start(rest, before, writing) {
-                Found::Formula(formula, length) => {
-                    text.push_str(&formula);
-                    rest = &rest[length..];
-                    continue;
-                }
-                Found::Begun => break,
-                Found::No => {}
-            }
-        }
-        let (flag, length) = if ch == '`' {
-            (Style::CODE, 1)
-        } else if !in_code && rest.starts_with("**") {
-            (Style::BOLD, 2)
-        } else if !in_code && ch == '*' && (style & Style::ITALIC != 0 || opens_italic(rest)) {
-            (Style::ITALIC, 1)
-        } else {
-            text.push(ch);
-            rest = &rest[ch.len_utf8()..];
-            continue;
-        };
-        if style != 0 && start < text.len() {
-            spans.push((start..text.len(), Style(style)));
-        }
-        start = text.len();
-        style ^= flag;
-        rest = &rest[length..];
-    }
-    if style != 0 && start < text.len() {
-        spans.push((start..text.len(), Style(style)));
-    }
-    Parsed { kind, text, spans }
-}
-
-fn opens_italic(rest: &str) -> bool {
-    rest[1..].chars().next().is_some_and(|next| !next.is_whitespace())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,12 +176,49 @@ mod tests {
     }
 
     #[test]
+    fn code_in_a_line_and_longer_fences_end_where_they_should() {
+        let kinds = |source: &str| parse(source, false).into_iter().map(|block| (block.kind, block.text)).collect::<Vec<_>>();
+        let inside = kinds("```ls -la```\n\nAfter");
+        assert_eq!(inside, [(Kind::Paragraph, "ls -la".to_owned()), (Kind::Paragraph, "After".to_owned())]);
+        let longer = kinds("````md\n```\na\n```\n````\nAfter");
+        assert_eq!(longer, [(Kind::Code("md".to_owned()), "```\na\n```".to_owned()), (Kind::Paragraph, "After".to_owned())]);
+    }
+
+    #[test]
     fn quotes_are_one_block() {
         let blocks = parse("He said:\n> To be **or**\n> not.\n>\n> - one\n> 2. two\nOk, 3 > 2.", false);
         let texts: Vec<_> = blocks.iter().map(|block| (block.kind.clone(), block.text.as_str())).collect();
         let quote = "To be or not.\n• one\n2. two";
         assert_eq!(texts, [(Kind::Paragraph, "He said:"), (Kind::Quote, quote), (Kind::Paragraph, "Ok, 3 > 2.")]);
         assert!(parse(">", true).is_empty());
+    }
+
+    #[test]
+    fn signs_that_style_nothing_stay() {
+        let shown = |source: &str| parse(source, false).remove(0).text;
+        for same in [
+            "5*3 = 15, och 4*2 = 8, 7*7 = 49", "Radera alla *.tmp och *.log", "def f(*args, **kwargs):", "Ett ` tecken",
+            "2 * 3 * 4", "2**3 och 4**2", "a ** b", "slut**", "*", "**", "f(**a, **b)", "å*b*",
+        ] {
+            assert_eq!(shown(same), same);
+        }
+        for (source, text) in [
+            ("**fet** och *kursiv*, `a*b`", "fet och kursiv, a*b"),
+            ("***båda***", "båda"),
+            ("**a *b***", "a b"),
+            ("*a **b** c*", "a b c"),
+            ("(*a*) **`x*`** y*", "(a) x* y*"),
+            ("``a`b`` och `*`", "a`b och *"),
+            ("中文**粗体**中文", "中文粗体中文"),
+        ] {
+            assert_eq!(shown(source), text);
+        }
+        let blocks = parse("*a **b** c*", false);
+        let both = Style(Style::BOLD | Style::ITALIC);
+        assert_eq!(blocks[0].spans, [(0..2, Style(Style::ITALIC)), (2..3, both), (3..5, Style(Style::ITALIC))]);
+        // The end may still come.
+        assert_eq!(parse("Some **bo", true)[0].text, "Some bo");
+        assert_eq!(parse("5*3 = 1", true)[0].text, "5*3 = 1");
     }
 
     /// Streaming cuts the text anywhere, so every prefix must parse with valid spans.

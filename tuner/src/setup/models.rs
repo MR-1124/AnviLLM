@@ -32,7 +32,7 @@ pub struct Model {
     pub name: String,
     /// Tells apart the sizes of one model.
     pub version: String,
-    /// Computers that it runs on: at least so many GB of RAM and of the graphics card's memory.
+    /// Computers that it runs on: at least so many GB of RAM and of the graphics card's memory. 0: it needs no card.
     pub fits: Vec<(u64, u64)>,
     /// The first one is the one to open. The names of the others go with it.
     pub model: Vec<File>,
@@ -95,6 +95,10 @@ mod tests {
             }
             // The engine finds the second part by the name of the first.
             let count = model.model.len();
+            if count == 1 {
+                assert!(model.model[0].save_as.ends_with(".gguf") && !model.model[0].save_as.contains("-of-"));
+                continue;
+            }
             let stem = model.model[0].save_as.replace("-00001-", "-#-");
             for (at, file) in model.model.iter().enumerate() {
                 assert_eq!(file.save_as, stem.replace("-#-", &format!("-{:05}-", at + 1)));

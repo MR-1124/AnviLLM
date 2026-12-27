@@ -2,6 +2,7 @@
 
 use super::draw::Visible;
 use super::layout::DIFF_INSET;
+use super::page_check::push_seen;
 use super::look::{
     Look, ADDED, BUBBLE, CARD, CARD_BORDER, DONE, FAILED, MUTED, REMOVED, TEXT, WINDOW,
 };
@@ -42,7 +43,7 @@ fn card(x: f32, y: f32, w: f32, h: f32) -> Panel {
 }
 
 /// Pictures are drawn at two thirds, so they stay sharp on a screen at 150 %.
-fn picture_size(picture: &Picture) -> (f32, f32) {
+pub(super) fn picture_size(picture: &Picture) -> (f32, f32) {
     let size = picture.small.size();
     (size.width as f32 / 1.5, size.height as f32 / 1.5)
 }
@@ -162,6 +163,7 @@ impl Block {
             Role::Output | Role::FileText => out.panels.push(card(left, self.y, width, self.height)),
             Role::Diff(lines) => self.push_changes(lines, scene, out),
             Role::Pictures(pictures) => push_pictures(pictures, left + width, self.y, out),
+            Role::Seen(pictures) => push_seen(pictures, left, self.y, out),
             Role::Buttons { for_chat } => self.push_buttons(*for_chat, index, left, out),
             Role::Changed(line) => self.push_changed(line, index, left, out),
             Role::Continue => self.push_continue(index, left, out),
@@ -212,9 +214,13 @@ impl Block {
         };
         let look = Look { size: 11.5, ..Look::of(&self.role) };
         let mut shown = None;
+        // Changed lines before this place in the text.
+        let (mut at, mut counted) = (0, 0);
         for line in layout.lines() {
             // A long line wraps, so one changed line can cover several on screen.
-            let at = self.text[..line.text_range().start].matches('\n').count();
+            let start = line.text_range().start.max(counted);
+            at += self.text[counted..start].matches('\n').count();
+            counted = start;
             let Some(&(change, number)) = changes.get(at) else {
                 continue;
             };

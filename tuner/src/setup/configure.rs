@@ -45,7 +45,8 @@ mod tests {
         let _alone = saved::ONE_AT_A_TIME.lock().unwrap_or_else(|held| held.into_inner());
         let file = options::place().unwrap();
         let list = List::built_in();
-        let (small, large) = (&list.models[0], &list.models[1]);
+        let mut large = list.models.iter().filter(|model| model.settings.is_empty());
+        let (small, large) = (large.next().unwrap(), large.next().unwrap());
         let folder = std::env::temp_dir().join("models");
         let model = |model: &Model| folder.join(&model.model[0].save_as);
 
@@ -73,6 +74,14 @@ mod tests {
         set_up(small, &folder, Some(4)).unwrap();
         let options = Options::read().unwrap();
         assert_eq!((options.text("alias"), options.whole("ctx-size")), (Some("Mine"), Some(16384)), "all back");
+
+        // One that differs from the defaults brings its own settings.
+        let own = &list.models[0];
+        set_up(own, &folder, Some(4)).unwrap();
+        let options = Options::read().unwrap();
+        for (name, value) in &own.settings {
+            assert_eq!(options.get(name), Some(value), "{name}");
+        }
 
         std::fs::remove_file(&file).unwrap();
         std::fs::remove_file(file.with_file_name("anvillm-other-models.json")).unwrap();

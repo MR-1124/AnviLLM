@@ -57,7 +57,7 @@ impl Chat {
         self.runner.new_question();
         self.model.start(&self.messages, Path::new(""), Effort::High);
         let mut seen = Seen { asked: Vec::new(), calls: Vec::new(), text: String::new(), rounds: Vec::new() };
-        for round in 1..=tools::MAX_ROUNDS {
+        for round in 1..=tools::Limit::Standard.rounds().unwrap() {
             let mut message = self.listen(&mut seen.rounds);
             let parsed = tools::parse(&message.source, true);
             message.text = parsed.text;

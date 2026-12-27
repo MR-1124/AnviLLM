@@ -2,14 +2,15 @@
 
 import { OpenMenu } from "menu.slint";
 import { BrainView } from "brain.slint";
-import { Theme, IconButton, WindowButton } from "widgets.slint";
+import { Theme, IconButton } from "widgets.slint";
+import { WindowButtons, WindowButtonsPlace } from "window_buttons.slint";
 
 // Where the buttons are. Windows needs to know, because it moves the window by the rest of the bar.
 export global TopBar {
     out property <length> menu-x: 8px;
     out property <length> sidebar-x: self.menu-x + 34px;
     out property <length> left-buttons: self.sidebar-x + 34px;
-    out property <length> window-buttons: 138px;
+    out property <length> window-buttons: WindowButtonsPlace.width;
     out property <length> right-buttons: self.window-buttons + 46px;
 }
 
@@ -60,21 +61,12 @@ export component TitleBar inherits Rectangle {
         keys: "Ctrl+B";
         clicked => { BrainView.toggle(); }
     }
-    HorizontalLayout {
+    WindowButtons {
         x: parent.width - self.width;
-        width: TopBar.window-buttons;
-        WindowButton { shape: "M 0 5 L 10 5"; clicked => { root.minimize(); } }
-        WindowButton {
-            force-hover: root.maximize-hover;
-            shape: root.is-maximized
-                ? "M 0.5 2.5 L 7.5 2.5 L 7.5 9.5 L 0.5 9.5 Z M 2.5 2.5 L 2.5 0.5 L 9.5 0.5 L 9.5 7.5 L 7.5 7.5"
-                : "M 0.5 0.5 L 9.5 0.5 L 9.5 9.5 L 0.5 9.5 Z";
-            clicked => { root.maximize(); }
-        }
-        WindowButton {
-            danger: true;
-            shape: "M 0 0 L 10 10 M 10 0 L 0 10";
-            clicked => { root.close(); }
-        }
+        is-maximized: root.is-maximized;
+        maximize-hover: root.maximize-hover;
+        minimize => { root.minimize(); }
+        maximize => { root.maximize(); }
+        close => { root.close(); }
     }
 }

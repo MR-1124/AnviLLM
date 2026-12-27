@@ -71,9 +71,11 @@ fn hint(lasting: Lasting) -> &'static str {
     }
 }
 
-/// The user added something from outside, and text in it could try to steer the model.
+/// The user added something from outside, and text in it could try to steer the model. Pictures of
+/// the model's own pages are not from outside.
 pub fn holds_files(messages: &[Message]) -> bool {
-    messages.iter().any(|message| !message.pictures.is_empty() || !message.files.is_empty())
+    let mut added = messages.iter().filter(|message| message.check.is_none());
+    added.any(|message| !message.pictures.is_empty() || !message.files.is_empty())
 }
 
 /// What "Allow for this chat" does for the call that is asked about. `None` when nothing is.

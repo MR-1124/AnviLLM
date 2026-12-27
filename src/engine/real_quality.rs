@@ -90,7 +90,7 @@ fn real_quality() {
         runner.new_question();
         let (begin, mut written, mut steps, mut text) = (Instant::now(), 0, Vec::new(), String::new());
         model.start(&chat, &folder, Effort::High);
-        for _ in 0..tools::MAX_ROUNDS {
+        for _ in 0..tools::Limit::Standard.rounds().unwrap() {
             let mut message = listen(&mut model, &mut written);
             let parsed = tools::parse(&message.source, true);
             message.text = parsed.text;

@@ -43,11 +43,11 @@ impl Starts {
     /// Afterwards the model knows the start text of this setting, and nothing else.
     pub fn go_to(&mut self, loaded: &mut Loaded<'_, '_>, config: &Config, stopped: &dyn Fn() -> bool) -> Result<()> {
         // Without `STRATA_PICTURE_GUESS` a chat with pictures puts the guessing head aside, and the saved text has it.
-        loaded.gpu.text_again()?;
+        loaded.runner.text_again()?;
         let start = self.of(loaded, config)?;
         let file = start::file(config.effort);
         if let Some(file) = file.as_deref().filter(|_| start.on_disk) {
-            if strata::restore(loaded.gpu, &start.tokens, file) {
+            if strata::restore(loaded.runner, &start.tokens, file) {
                 if std::env::var_os("ANVILLM_DEBUG_TIMING").is_some() {
                     eprintln!("[start] back to the start text");
                 }
@@ -71,8 +71,8 @@ impl Starts {
         if prompt.shown.is_some() {
             return Ok(());
         }
-        loaded.gpu.text_again()?;
-        if loaded.gpu.prefix_reuses(&prompt.tokens, prompt.history) {
+        loaded.runner.text_again()?;
+        if loaded.runner.goes_on(prompt) {
             return Ok(());
         }
         self.go_to(loaded, config, stopped)

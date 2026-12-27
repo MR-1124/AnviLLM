@@ -11,8 +11,10 @@ pub use offered::Offered;
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Effort {
-    XHigh,
+    /// Nothing is chosen yet, so it is what the model is meant for (`Offered::usual`). Not a level of its own.
     #[default]
+    Usual,
+    XHigh,
     High,
     Low,
     Off,
@@ -21,11 +23,15 @@ pub enum Effort {
 impl Effort {
     pub const ALL: [Self; 4] = [Self::XHigh, Self::High, Self::Low, Self::Off];
 
+    pub fn is_usual(&self) -> bool {
+        *self == Self::Usual
+    }
+
     /// The name in the window. What the model reads is up to the engine.
     pub fn label(self) -> &'static str {
         match self {
             Self::XHigh => "xhigh",
-            Self::High => "high",
+            Self::Usual | Self::High => "high",
             Self::Low => "low",
             Self::Off => "off",
         }
@@ -34,7 +40,7 @@ impl Effort {
     pub fn explanation(self) -> &'static str {
         match self {
             Self::XHigh => "for the hardest questions",
-            Self::High => "thinks as long as it needs",
+            Self::Usual | Self::High => "thinks as long as it needs",
             Self::Low => "short thoughts",
             Self::Off => "answers at once",
         }

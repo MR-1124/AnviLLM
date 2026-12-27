@@ -34,7 +34,7 @@ fn identity(file: &Path) -> Option<String> {
 }
 
 /// Everything the saved state depends on, the tokens themselves included.
-fn key(config: &Config, start: &[u32], saved: &Path) -> Option<String> {
+fn key(kind: &str, config: &Config, start: &[u32], saved: &Path) -> Option<String> {
     let mut key = format!("program {}\n", identity(&std::env::current_exe().ok()?)?);
     for part in model_files::parts(&config.model) {
         let _ = writeln!(key, "model {} {}", part.display(), identity(&part)?);
@@ -42,7 +42,7 @@ fn key(config: &Config, start: &[u32], saved: &Path) -> Option<String> {
     let loading = (config.context, &config.cache_type_k, &config.cache_type_v, config.chunk, config.drafts);
     let saved_id = identity(saved)?;
     let saved_sum = checksum::of_file(saved)?;
-    let _ = writeln!(key, "{loading:?}\nsaved {saved_id} {saved_sum:016x}\n{start:?}");
+    let _ = writeln!(key, "on the {kind}\n{loading:?}\nsaved {saved_id} {saved_sum:016x}\n{start:?}");
     Some(key)
 }
 
@@ -55,10 +55,11 @@ pub fn get_ready(
     closing: &dyn Fn() -> bool,
 ) -> Result<bool> {
     let about = file.map(|file| file.with_extension("key"));
+    let kind = loaded.runner.kind();
     let debug = std::env::var_os("ANVILLM_DEBUG_TIMING").is_some();
     if let (Some(file), Some(about)) = (file, &about) {
-        let fits = key(config, start, file).is_some_and(|key| std::fs::read_to_string(about).is_ok_and(|old| old == key));
-        if fits && strata::restore(loaded.gpu, start, file) {
+        let fits = key(kind, config, start, file).is_some_and(|key| std::fs::read_to_string(about).is_ok_and(|old| old == key));
+        if fits && strata::restore(loaded.runner, start, file) {
             if debug {
                 eprintln!("[start] restored from the saved file");
             }
@@ -69,13 +70,13 @@ pub fn get_ready(
         }
     }
     let next = loaded.tokenizer.encode(loaded.family.begin())?;
-    let read = strata::read_and_save(loaded.gpu, start, next[0], file, closing);
+    let read = strata::read_and_save(loaded.runner, start, next[0], file, closing);
     if closing() {
         return Ok(false);
     }
     let saved = read?;
     if let (Some(file), Some(about), true) = (file, &about, saved) {
-        if let Some(key) = key(config, start, file) {
+        if let Some(key) = key(kind, config, start, file) {
             // Without it the next start only takes as long as this one.
             let _ = std::fs::write(about, key);
         }
@@ -105,10 +106,10 @@ mod tests {
         std::fs::write(&model, b"model").unwrap();
         std::fs::write(&saved, b"saved state").unwrap();
         let config = Config { model, ..Config::default() };
-        let normal = key(&config, &[1, 2, 3], &saved).unwrap();
-        assert_eq!(key(&config, &[1, 2, 3], &saved), Some(normal.clone()));
-        assert_ne!(key(&config, &[1, 2, 9], &saved), Some(normal));
-        assert!(key(&config, &[1, 2, 3], &folder.join("absent.bin")).is_none());
+        let normal = key("card", &config, &[1, 2, 3], &saved).unwrap();
+        assert_eq!(key("card", &config, &[1, 2, 3], &saved), Some(normal.clone()));
+        assert_ne!(key("card", &config, &[1, 2, 9], &saved), Some(normal));
+        assert!(key("card", &config, &[1, 2, 3], &folder.join("absent.bin")).is_none());
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

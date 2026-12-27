@@ -1,6 +1,6 @@
 //! Guessing the next tokens (MTP).
 
-use super::super::option::Kind::{Choice, Part, Whole};
+use super::super::option::Kind::{Choice, Part, Switch, Whole};
 use super::super::option::{Group, Setting, Used};
 
 pub const GUESSING: Group = Group {
@@ -33,6 +33,15 @@ pub const GUESSING: Group = Group {
             about: "From 0, always guess, to 1.",
             kind: Part(0.0, 1.0),
             default: "0",
+        },
+        Setting {
+            name: "copy-guesses",
+            short: &[],
+            old: None,
+            title: "Guess repeated text",
+            about: "When the answer repeats something from the chat, such as a file with a small change, several words are guessed at once. Each guess is checked by the model. It stops by itself where it isn't faster.",
+            kind: Switch,
+            default: "true",
         },
     ],
 };

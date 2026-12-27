@@ -9,6 +9,8 @@ use std::sync::mpsc::{channel, Receiver};
 use std::time::{Duration, Instant};
 
 use super::place::plain;
+#[cfg(windows)]
+use crate::windows_job::Limits;
 
 /// Kept from the start and from the end of what a program prints.
 const HEAD: usize = 3_000;
@@ -110,7 +112,7 @@ pub fn run(
 struct Family {
     child: Child,
     #[cfg(windows)]
-    job: super::windows_job::Job,
+    job: crate::windows_job::Job,
 }
 
 impl Family {
@@ -118,7 +120,7 @@ impl Family {
     fn start(command: &mut Command) -> Result<Self, String> {
         use std::os::windows::process::CommandExt;
         const NO_WINDOW: u32 = 0x0800_0000;
-        let job = super::windows_job::Job::new().ok_or("Windows can't hold the program together.")?;
+        let job = crate::windows_job::Job::new(Limits::TOOLS).ok_or("Windows can't hold the program together.")?;
         let mut child =
             command.creation_flags(NO_WINDOW).spawn().map_err(|error| error.to_string())?;
         if !job.add(&child) {

@@ -9,6 +9,7 @@ use super::is_picture;
 use crate::cloud::{Chosen, Service};
 use crate::effort::Effort;
 use crate::files::File;
+use crate::page_check::{self, Check};
 use crate::pictures;
 use crate::tidy::Hidden;
 use crate::tools::{Activity, Broken, Call, Line, State, Undo};
@@ -22,7 +23,8 @@ pub const VERSION: u32 = 1;
 #[derive(Default, Serialize, Deserialize)]
 pub struct List {
     pub version: u32,
-    #[serde(default)]
+    /// Not there until the user has chosen.
+    #[serde(default, skip_serializing_if = "Effort::is_usual")]
     pub effort: Effort,
     /// `/rag` is on, and a folder of the user's choice.
     #[serde(default)]
@@ -35,9 +37,15 @@ pub struct List {
     /// Whether the model may open what it has made, by its name in the settings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open_results: Option<String>,
+    /// Pages of the model are opened in a hidden browser.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub check_pages: bool,
     /// Room is made early in long jobs. Missing in older files, where it is on.
     #[serde(default)]
     pub room_early: Option<bool>,
+    /// Rounds of tools before the model pauses, by its name in the settings. An unknown one counts as none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_limit: Option<String>,
     #[serde(default)]
     pub forge: Option<bool>,
     /// Neuron paths in the brain. Missing in older files, where they are on.
@@ -114,6 +122,8 @@ pub struct SavedMessage {
     source: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     tools: Vec<SavedCall>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    check: Option<Check>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     undone: Vec<Told>,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -161,6 +171,7 @@ impl From<&Message> for SavedMessage {
             files: message.files.clone(),
             source: message.source.clone(),
             tools: message.tools.iter().map(SavedCall::from).collect(),
+            check: message.check.clone(),
             undone: message.undone.clone(),
             note: message.note.clone(),
             paused: message.paused,
@@ -209,6 +220,7 @@ impl SavedMessage {
             text: saved.text,
             source: saved.source,
             tools: saved.tools.into_iter().map(Activity::from).collect(),
+            check: saved.check.map(page_check::ended),
             undone: saved.undone,
             draft: None,
             note: saved.note,

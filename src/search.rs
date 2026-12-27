@@ -1,5 +1,6 @@
 //! Search in the titles and texts of all chats, from the field in the sidebar.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use slint::ComponentHandle;
@@ -78,12 +79,12 @@ impl App {
             return None;
         }
         let texts = self.search.texts.lock().ok()?;
-        let text = |id: &str| match &*texts {
-            Texts::Read(all) => all.iter().find(|(chat, _)| chat == id).map(|(_, text)| text.as_str()),
-            _ => None,
+        let texts: HashMap<&str, &str> = match &*texts {
+            Texts::Read(all) => all.iter().map(|(chat, text)| (chat.as_str(), text.as_str())).collect(),
+            _ => HashMap::new(),
         };
         let fits = self.chats.iter().filter(|chat| {
-            fits(wanted, &chat.title.to_lowercase(), text(&chat.id).unwrap_or_default())
+            fits(wanted, &chat.title.to_lowercase(), texts.get(chat.id.as_str()).copied().unwrap_or_default())
         });
         Some(fits.map(|chat| chat.id.clone()).collect())
     }

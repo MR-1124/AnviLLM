@@ -77,7 +77,12 @@ fn connect_chats(to: &Handles) {
     on!(to.on_search, |ui, app, timers, text| search::typed(&ui, &app, &text));
     on!(to.on_search_ready, |ui, app, timers| search::find(&ui, &app));
     on!(to.on_stop, |ui, app, timers| stop_reply(&ui, &app, &timers));
-    on!(to.on_attachments_ready, |ui, app, timers| attaching::collect(&ui, &app));
+    on!(to.on_attachments_ready, |ui, app, timers| {
+        attaching::collect(&ui, &app);
+        if let Some(text) = attaching::held(&ui, &app) {
+            menus::send(&ui, &app, &timers, &text);
+        }
+    });
     on!(to.on_remove_attached, |ui, app, timers, at| attaching::remove(&ui, &app, at as usize));
     on!(to.on_unfold_pasted, |ui, app, timers, at| pasting::unfold(&ui, &app, at as usize));
     on!(to.on_change_folder, |ui, app, timers| projects::change_folder(&ui, &app));
@@ -160,7 +165,7 @@ fn attach_frame(ui: &AppWindow) {
     let weak = ui.as_weak();
     let bar = ui.global::<crate::TopBar>();
     let buttons = crate::frame::Buttons { left: bar.get_left_buttons(), right: bar.get_right_buttons() };
-    crate::frame::attach(handle, buttons, move |event| {
+    crate::frame::attach(handle, buttons, crate::zoom::scale, move |event| {
         // The message can arrive in the middle of a Slint call, so answer from the event loop.
         let _ = weak.upgrade_in_event_loop(move |ui| match event {
             crate::frame::Event::MaximizeHover(hover) => ui.set_maximize_hover(hover),

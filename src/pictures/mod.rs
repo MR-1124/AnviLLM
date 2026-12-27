@@ -7,7 +7,10 @@ use slint::Image;
 use crate::app::App;
 use crate::storage::new_id;
 
+mod blind;
 pub mod clipboard;
+#[cfg(not(windows))]
+mod clipboard_linux;
 mod prepare;
 
 pub use prepare::{fitting, prepare, small_image, Prepared, Source};

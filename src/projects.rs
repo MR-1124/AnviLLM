@@ -76,8 +76,9 @@ pub fn show_folder(ui: &AppWindow, app: &Shared) {
 
 /// Ask for a folder and make a project of it.
 pub fn new_project(ui: &AppWindow, app: &Shared, timers: &std::rc::Rc<Timers>) {
-    let (app, timers) = (app.clone(), timers.clone());
-    choose_folder(ui, move |ui, folder| {
+    let (own, timers) = (app.clone(), timers.clone());
+    choose_folder(ui, app, move |ui, folder| {
+        let app = own;
         let project = {
             let app = &mut *app.borrow_mut();
             // One folder is one project, or two chats could disagree about its files.
@@ -105,8 +106,9 @@ pub fn change_folder(ui: &AppWindow, app: &Shared) {
     let Some(project) = app.borrow().chats[app.borrow().current].project else {
         return;
     };
-    let app = app.clone();
-    choose_folder(ui, move |ui, folder| {
+    let own = app.clone();
+    choose_folder(ui, app, move |ui, folder| {
+        let app = own;
         // A tool may be waiting for permission to use the old one.
         if app.borrow().busy {
             menus::say(ui, &app, "Stop the reply first, then change the folder");
@@ -178,12 +180,12 @@ fn last_name(folder: &Path) -> String {
     name.to_string_lossy().into_owned()
 }
 
-pub fn choose_folder(ui: &AppWindow, chosen: impl FnOnce(&AppWindow, PathBuf) + 'static) {
+pub fn choose_folder(ui: &AppWindow, app: &Shared, chosen: impl FnOnce(&AppWindow, PathBuf) + 'static) {
     if ui.get_choosing_folder() {
         return;
     }
     ui.set_choosing_folder(true);
-    let answer = dialogs::folder(ui);
+    let answer = dialogs::folder(ui, app);
     let weak = ui.as_weak();
     let _ = slint::spawn_local(async move {
         let folder = answer.await;

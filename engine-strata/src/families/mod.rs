@@ -6,6 +6,7 @@
 
 #[cfg(test)]
 mod made_up;
+pub mod qwen35;
 pub mod qwen4;
 #[cfg(test)]
 mod tests;
@@ -18,7 +19,7 @@ use crate::prompt::Turn;
 use crate::untrusted::Harmless;
 use crate::ThinkEffort;
 
-const ALL: &[&dyn Family] = &[&qwen4::Qwen4];
+const ALL: &[&dyn Family] = &[&qwen4::Qwen4, &qwen35::Qwen35];
 
 /// What a model file says about itself.
 pub struct About<'a> {
@@ -93,6 +94,12 @@ pub fn of(file: &Gguf) -> Result<&'static dyn Family> {
     let text = |name: &str| file.meta.get(name).and_then(|value| value.as_str());
     let architecture = text("general.architecture").unwrap_or("unknown");
     find(&About { architecture, template: text("tokenizer.chat_template") })
+}
+
+/// The template of a model that only thinks when it is told to asks for exactly that.
+pub fn thinks_unasked(file: &Gguf) -> bool {
+    let template = file.meta.get("tokenizer.chat_template").and_then(|value| value.as_str());
+    !template.is_some_and(|text| text.contains("enable_thinking is true"))
 }
 
 fn find(about: &About) -> Result<&'static dyn Family> {

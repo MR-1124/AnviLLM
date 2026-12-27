@@ -6,20 +6,34 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
-use super::{file, Values};
+use super::{beside_model, file, Values};
 
 const NAME: &str = "anvillm-other-models.json";
 
 /// These are about the computer, so a model that is new here starts with them.
 const COMPUTER: [&str; 2] = ["threads", "threads-batch"];
 
-/// One file, however its path is written.
-fn key(model: &str) -> String {
-    model.trim().replace('\\', "/").to_lowercase()
+/// One file, however its path is written: a path in the settings may start in the folder of `beside`.
+fn key(model: &str, beside: &Path) -> String {
+    let slashes = |text: &str| text.trim().replace('\\', "/").to_lowercase();
+    let mut path = slashes(model);
+    if !path.starts_with('/') && path.as_bytes().get(1) != Some(&b':') {
+        path = format!("{}/{path}", slashes(&beside.with_file_name("").to_string_lossy()));
+    }
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => _ = parts.pop(),
+            part => parts.push(part),
+        }
+    }
+    let root = if path.starts_with('/') { "/" } else { "" };
+    format!("{root}{}", parts.join("/"))
 }
 
-fn model(values: &Values) -> Option<String> {
-    values.get("model").and_then(Value::as_str).map(key)
+fn model(values: &Values, beside: &Path) -> Option<String> {
+    values.get("model").and_then(Value::as_str).map(|model| key(model, beside))
 }
 
 fn read(place: &Path) -> Result<Map<String, Value>, String> {
@@ -31,31 +45,48 @@ fn read(place: &Path) -> Result<Map<String, Value>, String> {
     serde_json::from_str(&text).map_err(|error| format!("could not be saved: mistake in {}: {error}", place.display()))
 }
 
+/// A model that is new here gets the file for pictures that lies beside it.
+fn with_eyes(mut values: Values, beside: &Path) -> Values {
+    let model = values.get("model").and_then(Value::as_str).map(|model| beside.with_file_name("").join(model));
+    if !values.contains_key("mmproj") {
+        if let Some(file) = model.and_then(|model| beside_model::file_for_pictures(&model)) {
+            values.insert("mmproj", file.to_string_lossy().into());
+        }
+    }
+    values
+}
+
 /// The settings to go on with when the model in `new` takes the place of the one in `old`, or when there
 /// is none any more. Those of `old` are written down first, so nothing is lost if the program ends in
 /// between.
 pub fn change(old: &Values, new: &Values, beside: &Path) -> Result<Values, String> {
-    let (before, after) = (model(old), model(new));
+    let (before, after) = (model(old, beside), model(new, beside));
     if before == after {
         return Ok(new.clone());
     }
     let place = beside.with_file_name(NAME);
     let mut others = read(&place)?;
-    let known = after.and_then(|after| others.get(&after)).map(|values| file::understand(&values.to_string())).transpose();
+    let known = after.and_then(|after| others.iter().find(|(name, _)| key(name, beside) == after));
+    let known = known.map(|(_, values)| file::understand(&values.to_string())).transpose();
     let known = known.map_err(|error| format!("could not be saved: mistake in {}: {error}", place.display()))?;
     let Some(before) = before else {
         // What was set before there was a model is for the first one, unless that has its own.
-        let mut values = known.unwrap_or_else(|| new.clone());
+        let mut values = known.unwrap_or_else(|| with_eyes(new.clone(), beside));
         values.insert("model", new["model"].clone());
         return Ok(values);
     };
     let computer = || old.iter().filter(|(name, _)| COMPUTER.contains(name)).map(|(&name, value)| (name, value.clone())).collect();
+    let is_new = known.is_none();
     let mut values: Values = known.unwrap_or_else(computer);
     if let Some(model) = new.get("model") {
         values.insert("model", model.clone());
     }
+    if is_new {
+        values = with_eyes(values, beside);
+    }
 
     let old = old.iter().map(|(&name, value)| (name.to_owned(), value.clone())).collect();
+    others.retain(|name, _| key(name, beside) != before);
     others.insert(before, Value::Object(old));
     let text = serde_json::to_string_pretty(&others).map_err(|error| error.to_string())?;
     file::replace(&place, &(text + "\n"))?;
@@ -65,6 +96,42 @@ pub fn change(old: &Values, new: &Values, beside: &Path) -> Result<Values, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The file dialog always gives the whole path, and the settings file may have a short one.
+    #[test]
+    fn another_way_to_write_the_path_is_the_same_model() {
+        let beside = std::env::temp_dir().join("anvillm-same-model").join("anvillm-model.json");
+        let old = file::understand(r#"{"model": "models\\Qwen.gguf", "mmproj": "eyes.gguf", "temp": 0.3}"#).unwrap();
+        let whole = beside.with_file_name("models").join("Qwen.gguf").to_string_lossy().into_owned();
+        for path in [whole.clone(), "./models/qwen.gguf".to_owned(), "x/../models/Qwen.gguf".to_owned()] {
+            let mut new = old.clone();
+            new.insert("model", path.as_str().into());
+            assert_eq!(change(&old, &new, &beside).unwrap(), new, "{path}");
+        }
+        assert_eq!(key(&key(&whole, &beside), &beside), key(&whole, &beside), "a key stays the same");
+    }
+
+    #[test]
+    fn a_new_model_gets_its_file_for_pictures() {
+        let folder = std::env::temp_dir().join(format!("anvillm-eyes-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        for name in ["Qwen4-35B-Q4_K_M.gguf", "Qwen4-35B-Q6_K.gguf", "mmproj-BF16.gguf"] {
+            std::fs::write(folder.join(name), "").unwrap();
+        }
+        let path = |name: &str| Value::from(folder.join(name).to_string_lossy());
+        let beside = folder.join("anvillm-model.json");
+        let choose = |old: &Values, name: &str| change(old, &Values::from([("model", path(name))]), &beside).unwrap();
+        let first = choose(&Values::new(), "Qwen4-35B-Q4_K_M.gguf");
+        assert_eq!(first["mmproj"], path("mmproj-BF16.gguf"));
+        let second = choose(&first, "Qwen4-35B-Q6_K.gguf");
+        assert_eq!(second["mmproj"], path("mmproj-BF16.gguf"));
+        // Who has taken it out doesn't get it back.
+        let mut without = second.clone();
+        without.remove("mmproj");
+        let first = choose(&without, "Qwen4-35B-Q4_K_M.gguf");
+        assert!(!choose(&first, "Qwen4-35B-Q6_K.gguf").contains_key("mmproj"));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 
     #[test]
     fn each_model_gets_its_own_settings_back() {

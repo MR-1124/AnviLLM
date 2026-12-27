@@ -1,5 +1,5 @@
 //! One question to a server, answered piece by piece. On Windows its own HTTPS does the work, so
-//! the program needs no library for it, and certificates and proxies are those of the system.
+//! the program needs no library for it. Everywhere certificates and proxies are those of the system.
 
 use std::sync::mpsc::{sync_channel, Receiver};
 use std::sync::{Arc, Mutex};
@@ -8,6 +8,8 @@ use super::address::Address;
 
 #[cfg(not(windows))]
 mod plain;
+#[cfg(not(windows))]
+mod secure;
 #[cfg(windows)]
 mod windows;
 
@@ -38,8 +40,6 @@ pub enum Piece {
 
 /// Why there was no answer at all, or not all of it.
 #[derive(Clone, Copy, PartialEq, Debug)]
-// Without Windows, only a server on this computer can be reached.
-#[cfg_attr(not(windows), allow(dead_code))]
 pub enum Failure {
     /// The name of the server can't be looked up, which mostly means no internet.
     Offline,
@@ -48,6 +48,8 @@ pub enum Failure {
     /// The other side could not prove who it is.
     NotSafe,
     Broken,
+    /// With the number that Windows gave.
+    #[cfg_attr(not(windows), allow(dead_code))]
     Other(u32),
 }
 

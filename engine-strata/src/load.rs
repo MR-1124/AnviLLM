@@ -2,29 +2,35 @@
 //! stays on this function's stack, on one thread, until the caller is done.
 
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use anyhow::{ensure, Context, Result};
+use anyhow::{ensure, Result};
+use rusting_strata::copy_guess::CopyGuesses;
 use rusting_strata::gguf::{Gguf, MoeOptions};
-use rusting_strata::gpu_model::{gpu_weight_types, GpuModel};
 use rusting_strata::model::Model;
 use rusting_strata::tokenizer::Tokenizer;
-use rusting_strata::{backend, cpu_worker, host_attn};
+use rusting_strata::{cpu_worker, cuda, host_attn};
 
 use crate::families::{self, Family};
-use crate::free_vram::free_vram_mib;
+use crate::load_card::{self, Before};
 use crate::loading::{self, Step};
-use crate::room::load_with_room;
-use crate::{card_code, measured, Config};
+use crate::runner::{on_processor, Processor, Runner};
+use crate::{card_code, Config};
 
 /// What a loaded model is made of.
 pub struct Loaded<'l, 'm> {
-    pub gpu: &'l mut GpuModel<'m>,
+    pub runner: &'l mut (dyn Runner + 'm),
     pub tokenizer: &'l Tokenizer,
     /// How to talk to it.
     pub family: &'static dyn Family,
+    /// Whether its maker lets it think when nobody has said a word about it. Small models often don't.
+    pub thinks_unasked: bool,
     /// Its layers, and the experts in each.
     pub shape: (usize, usize),
+    /// Guesses copied from the chat, when they are switched on. Not on the processor.
+    pub copies: Option<CopyGuesses>,
+    /// Numbers for each token, which a file for pictures has to give as well.
+    pub width: usize,
 }
 
 /// Only the model's step for a word and its guess is recorded as a CUDA graph. That is nearly all of
@@ -39,7 +45,7 @@ const QUIET: [(&str, &str); 2] = [("STRATA_QUIET_WAIT", "1"), ("STRATA_CUDA_WAIT
 
 /// Experts are swapped after every step (a word and its guess) instead of every 8 tokens, but only for
 /// clearly more needed ones: they are on the card sooner, with little more copying.
-const SWAP_EVERY: usize = 2;
+pub(crate) const SWAP_EVERY: usize = 2;
 const SWAP_RULE: &str = "0.95 2 3";
 
 /// RustingStrata reads these from the environment while it loads. Call it once, before anything
@@ -52,6 +58,10 @@ fn prepare(config: &Config) {
     // Guessing ahead in chats with pictures (`gpu_model/picture_guess.rs`). 0 to compare with how it was.
     if std::env::var_os("STRATA_PICTURE_GUESS").is_none() {
         std::env::set_var("STRATA_PICTURE_GUESS", "1");
+    }
+    // More threads that copy to the card gave 0.3 % prefill, so one does it. Unless one compares.
+    if std::env::var_os("STRATA_COPY_THREADS").is_none() {
+        std::env::set_var("STRATA_COPY_THREADS", "1");
     }
     for (name, value) in QUIET {
         std::env::set_var(name, value);
@@ -127,72 +137,29 @@ pub fn with_model_watched<T>(
     let mut file = open_gguf(&config.model)?;
     let file_time = begin.elapsed();
     let family = families::of(&file)?;
+    let thinks_unasked = families::thinks_unasked(&file);
     let tokenizer = Tokenizer::from_gguf(&file)?;
     // The tokenizer holds what it needs; the merge and type tables are not read again.
     file.forget_tokenizer_extras();
+    let processor = on_processor(config, || cuda::usable::usable(0));
     let started = Instant::now();
-    let model = Model::load(&file)?;
-    let shape = (model.cfg.n_layer, model.cfg.n_expert);
+    let model = Model::load_with_matvec(&file, None, &[], processor)?;
+    let (shape, width) = ((model.cfg.n_layer, model.cfg.n_expert), model.cfg.n_embd);
     let model_time = started.elapsed();
-    let free_before = free_vram_mib();
-    let mut cuda_before: Option<usize> = None;
-    let (mut open_time, mut gpu_time) = (Duration::ZERO, Duration::ZERO);
-    let watching = loading::tell(watch);
-    let (mut gpu, room) = load_with_room(config.expert_mib, measured::rest(config), free_before, |careful| {
-        let started = Instant::now();
-        let cards = backend::open_all(Some("cuda"), &[0])?;
-        cuda_before = cards.first().and_then(|card| card.mem_info().ok()).map(|(free, _)| free >> 20);
-        for card in &cards {
-            card.preflight(&gpu_weight_types(&file), false)?;
+    let _watching = loading::tell(watch);
+    if processor {
+        let mut runner = Processor::new(&model);
+        if debug {
+            eprintln!("[load] on the processor, file {:.2} s, model {:.2} s", file_time.as_secs_f64(), model_time.as_secs_f64());
         }
-        open_time = started.elapsed();
-        // Would refuse everything that comes after the experts, when they fill the card on purpose.
-        backend::set_margin_floor(careful);
-        let free = [config.free_vram_mib << 20];
-        let started = Instant::now();
-        let loaded = GpuModel::load_split_from(
-            &model, cards, config.context, config.chunk, &free, None, config.drafts, 1, None, 0,
-        )
-        .context("the model did not fit on the graphics card");
-        gpu_time = started.elapsed();
-        loaded
-    })?;
-    drop(watching);
-    if debug {
-        let free_after = free_vram_mib();
-        let (built, stash, parked) = gpu.host_memory();
-        eprintln!(
-            "[mem] built {:.1} MiB, system-prompt stash {:.1} MiB, parked {:.1} MiB; \
-             GGUF metadata strings about {:.1} MiB",
-            built as f64 / 1048576.0, stash as f64 / 1048576.0, parked as f64 / 1048576.0,
-            meta_strings_bytes(&file) as f64 / 1048576.0,
-        );
-        eprintln!(
-            "[load] file {:.2} s, model {:.2} s, cards {:.2} s, gpu {:.2} s, total {:.2} s",
-            file_time.as_secs_f64(), model_time.as_secs_f64(), open_time.as_secs_f64(),
-            gpu_time.as_secs_f64(), begin.elapsed().as_secs_f64(),
-        );
-        eprintln!(
-            "[room] free before {free_before:?} MiB (nvidia-smi), cuda heap free before {cuda_before:?} MiB, \
-             first {:?} MiB, used {:?} MiB, fixed {}, tries {}, free after {free_after:?} MiB",
-            room.first, room.used, config.expert_mib.is_some(), room.tries,
-        );
+        drop(awake);
+        return work(Loaded { runner: &mut runner, tokenizer: &tokenizer, family, thinks_unasked, shape, copies: None, width });
     }
-    gpu.short = 32;
-    gpu.cache_ram = config.kept_chats_mib << 20;
-    // No host copy of the system-prompt stash (64 MiB): the start file restores it when a prompt
-    // cannot continue the state in the card.
-    gpu.host_stash_off = true;
-    // Quick swaps, and the last answer's hot experts are kept while a
-    // prompt is read. Best after long texts and for several tools in a row.
-    gpu.adapt_every = SWAP_EVERY;
-    gpu.adapt_swaps = 64;
-    gpu.keep_decode_set = true;
-    drop(awake);
-    let result = work(Loaded { gpu: &mut gpu, tokenizer: &tokenizer, family, shape });
-    // The experts that were used most are on the card from the next start on. It holds counts, no text.
-    if let Some(cache) = &gpu.cache {
-        let _ = cache.save_profile();
-    }
+    let before = Before { begin, file: file_time, model: model_time, names: meta_strings_bytes(&file) };
+    let mut runner = load_card::load(config, &file, &model, before)?;
+    drop((_watching, awake));
+    let copies = config.copy_guesses.then(|| CopyGuesses::new(tokenizer.eos_ids(), model.cfg.n_vocab));
+    let result = work(Loaded { runner: &mut runner, tokenizer: &tokenizer, family, thinks_unasked, shape, copies, width });
+    runner.finish();
     result
 }

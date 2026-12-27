@@ -29,7 +29,7 @@ impl Mode {
         match self {
             Self::Default => "Default",
             Self::Auto => "Auto",
-            Self::Yolo => "Yolo",
+            Self::Yolo => "YOLO",
         }
     }
 
@@ -49,7 +49,7 @@ impl Mode {
 pub struct Approvals {
     pub mode: Mode,
     /// The chat holds something from outside, such as a file. Text in it could try to
-    /// steer the model, so only Yolo runs tools without asking.
+    /// steer the model, so only YOLO runs tools without asking.
     pub untrusted: bool,
     allowed: HashSet<String>,
 }
@@ -67,7 +67,7 @@ impl Approvals {
         }
     }
 
-    /// The setting decides, not the mode. What could run is asked about even in Yolo.
+    /// The setting decides, not the mode. What could run is asked about even in YOLO.
     fn may_open(&self, call: &Call, opening: Opening) -> bool {
         match remember_as(call) {
             None => false,
@@ -110,7 +110,7 @@ pub fn lasting(call: &Call, untrusted: bool) -> Lasting {
 }
 
 /// Under which name a permission is remembered: one for all reading. `None` for calls that must be looked at every
-/// time: changes to files, cargo, which can run any code in the project, and opening what could run.
+/// time: changes to files, cargo and rustc, which can run any code in the project, and opening what could run.
 fn remember_as(call: &Call) -> Option<String> {
     if call.tool.changes_files {
         return None;
@@ -125,7 +125,8 @@ fn remember_as(call: &Call) -> Option<String> {
         return Some(call.tool.name.to_owned());
     }
     let program = program(call)?;
-    (program != "cargo").then(|| format!("{RUN_COMMAND} {program}"))
+    // Two calls of rustc are enough to run code: one builds a macro, the next one uses it.
+    (!["cargo", "rustc"].contains(&program.as_str())).then(|| format!("{RUN_COMMAND} {program}"))
 }
 
 /// Calls that Auto still asks about.

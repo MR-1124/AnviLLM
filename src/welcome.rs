@@ -18,7 +18,7 @@ it and sets everything up.
 - Add a project with the plus beside *Projects*, and ask about the files in its folder. Chats \
 without a project have a sandbox folder of their own.
 - Before a tool changes a file, you see the change and decide. `Shift+Tab` switches between \
-Default, Auto and Yolo.
+Default, Auto and YOLO.
 - Type `/` for all commands. The plus beside the message box adds pictures and text files.
 - Press `Ctrl+B` and send a message to watch the experts at work.
 

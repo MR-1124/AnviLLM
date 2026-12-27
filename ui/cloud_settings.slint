@@ -11,8 +11,10 @@ export global CloudSettings {
     in property <bool> known;
     in-out property <string> address;
     in-out property <string> key;
-    // A key for this address is in Windows' store already.
+    // A key for this address was saved already.
     in property <bool> has-key;
+    // Who keeps the key: Windows, or a keyring on Linux. Empty: nobody, and it is gone when the window closes.
+    in property <string> key-keeper;
     in-out property <string> model;
     in property <[FoundModel]> found;
     in-out property <bool> pictures;
@@ -66,7 +68,9 @@ export component CloudSettingsLayer inherits Dialog {
                 secret: true;
                 horizontal-stretch: 1;
                 text <=> CloudSettings.key;
-                hint: CloudSettings.has-key ? "Saved in Windows. Type a new one to change it" : "Kept in Windows' own store for passwords";
+                hint: CloudSettings.key-keeper == "" ? "No keyring here: kept until AnviLLM closes"
+                    : CloudSettings.has-key ? "Saved in " + CloudSettings.key-keeper + ". Type a new one to change it"
+                    : CloudSettings.key-keeper == "Windows" ? "Kept in Windows' own store for passwords" : "Kept in the keyring of your desktop";
             }
             VerticalLayout {
                 alignment: center;
