@@ -29,6 +29,7 @@ It started as a small terminal app I built for myself so I could work on project
 * **Three permission modes:** **Default** asks before every tool call. **Auto** asks before commands, checks, and edits to build files. **YOLO** also runs commands without asking, and only asks before opening a program or script
 * Set how many rounds of tools the model may use for one question before it pauses: 16, 50, 100, or no limit
 * **Page check:** After making a web page, the model opens it in a hidden browser without internet, sees errors and how the page looks, and can fix it. Off by default, 130 MB to download *(Windows only)*
+* **PDF and Word files:** Reads and searches the text of `.pdf`, `.docx`, and `.docm` files, in the folder or added to a chat
 
 ### Chats
 * Organize chats into projects, each with its own working folder and custom instructions
@@ -36,7 +37,8 @@ It started as a small terminal app I built for myself so I could work on project
 * Edit a prompt, regenerate the last answer, or reply to a specific part of a message
 * Type your next message while the AI is still generating its response
 * Automatically frees up context space when a chat gets long, and shows you what the model can no longer see
-* Use your own notes and past chats as context with `/rag` *(local model only)*
+* Use your own notes (text, PDF, and Word files) and past chats as context with `/rag` *(local model only)*
+* Save a chat as a Markdown file. Paths in it don't show your user name
 
 ### Responses
 * **Four reasoning levels:** Extra high, High, Low, and Off. You can expand and read the model's thought process
@@ -53,6 +55,11 @@ It started as a small terminal app I built for myself so I could work on project
 * Sends a desktop notification when a long response finishes or a tool is waiting for approval
 
 ### Make it yours
+* **Skills:** Folders with instructions for one kind of work, in the [Agent Skills](https://agentskills.io/specification) format (`SKILL.md`). One for 3D pages with three.js is included. Scripts in a skill are not run. Off by default
+* **MCP servers:** Give the model tools from other programs on your PC, such as Playwright, Blender, or Godot. A server runs with your own rights, so only add programs you trust. Off by default
+* **Power mode:** **eco** takes short breaks while the model works, so the GPU and CPU are busy less of the time. Answers take longer *(local model only)*
+* **PLE file:** Use a lookup table (PLE or n-gram table) that is already on your PC, for example from Strata, in another folder or with another name *(local model only)*
+* **Check for updates:** Asks GitHub for the newest version, only when you press the button. It downloads nothing
 * Configure model settings in the UI, via startup flags, or in a config file. Each model remembers its own settings *(local model only)*
 * **Auto tune (beta), get a model:** Suggests a model that fits your PC, also one without a graphics card, downloads it from Hugging Face, and sets it up. You can stop the download and go on later *(local model only)*
 * **Guesses repeated text:** Writes a file again faster when it is already in the chat: decode 61 instead of 51 tokens per second on the test laptop *(Qwen4 on the graphics card only)*
@@ -75,13 +82,13 @@ https://github.com/user-attachments/assets/24c147bc-7f8e-4d5e-abd1-76f3fa35d4ee
 
 ## What it can't do yet
 
-* **Browse the web:** The model can't search or open websites
-* **Run other programs as commands:** Only `cargo`, `rustc`, `gcc`, `clang`, `cc`, and `cl` work, so no Python, Node.js, Godot, or shell commands
-* **Read PDF or Word files:** It reads text files and pictures (PNG, JPEG, WebP, BMP)
+* **Browse the web by itself:** The model can't search or open websites, unless you add an MCP server that does
+* **Run other programs as commands:** Only `cargo`, `rustc`, `gcc`, `clang`, `cc`, and `cl` work, so no Python, Node.js, Godot, or shell commands. An MCP server can add tools for other programs
+* **See pictures inside PDF or Word files:** It reads only their text, so a scanned PDF without text doesn't work
 * **Use AMD or Intel graphics cards:** The built-in engine needs an NVIDIA card for Qwen4. The small Qwen3.5 models also run on the processor
 * **Run any model you like:** The built-in engine is made for Qwen4 35B-A3B, Qwen3.5 2B, and Qwen3.5 4B. Other models need a cloud service or another local engine
 * **Run on macOS:** There are only versions for Windows and Linux
-* **Update itself:** New versions are downloaded from the Releases page
+* **Update itself:** It can check for a new version, but you download it from the Releases page
 * **Page check on Linux:** On Linux, the model can't open the web pages it makes to look for errors (the page check). That works on Windows only
 
 ---
@@ -111,7 +118,7 @@ Benchmarked on a laptop with 16 GB of RAM and a 27 GB model (Qwen4 35B-A3B, Here
 ## System requirements
 
 * **OS:** Windows 11, 64-bit, or Linux with glibc 2.39 or newer (test version, tried on Debian 13 and Ubuntu 24.04)
-* **GPU:** NVIDIA GTX 16 or RTX 20 series or newer, with 6 GB of VRAM or more. GTX 10 cards (GTX 1060 6 GB and up) are included since 0.41.0 but have not been tested yet. Needs official NVIDIA drivers *(NVIDIA only for now, tested cards are listed below)*
+* **GPU:** NVIDIA GTX 16 or RTX 20 series or newer, with 6 GB of VRAM or more. GTX 10 cards (GTX 1060 6 GB and up) work since 0.41.0, users with a GTX 1080 and a GTX 1060 report. Needs official NVIDIA drivers *(NVIDIA only for now, tested cards are listed below)*
 * **Without a card like that:** The small model Qwen3.5 2B runs on the processor with 8 GB of RAM. Qwen3.5 4B needs 8 GB of RAM and an NVIDIA card with 4 GB of VRAM
 * **Memory & storage:** For Qwen4, 16 GB of system RAM and an SSD with enough free space for the model (27 to 53 GB, see the table below)
 * **CPU:** A processor with AVX2 support (such as AMD Ryzen, or Intel Core 4th Gen and newer)
@@ -119,7 +126,7 @@ Benchmarked on a laptop with 16 GB of RAM and a 27 GB model (Qwen4 35B-A3B, Here
 
 To check your hardware, press `Ctrl+Shift+Esc` and open the **Performance** tab: **Memory** shows your RAM, and **GPU** shows your graphics card and dedicated GPU memory (VRAM).
 
-*AnviLLM has run on a GTX 1660 Ti, an RTX 4050 Laptop and an RTX 5070 so far, each with 16 GB of RAM, and on an RTX 5070 Laptop (8 GB of VRAM) with 48 GB of RAM. If it doesn't work on your PC, please open an issue.*
+*AnviLLM has run on a GTX 1660 Ti, an RTX 4050 Laptop and an RTX 5070 so far, each with 16 GB of RAM, and on an RTX 5070 Laptop (8 GB of VRAM) with 48 GB of RAM. Users report that it also works on a GTX 1080 and a GTX 1060. If it doesn't work on your PC, please open an issue.*
 
 ---
 
@@ -152,7 +159,7 @@ AnviLLM's built-in engine supports [**Qwen4 35B-A3B**](https://huggingface.co/Qw
 
 ## Download the model
 
-**AnviLLM can do this for you.** [Install](#install) it, start it, and click **Auto tune** at the lower left. It suggests a model for your PC, downloads it and sets it up. *(This download has been tried on one PC so far.)* You can skip the rest of this section and the Quick start then.
+**AnviLLM can do this for you.** [Install](#install) it, start it, and click **Auto tune** at the bottom left. It suggests a model for your PC, downloads it and sets it up. *(This download has been tried on one PC so far.)* You can skip the rest of this section and the Quick start then.
 
 **To do it yourself:**
 
@@ -188,7 +195,7 @@ Your folder should now contain:
 
 ## Install
 
-1. Download the installer, `AnviLLM-0.42.0.msi` (83.0 MB), from the [Releases page](https://github.com/r00tw00t/AnviLLM/releases).
+1. Download the installer, `AnviLLM-0.44.0.msi` (83.8 MB), from the [Releases page](https://github.com/r00tw00t/AnviLLM/releases).
 2. Double-click it. The installer isn't code-signed, so Windows may show a warning. In a blue SmartScreen window, click **More info**, then **Run anyway**.
 3. The first page shows the folder AnviLLM goes into, normally `%LOCALAPPDATA%\Programs\AnviLLM`. Click **Change...** for another folder or drive, or leave it as it is. Take away the tick at **Put an icon on the desktop** if you don't want one. Then click **Install**. AnviLLM is installed for your Windows account only and needs no administrator rights, so folders such as `C:\Program Files` don't work.
 4. The last page says **AnviLLM is installed**. Click **Finish**, and AnviLLM opens.
@@ -198,11 +205,11 @@ To update, close AnviLLM and run the newer installer. It keeps the folder, your 
 
 To remove it, open **Uninstall AnviLLM** in the Start menu. You choose whether chats, settings and models downloaded by Auto tune are deleted too. Removing it under **Settings > Apps > Installed apps** in Windows deletes only the program. *(The uninstaller hasn't been tried on Windows yet.)*
 
-**Linux (test version):** On Debian 13 or Ubuntu 24.04, download `anvillm_0.42.0_amd64.deb` from the [Releases page](https://github.com/r00tw00t/AnviLLM/releases) and open it with a double-click, or run `sudo apt install ./anvillm_0.42.0_amd64.deb`. On other systems with glibc 2.39 or newer, unpack `anvillm-0.42.0-linux-x64.tar.xz` and run `./install.sh`. [linux/README.md](linux/README.md) has the details. *(Not tried with a real graphics card yet.)*
+**Linux (test version):** On Debian 13 or Ubuntu 24.04, download `anvillm_0.44.0_amd64.deb` from the [Releases page](https://github.com/r00tw00t/AnviLLM/releases) and open it with a double-click, or run `sudo apt install ./anvillm_0.44.0_amd64.deb`. On other systems with glibc 2.39 or newer, unpack `anvillm-0.44.0-linux-x64.tar.xz` and run `./install.sh`. [linux/README.md](linux/README.md) has the details. *(Not tried with a real graphics card yet.)*
 
 The installer contains the program without a model. You download the model separately, see [Download the model](#download-the-model).
 
-SHA-256 of the installer: `916d99a6ed32e026e641e83ed1a1f042d4dc70a4226b253d63d3f57714a6982f`
+SHA-256 of the installer: `2ccd7bcb34d984292da5f2776dfa11d190895ed4b2cf63429a5c49cf90834dd9`
 
 You can also build AnviLLM yourself, see [docs/CODE.md](docs/CODE.md#build-it).
 
@@ -226,18 +233,18 @@ Two files belong to the model. Pick the one with `00001` in its name:
 | :--- | :--- |
 | `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf` | ✅ **Choose this one** |
 | `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf` | ❌ Not this one. AnviLLM finds it by itself |
-| `mmproj-BF16.gguf` | Only for **File for pictures**, if you want AnviLLM to read images |
+| `mmproj-BF16.gguf` | Only for **Vision file (mmproj)**, if you want AnviLLM to read images |
 
-**Load it.** Check that the name ends in `-00001-of-00002.gguf` (5), then click **Load it again** at the bottom (6).
+**Load it.** Check that the name ends in `-00001-of-00002.gguf` (5), then click **Reload model** at the bottom (6).
 
-<img src="docs/pictures/start-3-load.png" width="760" alt="The same page with the chosen file, and the button Load it again marked at the bottom">
+<img src="docs/pictures/start-3-load.png" width="760" alt="The same page with the chosen file, and the button Reload model marked at the bottom">
 
 > **The first start.** The installer brings the engine's code for GTX 10, GTX 16 and RTX 20, 30, 40 and 50 cards, so nothing has to be prepared. If the window shows "First start" with a running time, it is making that code for your card. This takes about 5 minutes and happens only once. Leave the window open.
 
 **Write something.** Press `Esc` to close the settings, type a message in the box at the bottom, and press `Enter`. You can write while the model loads, and your message waits for it.
 
 **If it doesn't work:**
-* **"split model; open its first shard"**: the file with `00002` was chosen. Choose the one with `00001`, and click **Load it again**.
+* **"split model; open its first shard"**: the file with `00002` was chosen. Choose the one with `00001`, and click **Reload model**.
 * **"No model is chosen yet"**: choose the model file as described above.
 * **Any other message while loading**: check that both files are in the same folder, and that their names differ only by the `00001` / `00002` number.
 

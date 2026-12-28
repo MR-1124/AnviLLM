@@ -370,6 +370,8 @@ own, and the settings say about how many tokens the tools take in every chat.
   YOLO doesn't ask.
 - What a server answers can come from anywhere. After the first answer, Default and Auto ask before every tool in that
   chat, as in a chat with an added file.
+- Name the server in your question, such as "use the echo tool from the everything server". Without the name, the model
+  may not find the tool.
 - A server starts with the first call that needs it, and stays until AnviLLM closes or it is switched off. Programs it has
   started, such as Godot's editor, end with it.
 - A call may take 10 minutes, and Stop ends the waiting. A long answer is shortened to its first 10,000 and last 5,000
