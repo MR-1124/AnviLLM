@@ -65,6 +65,13 @@ fn a_form_field_and_a_drawing_in_a_drawing_are_read() {
 }
 
 #[test]
+fn a_timeout_without_text_is_named() {
+    assert!(no_text(false, true).contains("took too long"));
+    assert!(no_text(true, false).contains("too deeply nested"));
+    assert!(no_text(false, false).contains("only pictures of pages"));
+}
+
+#[test]
 fn a_file_without_readable_text_says_why() {
     let scanned = read(file(&["0 0 600 800 re f"], "", &[])).unwrap_err();
     assert!(scanned.contains("only pictures of pages"), "{scanned}");
