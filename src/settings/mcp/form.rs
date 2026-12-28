@@ -2,17 +2,18 @@
 
 use slint::{ComponentHandle, SharedString};
 
+use super::values::{forget_old, keep_values, put_back};
 use super::{ask, change, show};
 use crate::app::Shared;
 use crate::connecting::{on, Handles};
-use crate::mcp::{clean_name, command_line, paste, secrets, Server};
+use crate::mcp::{command_line, paste, secrets, Server};
 use crate::{AppWindow, McpForm, McpSettings};
 
 /// Stands for a value that was saved before. It is never shown again.
-const SAVED: &str = "(saved)";
+pub(super) const SAVED: &str = "(saved)";
 
 /// Name and value of each line of the environment.
-type Values = Vec<(String, String)>;
+pub(super) type Values = Vec<(String, String)>;
 
 pub fn connect(to: &Handles) {
     on!(to.McpSettings.on_edit, |ui, app, timers, at| open(&ui, &app, usize::try_from(at).ok()));
@@ -158,27 +159,6 @@ pub(super) fn read_values(text: &str) -> Result<Values, String> {
     Ok(values)
 }
 
-/// What a save stored, so that it can be taken back when the list can't be saved.
-#[derive(Debug)]
-pub(super) struct Kept {
-    pub(super) server: Server,
-    /// Each value that was written, and what the store had before.
-    before: Vec<(String, Option<String>)>,
-    /// The old configuration's values that go once the list is saved.
-    forget: Vec<(String, String)>,
-}
-
-fn put_back(server: &str, before: &[(String, Option<String>)]) {
-    for (name, old) in before {
-        match old {
-            Some(value) => {
-                let _ = secrets::save(server, name, value);
-            }
-            None => secrets::forget(server, name),
-        }
-    }
-}
-
 fn save(ui: &AppWindow, app: &Shared) -> Result<(), String> {
     let at = place(ui, app);
     let found = written(ui)?;
@@ -235,66 +215,14 @@ fn save(ui: &AppWindow, app: &Shared) -> Result<(), String> {
             return Err(problem);
         }
         // Only after the list is saved are the old values forgotten.
-        for one in &kept {
-            for (server, name) in &one.forget {
-                secrets::forget(server, name);
-            }
-        }
+        forget_old(&kept);
         for name in ask_names {
             let at = app.borrow().mcp.servers.iter().position(|server| server.name == name);
             if let Some(at) = at { ask(ui, app, at); }
         }
     } else {
-        for one in &kept {
-            for (server, name) in &one.forget {
-                secrets::forget(server, name);
-            }
-        }
+        forget_old(&kept);
     }
     close(ui);
     Ok(())
-}
-
-/// Puts the values in their store, and takes over what the form doesn't show.
-pub(super) fn keep_values(mut server: Server, values: &Values, old: Option<&Server>) -> Result<Kept, String> {
-    server.name = clean_name(&server.name);
-    if let Some(old) = old {
-        server.on = old.on;
-        server.folder.clone_from(&old.folder);
-        server.left_out.clone_from(&old.left_out);
-    }
-    // Everything is checked before anything is stored.
-    let (mut names, mut writes) = (Vec::new(), Vec::new());
-    for (name, value) in values {
-        names.push(name.clone());
-        let known = old.filter(|old| value == SAVED && old.values.contains(name));
-        match known {
-            Some(old) if old.name == server.name => {}
-            Some(old) => {
-                let moved = secrets::load(&old.name, name).ok_or_else(|| format!("Enter {name} again"))?;
-                writes.push((name.clone(), moved));
-            }
-            None => {
-                secrets::Values::check(name, value)?;
-                writes.push((name.clone(), value.clone()));
-            }
-        }
-    }
-    server.values = names;
-    // The cached tools stay only while what starts the server is the same.
-    if let Some(old) = old.filter(|old| old.starts_like(&server)) {
-        server.tools.clone_from(&old.tools);
-    }
-    let before: Vec<(String, Option<String>)> = writes.iter().map(|(name, _)| (name.clone(), secrets::load(&server.name, name))).collect();
-    for (at, (name, value)) in writes.iter().enumerate() {
-        if let Err(problem) = secrets::save(&server.name, name, value) {
-            put_back(&server.name, &before[..at]);
-            return Err(problem);
-        }
-    }
-    let forget = old
-        .into_iter()
-        .flat_map(|old| old.values.iter().filter(|name| old.name != server.name || !server.values.contains(name)).map(move |name| (old.name.clone(), name.clone())))
-        .collect();
-    Ok(Kept { server, before, forget })
 }

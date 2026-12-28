@@ -3,6 +3,7 @@
 mod form;
 #[cfg(test)]
 mod tests;
+mod values;
 
 use slint::{ComponentHandle, ModelRc, VecModel};
 

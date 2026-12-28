@@ -1,5 +1,6 @@
-use super::form::{keep_values, preserved_values, read_values};
+use super::form::{preserved_values, read_values};
 use super::total;
+use super::values::{forget_old, keep_values};
 use crate::mcp::{paste, secrets, Listed, Server};
 
 #[test]
@@ -41,6 +42,20 @@ fn a_bad_value_leaves_every_other_one_as_it_was() {
     assert!(why.contains("SECOND"), "{why}");
     assert_eq!(secrets::load("form-test", "TOKEN").as_deref(), Some("first value"));
     secrets::forget("form-test", "TOKEN");
+}
+
+#[test]
+fn cleanup_keeps_a_value_the_final_list_still_uses() {
+    let mut old = Server::new("z-old", "x", Vec::new());
+    old.values = vec!["TOKEN".to_owned()];
+    secrets::save("z-old", "TOKEN", "before").unwrap();
+    let first = keep_values(Server::new("a-new", "x", Vec::new()), &vec![("TOKEN".to_owned(), "a-value".to_owned())], Some(&old)).unwrap();
+    let second = keep_values(Server::new("z-old", "x", Vec::new()), &vec![("TOKEN".to_owned(), "z-value".to_owned())], Some(&old)).unwrap();
+    forget_old(&[first, second]);
+    assert_eq!(secrets::load("z-old", "TOKEN").as_deref(), Some("z-value"));
+    assert_eq!(secrets::load("a-new", "TOKEN").as_deref(), Some("a-value"));
+    secrets::forget("z-old", "TOKEN");
+    secrets::forget("a-new", "TOKEN");
 }
 
 #[test]
