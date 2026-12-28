@@ -25,19 +25,24 @@ pub fn as_markdown(text: &str) -> String {
                     match open {
                         Some(_) => out.push_str(line),
                         None => {
-                            let mut ahead = String::new();
-                            if span.is_some() || line.contains('`') {
-                                for next in lines.clone() {
-                                    if next.trim().is_empty() || Fence::indented(next) || Fence::opens(next).is_some() {
-                                        break;
-                                    }
-                                    if !ahead.is_empty() {
-                                        ahead.push('\n');
-                                    }
-                                    ahead.push_str(next);
-                                }
-                            }
-                            out.push_str(&plain_among(line, &ahead, &mut span));
+                            let mut ahead: Option<String> = None;
+                            out.push_str(&plain_among(line, &mut span, || {
+                                ahead
+                                    .get_or_insert_with(|| {
+                                        let mut text = String::new();
+                                        for next in lines.clone() {
+                                            if next.trim().is_empty() || Fence::indented(next) || Fence::opens(next).is_some() {
+                                                break;
+                                            }
+                                            if !text.is_empty() {
+                                                text.push('\n');
+                                            }
+                                            text.push_str(next);
+                                        }
+                                        text
+                                    })
+                                    .clone()
+                            }));
                         }
                     }
                     // Two spaces keep the next line on a line of its own.
@@ -56,10 +61,11 @@ pub fn as_markdown(text: &str) -> String {
 
 /// One line that is not code.
 pub fn plain(line: &str) -> String {
-    plain_among(line, "", &mut None)
+    plain_among(line, &mut None, || String::new())
 }
 
-fn plain_among(line: &str, ahead: &str, open: &mut Option<usize>) -> String {
+fn plain_among(line: &str, open: &mut Option<usize>, ahead: impl FnMut() -> String) -> String {
+    let mut ahead = ahead;
     let start = line.trim_start();
     let mut out = line[..line.len() - start.len()].to_owned();
     let chars: Vec<char> = start.chars().collect();
@@ -87,7 +93,7 @@ fn plain_among(line: &str, ahead: &str, open: &mut Option<usize>) -> String {
                 at = close;
                 continue;
             }
-            if closes_on_later_line(ahead, length) {
+            if closes_on_later_line(&ahead(), length) {
                 out.extend(chars[at..run].iter().copied());
                 at = run;
                 *open = Some(length);
