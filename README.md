@@ -4,7 +4,7 @@
 
 # AnviLLM
 
-A private AI chat app for Windows (and Linux, as a test version) that runs locally on your PC. It works offline, requires no account, and keeps your chats private, unless you choose to connect a cloud model.
+A private AI chat app for Windows (and Linux, as a test version) that runs locally on your PC. It works offline, requires no account, and keeps your chats private, unless you choose to connect a cloud model.)
 
 It started as a small terminal app I built for myself so I could work on projects with an AI when I didn't have internet. Now it has a proper window, a forge with a glowing fire, and a brain that lights up while it thinks.
 
