@@ -4,12 +4,13 @@
 use super::parse::{read_call, starts_bare_call, CLOSE, FUNCTION, FUNCTION_END, OPEN, PARAMETER, PARAMETER_END};
 
 pub(super) fn value_end(value: &str, bare: bool, deep: bool) -> Option<usize> {
-    let balance = Balance::new(value);
     let mut ends = value.match_indices(PARAMETER_END).map(|(at, _)| at).filter(|&at| goes_on(&value[at + PARAMETER_END.len()..], bare));
     let first = ends.next()?;
-    if !balance.inside(first) || (deep && !balance.owns_inner(first) && ends_call(&value[first + PARAMETER_END.len()..], bare)) {
+    let (inside, owns_inner) = Balance::state_at(value, first);
+    if !inside || (deep && !owns_inner && ends_call(&value[first + PARAMETER_END.len()..], bare)) {
         return Some(first);
     }
+    let balance = Balance::new(value);
     // An example that never ends is only a few tags, and then the first end is the right one.
     Some(ends.find(|&at| !balance.inside(at)).unwrap_or(first))
 }
@@ -18,52 +19,59 @@ pub(super) fn value_end(value: &str, bare: bool, deep: bool) -> Option<usize> {
 struct Balance {
     marks: Vec<(usize, i32)>,
     sums: Vec<i32>,
-    /// Ends that close a parameter opened inside an example.
-    inner: Vec<usize>,
+}
+
+fn events(text: &str) -> Vec<(usize, i32)> {
+    let mut events: Vec<(usize, i32)> = text
+        .match_indices(OPEN)
+        .filter(|&(at, _)| text[at + OPEN.len()..].trim_start().starts_with(FUNCTION))
+        .map(|(at, _)| (at, 1))
+        .collect();
+    events.extend(text.match_indices(CLOSE).map(|(at, _)| (at, -1)));
+    events.extend(text.match_indices(PARAMETER).map(|(at, _)| (at, 2)));
+    events.extend(text.match_indices(PARAMETER_END).map(|(at, _)| (at, -2)));
+    events.sort_unstable_by_key(|&(at, _)| at);
+    events
 }
 
 impl Balance {
     fn new(text: &str) -> Self {
-        let mut events: Vec<(usize, i32)> = text
-            .match_indices(OPEN)
-            .filter(|&(at, _)| text[at + OPEN.len()..].trim_start().starts_with(FUNCTION))
-            .map(|(at, _)| (at, 1))
-            .collect();
-        events.extend(text.match_indices(CLOSE).map(|(at, _)| (at, -1)));
-        events.extend(text.match_indices(PARAMETER).map(|(at, _)| (at, 2)));
-        events.extend(text.match_indices(PARAMETER_END).map(|(at, _)| (at, -2)));
-        events.sort_unstable_by_key(|&(at, _)| at);
         let (mut marks, mut sums, mut sum) = (Vec::new(), vec![0], 0);
-        let (mut examples, mut parameters, mut inner) = (Vec::new(), Vec::new(), Vec::new());
-        for (at, kind) in events {
+        for (at, kind) in events(text) {
+            if kind == 1 || kind == -1 {
+                sum += kind;
+                marks.push((at, kind));
+                sums.push(sum);
+            }
+        }
+        Self { marks, sums }
+    }
+
+    /// Whether an example is open before `at`, and whether `at` closes a parameter inside one.
+    fn state_at(text: &str, at: usize) -> (bool, bool) {
+        let (mut sum, mut examples, mut parameters) = (0, Vec::new(), Vec::new());
+        for (pos, kind) in events(&text[..at]) {
             match kind {
                 1 | -1 => {
                     sum += kind;
-                    marks.push((at, kind));
-                    sums.push(sum);
                     if kind > 0 {
-                        examples.push(at);
+                        examples.push(pos);
                     } else {
                         examples.pop();
                     }
                 }
-                2 => parameters.push(at),
+                2 => parameters.push(pos),
                 _ => {
-                    if parameters.pop().is_some_and(|start| examples.last().is_some_and(|&example| start > example)) {
-                        inner.push(at);
-                    }
+                    parameters.pop();
                 }
             }
         }
-        Self { marks, sums, inner }
+        let inner = parameters.pop().is_some_and(|start| examples.last().is_some_and(|&example| start > example));
+        (sum > 0, inner)
     }
 
     fn inside(&self, at: usize) -> bool {
         self.sums[self.marks.partition_point(|&(pos, _)| pos < at)] > 0
-    }
-
-    fn owns_inner(&self, at: usize) -> bool {
-        self.inner.binary_search(&at).is_ok()
     }
 }
 
