@@ -4,12 +4,9 @@
 mod advanced;
 mod appearance;
 mod cloud;
-mod mcp;
 mod model;
 mod notifications;
-mod ple_file;
 mod results;
-mod skills;
 mod tool_limit;
 
 use std::rc::Rc;
@@ -20,7 +17,6 @@ use crate::app::{Shared, Timers};
 use crate::connecting::{on, Handles};
 use crate::{forge, menus, AppWindow, SettingsPage};
 
-pub use mcp::close_form as close_mcp_form;
 pub use model::Page as ModelPage;
 
 pub fn connect(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
@@ -39,15 +35,12 @@ pub fn connect(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
     results::connect(to);
     advanced::connect(to);
     tool_limit::connect(to);
-    mcp::connect(to);
-    skills::connect(to);
 }
 
 pub fn open(ui: &AppWindow, app: &Shared) {
     menus::close(ui, app);
     ui.global::<SettingsPage>().set_shown(true);
     forge::update(ui, &app.borrow());
-    skills::look(app);
     refresh(ui, app);
 }
 
@@ -63,8 +56,6 @@ pub fn refresh(ui: &AppWindow, app: &Shared) {
     results::show(ui, app);
     advanced::show(ui, app);
     tool_limit::show(ui, app);
-    mcp::show(ui, app);
-    skills::show(ui, app);
 }
 
 pub fn close(ui: &AppWindow, app: &Shared) {
