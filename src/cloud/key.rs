@@ -1,6 +1,5 @@
 //! The key of a service. Windows keeps it in its own store for passwords (Credential Manager), Linux in the desktop's
-//! keyring, tied to the address it belongs to. AnviLLM never writes it to a file, a chat or an error. The secret values
-//! of MCP servers lie there too.
+//! keyring, tied to the address it belongs to. AnviLLM never writes it to a file, a chat or an error.
 
 use super::address::Address;
 
@@ -17,46 +16,12 @@ const LONGEST: usize = 2_000;
 #[derive(Clone, PartialEq)]
 pub struct Key(String);
 
-/// What a key belongs to.
-pub trait Owner {
-    /// Its name in the store. Another one never gets the key.
-    fn place(&self) -> String;
-    /// For people who look into the store.
-    #[cfg_attr(windows, allow(dead_code))] // Only a keyring shows it.
-    fn title(&self) -> String;
-    /// Whether what was typed, or found in the store, can be its key.
-    fn read(&self, text: &str) -> Result<Key, String> {
-        Key::read(text)
-    }
-}
-
-impl Owner for Address {
-    fn place(&self) -> String {
-        self.origin()
-    }
-
-    fn title(&self) -> String {
-        self.host.clone()
-    }
-}
-
 impl Key {
-    /// A value for a program, not for a header. It may have spaces and letters of any language.
-    pub fn read_value(text: &str) -> Result<Self, String> {
-        let fits = !text.is_empty() && text.len() <= LONGEST && !text.chars().any(char::is_control);
-        fits.then(|| Self(text.to_owned())).ok_or_else(|| format!("A value is empty, has several lines or is longer than {LONGEST} characters"))
-    }
-
-    /// Only for the program it belongs to.
-    pub fn value(&self) -> &str {
-        &self.0
-    }
-
     /// What was typed or pasted. Anything but plain letters and signs can't be part of a key.
     pub fn read(text: &str) -> Result<Self, String> {
         let text = text.trim();
         let fits = !text.is_empty() && text.len() <= LONGEST && text.bytes().all(|letter| letter.is_ascii_graphic());
-        fits.then(|| Self(text.to_owned())).ok_or_else(|| "This doesn't look like an API key".to_owned())
+        fits.then(|| Self(text.to_owned())).ok_or_else(|| "This does not look like a key".to_owned())
     }
 
     /// For the header, and nothing else.
@@ -72,14 +37,14 @@ impl Key {
 
 /// What to do when a service has none.
 pub const MISSING: &str = if cfg!(windows) {
-    "Enter it again in Settings, Other models, Edit"
+    "Type it again in the settings, Other models, Edit"
 } else {
-    "If your keyring is locked, unlock it and choose the model again. Or enter the key again in Settings, Other models, Edit"
+    "If your keyring is locked, unlock it and choose the model again. Or type the key again in the settings, Other models, Edit"
 };
 
 /// The name in the store.
-fn name(owner: &dyn Owner) -> String {
-    format!("AnviLLM/{}", owner.place())
+fn name(address: &Address) -> String {
+    format!("AnviLLM/{}", address.origin())
 }
 
 pub use store::{forget, forget_all, has, keeper, load, save};
@@ -88,12 +53,11 @@ pub use store::{forget, forget_all, has, keeper, load, save};
 mod store {
     use std::ptr::null_mut;
 
-    use windows_sys::Win32::Foundation::ERROR_NOT_FOUND;
     use windows_sys::Win32::Security::Credentials::{
         CredDeleteW, CredEnumerateW, CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
     };
 
-    use super::{name, Key, Owner};
+    use super::{name, Address, Key};
 
     fn wide(text: &str) -> Vec<u16> {
         text.encode_utf16().chain([0]).collect()
@@ -104,12 +68,12 @@ mod store {
         Some("Windows")
     }
 
-    pub fn has(owner: &dyn Owner) -> bool {
-        load(owner).is_some()
+    pub fn has(address: &Address) -> bool {
+        load(address).is_some()
     }
 
-    pub fn save(owner: &dyn Owner, key: &Key) -> Result<(), String> {
-        let (mut target, mut user, mut bytes) = (wide(&name(owner)), wide("AnviLLM"), key.0.clone().into_bytes());
+    pub fn save(address: &Address, key: &Key) -> Result<(), String> {
+        let (mut target, mut user, mut bytes) = (wide(&name(address)), wide("AnviLLM"), key.0.clone().into_bytes());
         let credential = CREDENTIALW {
             Type: CRED_TYPE_GENERIC,
             TargetName: target.as_mut_ptr(),
@@ -125,8 +89,8 @@ mod store {
         saved.then_some(()).ok_or_else(problem)
     }
 
-    pub fn load(owner: &dyn Owner) -> Option<Key> {
-        let target = wide(&name(owner));
+    pub fn load(address: &Address) -> Option<Key> {
+        let target = wide(&name(address));
         let mut found: *mut CREDENTIALW = null_mut();
         // SAFETY: Windows fills in `found` when it says so, and gets it back afterwards.
         unsafe {
@@ -136,36 +100,29 @@ mod store {
             let (start, length) = ((*found).CredentialBlob, (*found).CredentialBlobSize as usize);
             let bytes = if start.is_null() { Vec::new() } else { std::slice::from_raw_parts(start, length).to_vec() };
             CredFree(found.cast());
-            owner.read(std::str::from_utf8(&bytes).ok()?).ok()
+            Key::read(std::str::from_utf8(&bytes).ok()?).ok()
         }
     }
 
-    pub fn forget(owner: &dyn Owner) {
-        let target = wide(&name(owner));
+    pub fn forget(address: &Address) {
+        let target = wide(&name(address));
         // SAFETY: the name ends with a zero. If there is no such key, nothing happens.
         unsafe { CredDeleteW(target.as_ptr(), CRED_TYPE_GENERIC, 0) };
     }
 
-    /// Every key that AnviLLM has saved, also of a service that is no longer in its list. Says what went wrong.
-    pub fn forget_all() -> Result<(), String> {
-        let problem = || std::io::Error::last_os_error();
-        let gone = |error: &std::io::Error| error.raw_os_error() == Some(ERROR_NOT_FOUND as i32);
+    /// Every key that AnviLLM has saved, also of a service that is no longer in its list.
+    pub fn forget_all() {
         let ours = wide("AnviLLM/*");
         let (mut count, mut all) = (0, null_mut());
         // SAFETY: Windows fills in both when it says so. The names live until the list goes back.
         unsafe {
             if CredEnumerateW(ours.as_ptr(), 0, &mut count, &mut all) == 0 {
-                // Windows says so when there are none.
-                return Some(problem()).filter(|error| !gone(error)).map_or(Ok(()), |error| Err(error.to_string()));
+                return;
             }
-            let mut left = None;
             for &credential in std::slice::from_raw_parts(all, count as usize) {
-                if CredDeleteW((*credential).TargetName, CRED_TYPE_GENERIC, 0) == 0 {
-                    left = Some(problem()).filter(|error| !gone(error)).or(left);
-                }
+                CredDeleteW((*credential).TargetName, CRED_TYPE_GENERIC, 0);
             }
             CredFree(all.cast());
-            left.map_or(Ok(()), |error| Err(error.to_string()))
         }
     }
 }

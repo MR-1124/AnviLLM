@@ -12,12 +12,10 @@ use rusting_strata::tokenizer::Tokenizer;
 use rusting_strata::{cpu_worker, cuda, host_attn};
 
 use crate::families::{self, Family};
-use crate::free_vram::free_vram_mib;
 use crate::load_card::{self, Before};
 use crate::loading::{self, Step};
 use crate::runner::{on_processor, Processor, Runner};
-use crate::tries::Tries;
-use crate::{card_code, measured, table_file, threads, Config};
+use crate::{card_code, Config};
 
 /// What a loaded model is made of.
 pub struct Loaded<'l, 'm> {
@@ -85,20 +83,18 @@ fn prepare(config: &Config) {
     cpu_worker::set_tail_skip(0);
 }
 
-/// How the loader opens the GGUF file.
-const OPENING: MoeOptions = MoeOptions {
-    arena: false,
-    pin: false,
-    prefill_cpu: false,
-    cpu_frac: None,
-    host_share: 0,
-    no_fused: false,
-    defer_preload: false,
-};
-
 /// The GGUF file opened the way the loader opens it, without the graphics card.
 pub fn open_gguf(path: &Path) -> Result<Gguf> {
-    Gguf::open_with_moe_options(path, OPENING)
+    let options = MoeOptions {
+        arena: false,
+        pin: false,
+        prefill_cpu: false,
+        cpu_frac: None,
+        host_share: 0,
+        no_fused: false,
+        defer_preload: false,
+    };
+    Gguf::open_with_moe_options(path, options)
 }
 
 /// The tokenizer alone, without the graphics card: for tests that compare prompts.
@@ -119,35 +115,26 @@ fn meta_strings_bytes(file: &Gguf) -> usize {
 }
 
 /// Loads the model and calls `work` with it. Everything is given back when `work` returns.
-pub fn with_model<T: Send>(config: &Config, work: impl FnOnce(Loaded<'_, '_>) -> Result<T> + Send) -> Result<T> {
-    with_model_watched(config, |_| true, |_| Ok(()), |loaded, ()| work(loaded))
+pub fn with_model<T>(config: &Config, work: impl FnOnce(Loaded<'_, '_>) -> Result<T>) -> Result<T> {
+    with_model_watched(config, |_| true, work)
 }
 
 /// The same, and `watch` hears how loading goes on. When it answers `false`, loading is given up
-/// (`loading.rs`). `ready` makes the first use of the model, and `work` gets what it returns. When the graphics
-/// card is too full for that, the model is loaded again with less on it, and `ready` is called again.
-pub fn with_model_watched<T: Send, R>(
+/// (`loading.rs`).
+pub fn with_model_watched<T>(
     config: &Config,
-    watch: impl Fn(Step) -> bool + Send + 'static,
-    ready: impl FnMut(&mut Loaded<'_, '_>) -> Result<R> + Send,
-    work: impl FnOnce(Loaded<'_, '_>, R) -> Result<T> + Send,
+    watch: impl Fn(Step) -> bool + 'static,
+    work: impl FnOnce(Loaded<'_, '_>) -> Result<T>,
 ) -> Result<T> {
     ensure!(config.model.is_file(), "the model file was not found");
     prepare(config);
-    crate::rest::set_rest(config.rest);
-    threads::with(config.threads, || load(config, watch, ready, work))
-}
+    // Only the first call in a process counts.
+    let _ = rayon::ThreadPoolBuilder::new().num_threads(config.threads).build_global();
 
-fn load<T, R>(
-    config: &Config,
-    watch: impl Fn(Step) -> bool + 'static,
-    mut ready: impl FnMut(&mut Loaded<'_, '_>) -> Result<R>,
-    work: impl FnOnce(Loaded<'_, '_>, R) -> Result<T>,
-) -> Result<T> {
     let debug = std::env::var_os("ANVILLM_DEBUG_TIMING").is_some();
     let awake = crate::power::awake();
     let begin = Instant::now();
-    let mut file = table_file::open(config, OPENING)?;
+    let mut file = open_gguf(&config.model)?;
     let file_time = begin.elapsed();
     let family = families::of(&file)?;
     let thinks_unasked = families::thinks_unasked(&file);
@@ -166,25 +153,13 @@ fn load<T, R>(
             eprintln!("[load] on the processor, file {:.2} s, model {:.2} s", file_time.as_secs_f64(), model_time.as_secs_f64());
         }
         drop(awake);
-        let mut loaded = Loaded { runner: &mut runner, tokenizer: &tokenizer, family, thinks_unasked, shape, copies: None, width };
-        let first = ready(&mut loaded)?;
-        return work(loaded, first);
+        return work(Loaded { runner: &mut runner, tokenizer: &tokenizer, family, thinks_unasked, shape, copies: None, width });
     }
-    let free_mib = free_vram_mib();
-    let before = Before { begin, file: file_time, model: model_time, names: meta_strings_bytes(&file), free_mib };
-    let mut tries = Tries::new(config, model.cfg.is_moe(), measured::rest(config), free_mib);
-    let (mut runner, first) = loop {
-        let mut runner = load_card::load(config, &file, &model, &before, &mut tries)?;
-        let mut loaded = Loaded { runner: &mut runner, tokenizer: &tokenizer, family, thinks_unasked, shape, copies: None, width };
-        match ready(&mut loaded) {
-            Ok(first) => break (runner, first),
-            Err(problem) if tries.next_after_loading(&problem) => {}
-            Err(problem) => return Err(problem),
-        }
-    };
+    let before = Before { begin, file: file_time, model: model_time, names: meta_strings_bytes(&file) };
+    let mut runner = load_card::load(config, &file, &model, before)?;
     drop((_watching, awake));
     let copies = config.copy_guesses.then(|| CopyGuesses::new(tokenizer.eos_ids(), model.cfg.n_vocab));
-    let result = work(Loaded { runner: &mut runner, tokenizer: &tokenizer, family, thinks_unasked, shape, copies, width }, first);
+    let result = work(Loaded { runner: &mut runner, tokenizer: &tokenizer, family, thinks_unasked, shape, copies, width });
     runner.finish();
     result
 }

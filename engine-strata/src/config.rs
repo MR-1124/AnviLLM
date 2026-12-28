@@ -35,8 +35,6 @@ pub enum RunOn {
 #[derive(Clone, Debug)]
 pub struct Config {
     pub model: PathBuf,
-    /// The file with the PLE table, when it is not found by its name (`table_file`).
-    pub ple: Option<PathBuf>,
     pub mmproj: Option<PathBuf>,
     pub run_on: RunOn,
     /// Look at pictures on the card; the processor takes much longer.
@@ -54,8 +52,6 @@ pub struct Config {
     /// Also guess what the chat already holds, where that is faster (`copy_guess` in RustingStrata).
     pub copy_guesses: bool,
     pub threads: usize,
-    /// Rest after each piece of work, in percent of its time (`rest.rs`). 0 is none.
-    pub rest: usize,
     /// Room for experts on the card. `None`: automatic (see `room.rs`).
     pub expert_mib: Option<usize>,
     /// Graphics memory that stays free, when RustingStrata decides.
@@ -77,7 +73,6 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             model: PathBuf::new(),
-            ple: None,
             mmproj: None,
             run_on: RunOn::Automatic,
             pictures_on_card: true,
@@ -89,7 +84,6 @@ impl Default for Config {
             drafts: 1,
             copy_guesses: true,
             threads: 6,
-            rest: 0,
             expert_mib: None,
             free_vram_mib: 512,
             kept_chats_mib: 0,

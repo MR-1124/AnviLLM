@@ -40,11 +40,15 @@ fn pictures_in(turns: &[crate::engine::Turn]) -> usize {
 }
 
 impl<'l, 'm> Chat<'l, 'm> {
-    /// `starts`: with the start text that the model already knows.
-    pub fn new(loaded: Loaded<'l, 'm>, starts: Starts, pictures: Pictures, board: Arc<ExpertBoard>) -> Self {
+    pub fn new(loaded: Loaded<'l, 'm>, pictures: Pictures, board: Arc<ExpertBoard>) -> Self {
         let scribe = Scribe::new(loaded.family, loaded.tokenizer);
-        let (conversation, fit) = (Conversation::default(), Fit::default());
+        let (starts, conversation, fit) = (Starts::default(), Conversation::default(), Fit::default());
         Self { loaded, scribe, starts, conversation, fit, pictures, board }
+    }
+
+    /// The start text is read before the first question, or taken from the file of an earlier start.
+    pub fn get_ready(&mut self, config: &Config, closing: &dyn Fn() -> bool) -> Result<()> {
+        self.starts.go_to(&mut self.loaded, config, closing)
     }
 
     /// Takes the chat over from the window. Gives the start text, the tokens that come on top of the

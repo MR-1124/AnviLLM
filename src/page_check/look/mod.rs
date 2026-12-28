@@ -24,11 +24,9 @@ pub mod find;
 mod guard;
 mod heard;
 mod library;
-mod nan;
 mod pipe;
 #[cfg(windows)]
 pub mod program;
-mod sender;
 mod session;
 mod start;
 
@@ -44,7 +42,7 @@ const DRAW: Duration = Duration::from_secs(12);
 /// The picture is 768 x 480: small text can just be read, and it costs the model about 360 tokens.
 const SCALE: f32 = 0.6;
 
-#[derive(Clone, Default, Debug)]
+#[derive(Default, Debug)]
 pub struct Seen {
     pub errors: Vec<String>,
     /// Without these from the internet the page can't be judged.
@@ -60,8 +58,6 @@ pub struct Seen {
     /// Its three.js is another one, with other light.
     pub other_light: bool,
     pub no_3d: bool,
-    /// Files of the project that the page wants and that didn't fit through the pipe.
-    pub too_large: Vec<String>,
 }
 
 /// Opens `page`, which may load files from `folder`. It takes seconds.
@@ -117,9 +113,7 @@ fn look_with(session: &mut Session, picture: bool) -> Result<Seen, Problem> {
     } else {
         session.wait(BETWEEN, |_| false)?;
     }
-    if !hangs(session, &tab)? {
-        nan::explain(session, &tab);
-    }
+    hangs(session, &tab)?;
     Ok(finish(session, seen))
 }
 
@@ -145,7 +139,7 @@ fn take_picture(session: &mut Session, tab: &str) -> Result<Vec<u8>, Problem> {
     let part = json!({ "x": 0, "y": 0, "width": SIZE.0, "height": SIZE.1, "scale": SCALE });
     let answer = session.ask(tab, "Page.captureScreenshot", json!({ "format": "png", "clip": part }), DRAW)?;
     let picture = answer["data"].as_str().and_then(base64::read);
-    picture.ok_or_else(|| Problem::Other("the browser returned no screenshot".to_owned()))
+    picture.ok_or_else(|| Problem::Other("the browser gave no picture".to_owned()))
 }
 
 fn finish(session: &mut Session, seen: Seen) -> Seen {
@@ -157,8 +151,7 @@ fn finish(session: &mut Session, seen: Seen) -> Seen {
     let errors = std::mem::take(&mut heard.errors);
     let picture = seen.picture.filter(|_| errors.is_empty() && missed.is_empty() && !heard.no_3d);
     let left_out = std::mem::take(&mut guard.left_out);
-    let too_large = std::mem::take(&mut heard.too_large);
-    Seen { errors, missed, left_out, picture, other_light: guard.other_light, no_3d: heard.no_3d, too_large, ..seen }
+    Seen { errors, missed, left_out, picture, other_light: guard.other_light, no_3d: heard.no_3d, ..seen }
 }
 
 #[cfg(test)]

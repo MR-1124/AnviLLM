@@ -15,13 +15,9 @@
 //!
 //! A call that can't be used becomes a [`Broken`], which tells the model what to change.
 
-use super::behind_fence::call_behind;
 use super::call::words;
 use super::catalog::{self, REACT, RUN_COMMAND};
 use super::opening::offered;
-use super::quoted::end_of_example;
-use super::unreadable::unreadable;
-use super::value::value_end;
 use super::Call;
 use crate::fence::Fence;
 
@@ -29,8 +25,8 @@ pub(super) const OPEN: &str = "<tool_call>";
 pub(super) const CLOSE: &str = "</tool_call>";
 pub(super) const FUNCTION: &str = "<function=";
 pub(super) const FUNCTION_END: &str = "</function>";
-pub(super) const PARAMETER: &str = "<parameter=";
-pub(super) const PARAMETER_END: &str = "</parameter>";
+const PARAMETER: &str = "<parameter=";
+const PARAMETER_END: &str = "</parameter>";
 /// After a parameter's name: its value is a JSON text. The window writes this for calls of cloud
 /// models whose value has the same tags inside.
 pub const JSON_VALUE: &str = " as=json";
@@ -92,13 +88,8 @@ fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
     let mut at = 0;
     // The block of code that is open, and where its text begins.
     let mut code: Option<(Fence, usize)> = None;
-    let mut paragraph = 0;
-    while let Some(line) = text[at..].split_inclusive('\n').next() {
-        let in_block = code.is_some();
+    for line in text.split_inclusive('\n') {
         if let Some((fence, _)) = &code {
-            if let Some(found) = call_behind(fence, line, &text[at..]) {
-                return Some((at + found, false));
-            }
             if fence.closes(line) {
                 code = None;
             }
@@ -106,10 +97,6 @@ fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
             code = Some((fence, at + line.len()));
         } else {
             if let Some(found) = line.find(OPEN) {
-                if let Some(end) = end_of_example(text, paragraph, at + found, complete) {
-                    (at, paragraph) = (end, end);
-                    continue;
-                }
                 // `<tool_call>` in backticks is only talk about calls.
                 if !line[..found].ends_with('`') {
                     return Some((at + found, false));
@@ -119,9 +106,6 @@ fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
             }
         }
         at += line.len();
-        if in_block || code.is_some() || line.trim().is_empty() {
-            paragraph = at;
-        }
     }
     // Models forget to end a block of code. Calls at the very end of the reply are still meant.
     let (_, from) = code.filter(|_| complete)?;
@@ -141,7 +125,7 @@ fn only_calls(mut text: &str) -> bool {
     text.trim().is_empty()
 }
 
-pub(super) fn starts_bare_call(line: &str) -> bool {
+fn starts_bare_call(line: &str) -> bool {
     let name = line.strip_prefix(FUNCTION).and_then(|line| line.split_once('>'));
     name.is_some_and(|(name, _)| catalog::find(name.trim()).is_some())
 }
@@ -185,7 +169,7 @@ fn started_tag(text: &str) -> usize {
 }
 
 /// The call, or `None` while its end is missing, and where the text goes on.
-pub(super) fn read_call(body: &str, bare: bool) -> (Option<Result<Call, Broken>>, usize) {
+fn read_call(body: &str, bare: bool) -> (Option<Result<Call, Broken>>, usize) {
     let broken = |message: &str, end: usize| (Some(Err(Broken(message.to_owned()))), end);
     let start = body.trim_start();
     let Some(function) = start.strip_prefix(FUNCTION) else {
@@ -240,8 +224,23 @@ pub(super) fn read_call(body: &str, bare: bool) -> (Option<Result<Call, Broken>>
     }
 }
 
+/// Where a value stops. File contents may contain the same tags, so an end only counts when
+/// the call goes on properly after it.
+fn value_end(value: &str, bare: bool) -> Option<usize> {
+    value.match_indices(PARAMETER_END).map(|(at, _)| at).find(|&at| {
+        let after = value[at + PARAMETER_END.len()..].trim_start();
+        let ends = |after: &str| after.trim_start().starts_with(CLOSE);
+        after.starts_with(PARAMETER)
+            || ends(after)
+            || after.strip_prefix(FUNCTION_END).is_some_and(|after| {
+                let next = after.trim_start();
+                ends(after) || (bare && (next.is_empty() || starts_bare_call(next)))
+            })
+    })
+}
+
 /// The template puts every value on lines of its own.
-pub(super) fn without_frame(value: &str) -> &str {
+fn without_frame(value: &str) -> &str {
     let value = value.strip_prefix("\r\n").or(value.strip_prefix('\n')).unwrap_or(value);
     value.strip_suffix("\r\n").or(value.strip_suffix('\n')).unwrap_or(value)
 }
@@ -266,7 +265,7 @@ fn check(name: &str, arguments: Vec<(String, String)>) -> Result<Call, Broken> {
     }
     let call = Call { tool, arguments };
     if name == RUN_COMMAND && call.get("argv").and_then(words).is_none() {
-        return Err(Broken(unreadable(call.get("argv"))));
+        return Err(Broken("argv must look like [\"cargo\", \"test\"].".to_owned()));
     }
     let emoji = |text: &str| {
         let length = text.chars().count();

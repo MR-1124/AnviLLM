@@ -3,8 +3,7 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use super::catalog::{Tool, OPEN_FILE, READ_SKILL, TOOLS};
-use super::{added, skill};
+use super::catalog::{Tool, OPEN_FILE, TOOLS};
 
 /// Only files that are looked at. Everything else could run when it is opened, so the user is
 /// asked each time.
@@ -15,9 +14,9 @@ pub enum Opening {
     /// By itself, once the whole answer is finished.
     Auto,
     /// At once, after the user has allowed it.
-    Ask,
-    /// The model doesn't hear about it. Nothing opens before the user has chosen that.
     #[default]
+    Ask,
+    /// The model doesn't hear about it.
     Off,
 }
 
@@ -37,17 +36,12 @@ impl Opening {
     }
 
     fn offers(self) -> impl Iterator<Item = &'static Tool> {
-        TOOLS.iter().filter(move |tool| match tool.name {
-            OPEN_FILE => self != Self::Off,
-            // It comes with its list, from `skill.rs`.
-            READ_SKILL => false,
-            _ => true,
-        })
+        TOOLS.iter().filter(move |tool| self != Self::Off || tool.name != OPEN_FILE)
     }
 }
 
 /// The place in [`Opening::ALL`]. Asked on the window's thread, the model's and those of the tools.
-static PICKED: AtomicU8 = AtomicU8::new(Opening::Off as u8);
+static PICKED: AtomicU8 = AtomicU8::new(1);
 
 pub fn opening() -> Opening {
     Opening::ALL[usize::from(PICKED.load(Ordering::Relaxed))]
@@ -64,7 +58,7 @@ pub fn opens_later(path: &str) -> bool {
 
 /// The tools that the model hears about.
 pub fn offered() -> impl Iterator<Item = &'static Tool> {
-    opening().offers().chain(skill::offered()).chain(added::offered())
+    opening().offers()
 }
 
 pub fn is_looked_at(path: &str) -> bool {
@@ -78,7 +72,7 @@ mod tests {
 
     #[test]
     fn the_model_only_hears_of_it_when_it_is_on() {
-        assert_eq!((opening(), Opening::default()), (Opening::Off, Opening::Off), "until the user has chosen");
+        assert_eq!(opening(), Opening::default());
         for one in Opening::ALL {
             assert_eq!(Opening::named(one.name()), Some(one));
             assert_eq!(Opening::ALL[one as usize], one);

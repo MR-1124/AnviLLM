@@ -8,7 +8,7 @@
 mod indent;
 
 use super::{plain, Edited};
-use crate::tools::diff::{exact, Change};
+use crate::tools::diff::{middle, Change};
 use indent::Indent;
 
 pub enum Found {
@@ -65,8 +65,7 @@ fn without_empty_edges<'t>(old: &'t str, new: &'t str) -> (Vec<&'t str>, Vec<&'t
     (old, new)
 }
 
-/// `lines` of the file with the step from `old` to `new` made in them. `None` when it isn't clear which lines stay,
-/// or how far the new ones go in.
+/// `lines` of the file with the step from `old` to `new` made in them.
 fn replaced(lines: &[&str], old: &[&str], new: &[&str]) -> Option<String> {
     let content = |line: &'_ str| line.trim_end_matches(['\r', '\n']).len();
     let indent = Indent::learn(old.iter().copied().zip(lines.iter().copied()));
@@ -74,7 +73,7 @@ fn replaced(lines: &[&str], old: &[&str], new: &[&str]) -> Option<String> {
     let usual = lines.iter().map(|line| &line[content(line)..]).find(|end| !end.is_empty()).unwrap_or("\n");
     let mut made: Vec<String> = Vec::new();
     let mut at = 0;
-    for line in exact(old, new)? {
+    for line in middle(old, new, 0) {
         match line.change {
             Change::Same => {
                 made.push(lines[at].to_owned());
@@ -84,10 +83,7 @@ fn replaced(lines: &[&str], old: &[&str], new: &[&str]) -> Option<String> {
             Change::Added => made.push(indent.fit(&line.text)? + usual),
         }
     }
-    // The model only wanted to delete these lines.
-    let Some((last, rest)) = made.split_last_mut() else {
-        return Some(String::new());
-    };
+    let (last, rest) = made.split_last_mut()?;
     for line in rest.iter_mut().filter(|line| !line.ends_with('\n')) {
         line.push_str(usual);
     }

@@ -1,9 +1,8 @@
 //! `read_file` and `list_dir`.
 
 use std::path::Path;
-use std::sync::atomic::AtomicBool;
 
-use super::{number, place, readable};
+use super::{number, place, text};
 use crate::tools::Call;
 
 /// Letters in one result, about 2,500 tokens. The model asks again if it needs more, and long
@@ -12,9 +11,9 @@ pub const MOST_LETTERS: usize = 8_000;
 const LONGEST_LINE: usize = 1_000;
 const MOST_ENTRIES: usize = 300;
 
-pub fn read(call: &Call, folder: &Path, cancel: &AtomicBool) -> Result<String, String> {
-    let place = readable::find(folder, call.get("path").unwrap_or_default())?;
-    let file = readable::load(&place.path, &place.name, cancel)?;
+pub fn read(call: &Call, folder: &Path) -> Result<String, String> {
+    let place = place::existing(folder, call.get("path").unwrap_or_default())?;
+    let file = text::load(&place.path, &place.name)?;
     let lines: Vec<_> = file.text.lines().collect();
     if lines.is_empty() {
         return Ok("The file is empty.".to_owned());
@@ -37,8 +36,6 @@ pub fn read(call: &Call, folder: &Path, cancel: &AtomicBool) -> Result<String, S
     if last < lines.len() {
         let total = lines.len();
         result.push_str(&format!("[Lines {first} to {last} of {total}. Go on with offset {}.]", last + 1));
-    } else if file.more {
-        result.push_str("[The file goes on, but no more of it can be read.]");
     }
     Ok(result.trim_end().to_owned())
 }
