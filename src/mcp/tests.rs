@@ -242,3 +242,26 @@ fn a_failed_save_can_restore_what_was_in_memory() {
     mcp.restore(before);
     assert!(mcp.servers.is_empty() && routes(|routes| routes.is_empty()) && !crate::tools::added::is_offered());
 }
+
+#[test]
+fn switching_one_tool_off_keeps_the_other_route_live() {
+    routes(|routes| routes.clear());
+    crate::tools::added::offer(Vec::new());
+    let mut server = Server::new("live", "x", Vec::new());
+    server.on = true;
+    server.tools = vec![
+        Listed { name: "a".to_owned(), description: String::new(), schema: json!({ "type": "object" }) },
+        Listed { name: "b".to_owned(), description: String::new(), schema: json!({ "type": "object" }) },
+    ];
+    let mut mcp = Mcp { on: true, servers: vec![server], ..Mcp::default() };
+    mcp.changed().unwrap();
+    let (a, b) = routes(|routes| (routes["live__a"].clone(), routes["live__b"].clone()));
+    assert!(!Arc::ptr_eq(&a.alive, &b.alive), "each route has its own liveness flag");
+    mcp.servers[0].left_out = vec!["b".to_owned()];
+    mcp.changed().unwrap();
+    let kept = routes(|routes| routes["live__a"].clone());
+    assert!(still_live(&kept).is_ok(), "the kept route stays live");
+    assert!(still_live(&b).is_err(), "the removed route is retired");
+    routes(|routes| routes.clear());
+    crate::tools::added::offer(Vec::new());
+}

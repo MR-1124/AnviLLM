@@ -104,13 +104,12 @@ pub fn letters_with(server: &Server, tool: &Listed, values: &Values) -> Option<u
 pub fn publish<'a>(servers: impl Iterator<Item = &'a Server>) -> Routes {
     let mut routes = Routes::new();
     let mut offers = Vec::new();
-    let alive = Arc::new(AtomicBool::new(true));
     for server in servers.filter(|server| server.on) {
         let shared = Arc::new(Server { tools: Vec::new(), left_out: Vec::new(), ..server.clone() });
         let values = Values::present(server);
         for tool in server.tools.iter().filter(|tool| server.uses(tool)) {
             let Some(offer) = offer(server, tool, &values).filter(|offer| !routes.contains_key(&offer.name)) else { continue };
-            routes.insert(offer.name.clone(), Route { server: shared.clone(), tool: tool.name.clone(), alive: alive.clone() });
+            routes.insert(offer.name.clone(), Route { server: shared.clone(), tool: tool.name.clone(), alive: Arc::new(AtomicBool::new(true)) });
             offers.push(offer);
         }
     }
