@@ -246,11 +246,10 @@ impl<'a> Body<'a> {
     }
 }
 
-/// The footnotes with their ids, and whether all of them were read whole.
-pub fn notes(text: &str, styles: &Styles) -> (Vec<(String, String)>, bool) {
+/// The footnotes with their ids and whether each was read whole, and whether the part itself was read whole.
+pub fn notes(text: &str, styles: &Styles) -> (Vec<(String, String, bool)>, bool) {
     let mut notes = Vec::new();
     let mut open: Option<(String, Body)> = None;
-    let mut complete = true;
     let mut reader = Reader::new(text);
     while let Some(event) = reader.next() {
         match event {
@@ -260,8 +259,8 @@ pub fn notes(text: &str, styles: &Styles) -> (Vec<(String, String)>, bool) {
             }
             Event::Close("footnote" | "endnote") => {
                 if let Some((id, body)) = open.take() {
-                    complete &= !body.full;
-                    notes.push((id, body.end().split_whitespace().collect::<Vec<_>>().join(" ")));
+                    let whole = !body.full;
+                    notes.push((id, body.end().split_whitespace().collect::<Vec<_>>().join(" "), whole));
                 }
             }
             event => {
@@ -271,10 +270,7 @@ pub fn notes(text: &str, styles: &Styles) -> (Vec<(String, String)>, bool) {
             }
         }
     }
-    if let Some((_, body)) = open {
-        complete &= !body.full;
-    }
-    complete &= !reader.broken();
-    notes.retain(|(_, text)| !text.is_empty());
-    (notes, complete)
+    let whole = !reader.broken() && open.is_none();
+    notes.retain(|(_, text, _)| !text.is_empty());
+    (notes, whole)
 }

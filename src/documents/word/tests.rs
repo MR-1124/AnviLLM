@@ -113,6 +113,21 @@ fn unpacking_stops_at_the_limit() {
     assert!(read(&zipped(&[("word/document.xml", &zeros)])).unwrap_err().contains("too large"));
 }
 
+#[test]
+fn an_unused_cut_note_does_not_mark_the_document_cut() {
+    let cell = "<w:tc><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc>";
+    let row = format!("<w:tbl><w:tr>{}</w:tr></w:tbl>", cell.repeat(201));
+    let notes = format!(r#"<w:footnotes><w:footnote w:id="4"><w:p><w:r><w:t>Note</w:t></w:r></w:p>{row}</w:footnote></w:footnotes>"#);
+    let doc = |body: &str| {
+        let body = format!("<?xml version=\"1.0\"?><w:document><w:body>{body}</w:body></w:document>");
+        zipped(&[("word/document.xml", &body), ("word/styles.xml", STYLES), ("word/numbering.xml", NUMBERS), ("word/footnotes.xml", &notes)])
+    };
+    let unused = read(&doc(&p("", "Plain text"))).unwrap();
+    assert!(!unused.more && !unused.text.contains("[^4]"), "unused note stays out of the result");
+    let used = read(&doc(&(p("", "Text") + r#"<w:p><w:r><w:footnoteReference w:id="4"/></w:r></w:p>"#))).unwrap();
+    assert!(used.more && used.text.contains("[^4]"), "a cut note that is used is reported");
+}
+
 /// A heading and these paragraphs.
 pub fn file(heading: &str, paragraphs: &[String]) -> Vec<u8> {
     let body: String = paragraphs.iter().map(|text| p("", text)).collect();
