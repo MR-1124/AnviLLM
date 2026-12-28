@@ -14,7 +14,10 @@ pub fn find(command: &str) -> Result<PathBuf, String> {
 fn find_in(command: &str, folders: impl Iterator<Item = PathBuf>) -> Result<PathBuf, String> {
     let named = Path::new(command);
     if named.is_absolute() {
-        return with_ending(named).ok_or_else(|| format!("{command} is not there."));
+        return with_ending(named).ok_or_else(|| match candidates(named).any(|path| path.is_file()) {
+            true => format!("{command} is not executable."),
+            false => format!("{command} is not there."),
+        });
     }
     if named.components().count() > 1 {
         return Err(format!("{command} needs its whole path, from the drive or from / on."));
@@ -25,15 +28,19 @@ fn find_in(command: &str, folders: impl Iterator<Item = PathBuf>) -> Result<Path
 }
 
 fn with_ending(path: &Path) -> Option<PathBuf> {
+    candidates(path).find(|path| usable(path))
+}
+
+fn candidates(path: &Path) -> impl Iterator<Item = PathBuf> + '_ {
     let known = path.extension().and_then(|ending| ending.to_str()).is_some_and(|ending| ENDINGS.contains(&ending.to_lowercase().as_str()));
-    let tries = ENDINGS.iter().filter(|_| !known).map(|ending| {
+    let tries = ENDINGS.iter().filter(move |_| !known).map(move |ending| {
         let mut name = path.as_os_str().to_owned();
         name.push(".");
         name.push(ending);
         PathBuf::from(name)
     });
     // Beside `npx.cmd` lies a file `npx` for other systems, so the plain name comes last.
-    tries.chain([path.to_owned()]).find(|path| usable(path))
+    tries.chain([path.to_owned()])
 }
 
 /// On Unix a file that cannot run must not hide a later one that can.
@@ -87,6 +94,8 @@ mod tests {
         std::fs::set_permissions(&plain, std::fs::Permissions::from_mode(0o644)).unwrap();
         std::fs::set_permissions(&runnable, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(find_in("srv", [first, second].into_iter()).unwrap(), runnable);
+        let why = find_in(plain.to_str().unwrap(), [].into_iter()).unwrap_err();
+        assert!(why.contains("not executable"), "{why}");
         std::fs::remove_dir_all(root).unwrap();
     }
 }
