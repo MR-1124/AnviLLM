@@ -15,7 +15,7 @@ pub fn read(file: &Path) -> Result<Values, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Values::new()),
         Err(error) => return Err(format!("Can't read {}: {error}", file.display())),
     };
-    understand(&text).map_err(|error| format!("Mistake in {}: {error}", file.display()))
+    understand(&text).map_err(|error| format!("Error in {}: {error}", file.display()))
 }
 
 pub fn understand(text: &str) -> Result<Values, String> {
@@ -28,7 +28,7 @@ pub fn understand(text: &str) -> Result<Values, String> {
             .ok_or_else(|| format!("there is no setting “{name}”"))?;
         setting.accept(&value).map_err(|problem| format!("“{name}” {problem}, not {value}"))?;
         if values.insert(setting.name, value).is_some() {
-            return Err(format!("“{name}” is there twice, once with its older name"));
+            return Err(format!("“{name}” is in the file twice, once under its old name"));
         }
     }
     Ok(values)

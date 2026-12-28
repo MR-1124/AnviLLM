@@ -36,7 +36,7 @@ impl Place<'_> {
     pub fn idle(&self, own: String) -> String {
         match self {
             Self::Own => own,
-            Self::Here(host) => format!("On this computer · your engine at {host} answers"),
+            Self::Here(host) => format!("On this computer · using your server at {host}"),
             Self::Cloud(host) => format!("In the cloud · this chat and the files it reads are sent to {host}"),
         }
     }
@@ -66,7 +66,7 @@ impl Place<'_> {
 pub fn change_notice(service: &Service) -> String {
     let host = service.host();
     match is_here(&host) {
-        true => format!("From now on, your engine at {host} on this computer answers"),
+        true => format!("From now on, your server at {host} on this computer answers"),
         false => format!("From now on, what you send goes to {host}"),
     }
 }

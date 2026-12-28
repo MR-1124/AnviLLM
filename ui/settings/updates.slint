@@ -1,0 +1,43 @@
+// Is there a newer AnviLLM? Connected in `src/updates/`.
+
+import { Heading, SettingLine, Scroller } from "controls.slint";
+import { Button } from "../form.slint";
+
+export global UpdateSettings {
+    in property <bool> checking;
+    // What came out of the last check. Empty before the first one.
+    in property <string> title;
+    in property <string> about;
+    in property <bool> newer;
+    in property <string> page;
+    callback check;
+}
+
+export component UpdateSection inherits Scroller {
+    content-height: lines.preferred-height;
+    lines := VerticalLayout {
+        y: 0px;
+        width: 100%;
+        height: self.preferred-height;
+        padding-left: 22px;
+        padding-right: 22px;
+        Heading { text: "Updates"; }
+        SettingLine {
+            title: "Check for updates";
+            about: "Asks GitHub for the latest version, only when you press the button. AnviLLM sends nothing about you or your computer and downloads nothing.";
+            Button {
+                text: UpdateSettings.checking ? "Checking…" : "Check now";
+                clicked => { UpdateSettings.check(); }
+            }
+        }
+        if UpdateSettings.title != "" && !UpdateSettings.checking: SettingLine {
+            title: UpdateSettings.title;
+            about: UpdateSettings.about;
+            if UpdateSettings.newer: Button {
+                text: "Open download page";
+                main: true;
+                clicked => { Platform.open-url(UpdateSettings.page); }
+            }
+        }
+    }
+}

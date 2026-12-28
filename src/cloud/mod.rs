@@ -8,7 +8,7 @@ mod body;
 mod calls;
 pub mod http;
 mod json;
-mod key;
+pub mod key;
 mod limits;
 mod model;
 mod models;
@@ -95,7 +95,7 @@ pub fn come_back(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
 
 fn change(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, which: Option<usize>) {
     if app.borrow().busy {
-        menus::say(ui, app, "Wait for the answer or stop it, then change the model");
+        menus::say(ui, app, "Wait for the answer or stop it before you change the model");
         return;
     }
     let service = which.and_then(|at| app.borrow().cloud.services.get(at).cloned());

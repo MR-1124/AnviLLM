@@ -92,7 +92,7 @@ impl Browser {
         };
         tidy(&place);
         let profile = new_folder(&place).map_err(|error| format!("no temporary folder ({error})"))?;
-        let job = Job::new(Limits::BROWSER).ok_or("Windows can't hold the browser together")?;
+        let job = Job::new(Limits::BROWSER).ok_or("Windows can't put the browser in a job")?;
         let mut browser = Self { program: None, job, room, profile };
         let mut command = command(program, more, &browser.profile);
         if browser.room.is_some() {

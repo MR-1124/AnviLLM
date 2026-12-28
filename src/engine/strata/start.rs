@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use anvillm_engine_strata::{self as strata, model_files, Config, Loaded, ThinkEffort};
+use anvillm_engine_strata::{self as strata, table_file, Config, Loaded, ThinkEffort};
 use anyhow::Result;
 
 use super::checksum;
@@ -36,7 +36,7 @@ fn identity(file: &Path) -> Option<String> {
 /// Everything the saved state depends on, the tokens themselves included.
 fn key(kind: &str, config: &Config, start: &[u32], saved: &Path) -> Option<String> {
     let mut key = format!("program {}\n", identity(&std::env::current_exe().ok()?)?);
-    for part in model_files::parts(&config.model) {
+    for part in table_file::files(config) {
         let _ = writeln!(key, "model {} {}", part.display(), identity(&part)?);
     }
     let loading = (config.context, &config.cache_type_k, &config.cache_type_v, config.chunk, config.drafts);

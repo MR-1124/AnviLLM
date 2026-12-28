@@ -51,7 +51,7 @@ pub fn answer_again(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, message: 
             return;
         }
         let changed = exchange::changed_files(&messages[whole.clone()]);
-        app.notice = changed.then(|| "Files that were changed by the first answer stay changed".to_owned());
+        app.notice = changed.then(|| "Files that the first answer changed stay changed".to_owned());
         app.forget(whole.start + 1..whole.end);
     }
     begin(ui, app, timers);
@@ -91,6 +91,7 @@ pub fn begin(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
         app.instructions = app.project_instructions().to_owned();
         let chat = app.chat_for_model();
         app.model.start(&chat, &pictures, app.effort);
+        app.lend_documents();
         app.busy = true;
         app.thinking = Stopwatch::default();
         app.stats = Stats::start(&app.chats[0].id, app.model.state());

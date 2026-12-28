@@ -68,7 +68,7 @@ fn it_goes_on_after_a_broken_connection_and_takes_the_old_ones_place() {
     assert_eq!(kept(&folder, &source), Kept::Older(folder.join("1.0/browser")));
 
     let problem = get(&folder, &source, &mut |_, _| true).unwrap_err();
-    assert!(problem.contains("broke off"), "{problem}");
+    assert!(problem.contains("was lost"), "{problem}");
     assert_eq!(kept(&folder, &source), Kept::Older(folder.join("1.0/browser")), "the old one stays until then");
     get(&folder, &source, &mut |_, _| true).unwrap();
     assert_eq!(*asked.lock().unwrap(), [0, source.bytes as usize / 2]);
@@ -100,6 +100,21 @@ fn the_user_can_stop_it() {
     assert_eq!(get(&folder, &source, &mut |_, _| false).unwrap_err(), fetch::STOPPED);
     assert!(matches!(kept(&folder, &source), Kept::Nothing | Kept::Part(_)));
     remove(&folder).unwrap();
+}
+
+#[test]
+fn it_can_be_stopped_while_the_server_says_nothing() {
+    let (mut source, folder) = (serve(zip(&FILES)).0, folder("silent"));
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    source.address = format!("http://{}/small.zip", server.local_addr().unwrap());
+    let (send, ended) = std::sync::mpsc::channel();
+    let place = folder.clone();
+    std::thread::spawn(move || send.send(get(&place, &source, &mut |_, _| false)));
+    let (connection, _) = server.accept().unwrap();
+    let result = ended.recv_timeout(std::time::Duration::from_secs(5)).expect("it waits for the server");
+    assert_eq!(result.unwrap_err(), fetch::STOPPED);
+    drop(connection);
+    let _ = std::fs::remove_dir_all(folder);
 }
 
 /// The real file, loaded before: `ANVILLM_BROWSER_ZIP`.

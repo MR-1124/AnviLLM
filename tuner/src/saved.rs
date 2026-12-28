@@ -10,7 +10,7 @@ use crate::plan::{Choice, Free};
 
 const NAMES: [&str; 3] = ["threads", "spec-type", "spec-draft-n-max"];
 /// In the notes: the threads that go with this processor, set along with a model. They count as a
-/// default, so "Back to the defaults" ends there.
+/// default, so "Reset to defaults" ends there.
 const START: &str = "start-threads";
 
 fn place() -> Result<PathBuf, String> {
@@ -95,7 +95,7 @@ pub fn start_with(threads: usize) -> Result<(), String> {
     options.save(named("threads"), Some(threads.into())).map_err(|mistake| mistake.text)
 }
 
-/// Back to the defaults, except for what the user has set by hand.
+/// Reset to defaults, except for what the user has set by hand.
 pub fn put_back() -> Result<(), String> {
     let file = place()?;
     let mut options = Options::read()?;

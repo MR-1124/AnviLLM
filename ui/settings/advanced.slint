@@ -2,6 +2,7 @@
 
 import { Heading, SettingLine, Switch, Scroller } from "controls.slint";
 import { ToolLimitLine } from "tool_limit.slint";
+import { McpLines } from "mcp.slint";
 
 export global AdvancedSettings {
     in property <bool> room-early;
@@ -19,9 +20,11 @@ export component AdvancedSection inherits Scroller {
         Heading { text: "Advanced"; }
         ToolLimitLine { }
         SettingLine {
-            title: "Make room early in long jobs";
-            about: "Leaves out old file texts a little earlier and many at once. Fewer waits, but the model may have to open a file again.";
+            title: "Free up context early in long tasks";
+            about: "Removes old file contents from the context a little earlier and many at once. You wait less often, but the model may have to read a file again.";
             Switch { on: AdvancedSettings.room-early; toggled => { AdvancedSettings.toggled(); } }
         }
+        // Last, because its list can be long.
+        McpLines { }
     }
 }

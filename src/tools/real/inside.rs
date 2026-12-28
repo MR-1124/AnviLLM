@@ -18,8 +18,9 @@ const NAMES: [&str; 20] = [
     "--sysroot", "-dumpdir", "-working-directory",
 ];
 /// The same for Microsoft's compiler, which takes `-` for `/` as well.
-const NAMES_OF_CL: [&str; 14] = [
+const NAMES_OF_CL: [&str; 16] = [
     "Fo", "Fe", "Fd", "Fa", "Fm", "Fp", "FR", "Fr", "Fi", "FI", "FU", "AI", "doc", "external:I",
+    "Tc", "Tp",
 ];
 /// What follows these in a cargo command is the name of something, not a path.
 const NAMED: [&str; 10] =

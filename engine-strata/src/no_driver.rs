@@ -1,8 +1,7 @@
 //! Linux without NVIDIA's `libcuda.so.1`. There it can be missing although the screen already runs on NVIDIA's driver:
 //! Debian has it in a package of its own.
 
-pub const HELP: &str = "NVIDIA's driver for CUDA was not found. Install the NVIDIA driver of your system, on Debian also the \
-    package libcuda1, and restart the computer.";
+pub const HELP: &str = "The NVIDIA CUDA driver was not found. Install the NVIDIA driver for your system (on Debian also the package libcuda1) and restart the computer.";
 
 /// `None` when it is something else, and on Windows, where the driver always has it.
 pub(crate) fn problem(problem: &anyhow::Error) -> Option<String> {

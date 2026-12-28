@@ -70,6 +70,8 @@ fn compilers_do_not_follow_links_out() {
     for argv in [
         r#"["rustc", "-o", "up/x.exe", "a.rs"]"#,
         r#"["rustc", "-oup/x.exe", "a.rs"]"#,
+        r#"["rustc", "-Ooup/x.exe", "a.rs"]"#,
+        r#"["rustc", "-OL", "up", "a.rs"]"#,
         r#"["rustc", "--out-dir=up", "a.rs"]"#,
         r#"["rustc", "--emit=obj=up/new/x.o", "a.rs"]"#,
         r#"["rustc", "up/secret.txt"]"#,
@@ -97,4 +99,14 @@ fn a_link_named_like_a_command_or_a_package_is_no_path() {
     assert_eq!(led_out(&["--color", "never", "build", "-p", "up"]), None);
     assert_eq!(led_out(&["up", "--release"]), None, "as if there were a command of this name");
     assert_eq!(led_out(&["build", "--manifest-path", "up/Cargo.toml"]).as_deref(), Some("up/Cargo.toml"));
+}
+
+#[test]
+fn a_link_right_behind_an_option_of_cl_is_followed() {
+    let project = project_with_links();
+    let root = project.folder.canonicalize().unwrap();
+    for argument in ["/Tcup/x.c", "-Tpup/x.cpp"] {
+        assert!(crate::tools::real::inside::led_out("cl", &[argument.to_owned()], &root, &root).is_some(), "{argument}");
+    }
+    assert_eq!(crate::tools::real::inside::led_out("cl", &["/Tcin/x.c".to_owned()], &root, &root), None);
 }

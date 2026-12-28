@@ -18,7 +18,7 @@ export component NotificationSection inherits Scroller {
         Heading { text: "Notifications"; }
         SettingLine {
             title: "Show a notification";
-            about: "When an answer that took 10 seconds or longer is ready, or a tool waits for you, while you do something else. The taskbar lights up either way.";
+            about: "When AnviLLM is in the background and an answer that took 10 seconds or longer is ready, or a tool needs your permission. The taskbar button flashes either way.";
             Switch { on: NotificationSettings.on; toggled => { NotificationSettings.toggled(); } }
         }
     }

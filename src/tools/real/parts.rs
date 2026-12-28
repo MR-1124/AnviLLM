@@ -98,7 +98,9 @@ impl Parts {
 
 /// One name for every way to write the same path.
 pub fn key(call: &Call, folder: &Path) -> (PathBuf, String) {
-    let path = call.get("path").unwrap_or_default().to_lowercase();
+    let path = call.get("path").unwrap_or_default();
+    // Elsewhere a.txt and A.txt are two files.
+    let path = if cfg!(windows) { path.to_lowercase() } else { path.to_owned() };
     let parts: Vec<_> = path.split(['/', '\\']).filter(|part| !part.is_empty() && *part != ".").collect();
     (folder.to_owned(), parts.join("/"))
 }

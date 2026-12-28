@@ -12,14 +12,13 @@ unless you pick a cloud model yourself.
 
 ## Things to try
 
-- No model yet? Press *Auto tune* at the lower left. It finds one for this computer, downloads \
-it and sets everything up.
+- No model yet? Press *Auto tune* at the bottom left. It finds one for this computer, downloads it and sets everything up.
 - Ask something. While the model is still loading, your message waits for it.
-- Add a project with the plus beside *Projects*, and ask about the files in its folder. Chats \
+- Add a project with the plus next to *Projects*, and ask about the files in its folder. Chats \
 without a project have a sandbox folder of their own.
 - Before a tool changes a file, you see the change and decide. `Shift+Tab` switches between \
 Default, Auto and YOLO.
-- Type `/` for all commands. The plus beside the message box adds pictures and text files.
+- Type `/` for all commands. The plus next to the message box adds images, text files, PDF and Word files.
 - Press `Ctrl+B` and send a message to watch the experts at work.
 
 All keyboard shortcuts are under *Help* in the menu at the top left.";

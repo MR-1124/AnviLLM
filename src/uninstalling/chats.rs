@@ -32,6 +32,8 @@ pub fn count(places: &Places) -> usize {
 
 pub fn delete(places: &Places) -> Vec<String> {
     let mut left = place::delete(&files(places));
+    let folders = ["chats", "pictures", "undo"].map(|name| places.saved.join(name));
+    left.extend(place::unreadable(folders.iter().map(PathBuf::as_path)));
     left.extend(keep_in_list(places, |name| !OF_CHATS.contains(&name)));
     left
 }

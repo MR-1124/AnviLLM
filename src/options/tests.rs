@@ -59,7 +59,7 @@ fn a_mistake_in_the_file_is_named() {
     for (text, part) in [
         (r#"{"contxt": 1}"#, "there is no setting “contxt”"),
         (r#"{"ctx-size": "big"}"#, "“ctx-size” needs a whole number from 4096 to 1048576, not \"big\""),
-        (r#"{"ctx-size": 8192, "context_tokens": 8192}"#, "there twice"),
+        (r#"{"ctx-size": 8192, "context_tokens": 8192}"#, "in the file twice"),
         (r#"{"temp": 9}"#, "“temp” needs a number from 0 to 5"),
         ("{", "line 1"),
     ] {

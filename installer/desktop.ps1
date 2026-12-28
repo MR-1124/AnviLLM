@@ -21,5 +21,5 @@ foreach ($name in "InstallUISequence", "InstallExecuteSequence") {
 
 Add-Row CheckBox "Property", "Value" "DESKTOPICON", "1"
 function Add-DesktopBox([string]$page, [int]$y) {
-    Add-Control $page "Desktop" "CheckBox" @(20, $y, 330, 17) @{ Property = "DESKTOPICON"; Text = "Put an icon on the &desktop" }
+    Add-Control $page "Desktop" "CheckBox" @(20, $y, 330, 17) @{ Property = "DESKTOPICON"; Text = "Create a &desktop shortcut" }
 }

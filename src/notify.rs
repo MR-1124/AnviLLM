@@ -42,9 +42,9 @@ impl Reason {
     fn words(self) -> &'static str {
         match self {
             Reason::Done | Reason::Opened | Reason::Watched => "The answer is ready",
-            Reason::Paused => "The model paused and wants to go on",
+            Reason::Paused => "The model paused and wants to continue",
             Reason::Failed => "The model could not answer",
-            Reason::Asking => "A tool waits for your permission",
+            Reason::Asking => "A tool is waiting for your permission",
         }
     }
 
@@ -160,7 +160,7 @@ pub fn switch(ui: &AppWindow, app: &Shared) {
         let app = &mut *app.borrow_mut();
         app.notify.on = !app.notify.on;
         app.notice = Some(match app.notify.on {
-            true => "Notifications are on, for when you do something else meanwhile".to_owned(),
+            true => "Notifications are on. They only appear when AnviLLM is in the background".to_owned(),
             false => "Notifications are off. The taskbar still shows when an answer is ready".to_owned(),
         });
         app.save_list();

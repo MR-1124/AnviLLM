@@ -4,11 +4,13 @@ use super::*;
 use crate::tools::{advance, answer, parse, Activity, Answer, Approvals, Change, Mode, Progress, State};
 
 mod early;
+mod documents;
 mod edits;
 mod inside;
 mod pages;
 mod parts;
 mod programs;
+mod stopping;
 #[cfg(windows)]
 mod windows_links;
 
@@ -220,6 +222,9 @@ fn links_lead_nowhere_outside() {
 fn opens_only_files_that_are_there() {
     let mut project = Project::new(&[("pages/a.txt", "A")]);
     for path in ["pages", "gone.html", "../secret.txt"] {
-        assert!(!project.run("open_file", &[("path", path)]).worked, "{path}");
+        // Not from the model's text: that knows the tool only after the user has chosen it.
+        let call = Call::known("open_file", vec![("path".to_owned(), path.to_owned())]).unwrap();
+        project.runner.start(&call, &project.folder.clone());
+        assert!(!project.wait().worked, "{path}");
     }
 }

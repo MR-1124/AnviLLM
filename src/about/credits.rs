@@ -29,7 +29,7 @@ pub fn list() -> Vec<Credit> {
     if cfg!(feature = "strata") {
         list.push(credit(
             "NVIDIA CUDA",
-            "NVIDIA's own files, for calculating on the graphics card.",
+            "NVIDIA's own files, for running on the GPU.",
             "https://developer.nvidia.com/cuda-toolkit",
             "NVIDIA's license",
             "https://docs.nvidia.com/cuda/eula/index.html",
@@ -44,10 +44,17 @@ pub fn list() -> Vec<Credit> {
     ));
     list.push(credit(
         "three.js",
-        "3D for web pages, for when the model checks its own pages without internet.",
+        "3D for web pages, used when pages are checked without internet.",
         "https://threejs.org",
         "MIT License",
         "https://github.com/mrdoob/three.js/blob/dev/LICENSE",
+    ));
+    list.push(credit(
+        "Adobe Glyph List",
+        "Character names, for reading PDF files. Reduced.",
+        "https://github.com/adobe-type-tools/agl-aglfn",
+        "BSD 3-Clause License",
+        "https://github.com/adobe-type-tools/agl-aglfn/blob/master/LICENSE.md",
     ));
     list.push(credit(
         "Fonts",
@@ -58,7 +65,7 @@ pub fn list() -> Vec<Credit> {
     ));
     list.push(credit(
         &format!("{} Rust libraries", licenses::library_count()),
-        "Small parts by many people, each with a license of its own.",
+        "Small components by many people, each with its own license.",
         "",
         "",
         "",

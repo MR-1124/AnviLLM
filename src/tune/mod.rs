@@ -54,14 +54,14 @@ fn open(ui: &AppWindow, app: &Shared) {
         return;
     };
     if app.borrow().busy {
-        return menus::say(ui, app, "Wait for the answer or stop it, then start Auto tune");
+        return menus::say(ui, app, "Wait for the answer or stop it before you start Auto tune");
     }
     settings::close(ui, app);
     {
         let app = &mut *app.borrow_mut();
         app.model.replace(Box::new(run::Running { program }));
         app.tune.running = true;
-        app.notice = Some("Auto tune is open. The model comes back when you close it.".to_owned());
+        app.notice = Some("Auto tune is open. The model is reloaded when you close it.".to_owned());
     }
     ui.global::<Tune>().set_running(true);
     status::refresh(ui, app);

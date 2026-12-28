@@ -15,8 +15,8 @@ pub(super) fn models(app: &App) -> Vec<Entry> {
     let mut entries =
         vec![heading("On this computer"), Entry { checked: loaded, ..entry(&here, "", Action::UseModel(None)) }];
     match unloading::offered(app) {
-        UnloadButton::Unload => entries.push(entry("Unload it", "Frees its memory", Action::Unload)),
-        UnloadButton::Load => entries.push(entry("Load it again", "", Action::Unload)),
+        UnloadButton::Unload => entries.push(entry("Unload model", "Frees up memory", Action::Unload)),
+        UnloadButton::Load => entries.push(entry("Reload model", "", Action::Unload)),
         UnloadButton::Hidden => {}
     }
     let services = |cloud: bool| {
@@ -32,9 +32,9 @@ pub(super) fn models(app: &App) -> Vec<Entry> {
     entries.push(heading("In the cloud"));
     entries.extend(services(true));
     if let Some(at) = active {
-        entries.push(entry("Settings of this model", "", Action::CloudSettings(Some(at))));
+        entries.push(entry("Settings for this model", "", Action::CloudSettings(Some(at))));
     }
-    entries.push(entry("Add a cloud model or local engine", "", Action::CloudSettings(None)));
+    entries.push(entry("Add a cloud model or local server", "", Action::CloudSettings(None)));
     entries
 }
 
@@ -43,8 +43,8 @@ pub fn ask_before_sending(ui: &AppWindow, app: &Shared, host: &str) {
     let cloud = !is_here(host);
     let entries = vec![
         heading(match cloud {
-            true => "This chat has things that never left this computer.",
-            false => "Your engine has not seen this chat yet.",
+            true => "This chat has content that has never left this computer.",
+            false => "Your server has not seen this chat yet.",
         }),
         entry("Send only this message, in a new chat", "", Action::SendInNewChat),
         Entry {

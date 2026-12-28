@@ -41,41 +41,41 @@ export component CloudSettingsLayer inherits Dialog {
         padding: 20px;
         spacing: 5px;
         Text {
-            text: !CloudSettings.known ? "Add a cloud model or local engine" : CloudSettings.here ? "Local engine" : "Cloud model";
+            text: !CloudSettings.known ? "Add a cloud model or local server" : CloudSettings.here ? "Local server" : "Cloud model";
             color: Theme.text;
             font-size: 18px;
             font-weight: 600;
         }
         Text {
-            text: CloudSettings.here ? "It runs on this computer. Your chat and the files it reads go to that engine."
-                : "While you use it, your chat and the files it reads leave this computer.";
+            text: CloudSettings.here ? "It runs on this computer. Your chat and the files it reads are sent to that server."
+                : "While you use it, your chat and the files it reads are sent to this service.";
             color: CloudSettings.here ? Theme.muted : Theme.cloud;
             font-size: 12.5px;
             wrap: word-wrap;
         }
         Rectangle { height: 3px; }
-        Label { text: "Address of the service"; }
+        Label { text: "Server address (base URL)"; }
         address := Field {
             text <=> CloudSettings.address;
-            hint: "Such as https://example.com/v1 or http://localhost:8080/v1";
+            hint: "For example https://example.com/v1 or http://localhost:8080/v1";
             edited => { CloudSettings.address-edited(); }
         }
         Rectangle { height: 3px; }
-        Label { text: "Your key"; }
+        Label { text: "API key"; }
         HorizontalLayout {
             spacing: 10px;
             key := Field {
                 secret: true;
                 horizontal-stretch: 1;
                 text <=> CloudSettings.key;
-                hint: CloudSettings.key-keeper == "" ? "No keyring here: kept until AnviLLM closes"
-                    : CloudSettings.has-key ? "Saved in " + CloudSettings.key-keeper + ". Type a new one to change it"
-                    : CloudSettings.key-keeper == "Windows" ? "Kept in Windows' own store for passwords" : "Kept in the keyring of your desktop";
+                hint: CloudSettings.key-keeper == "" ? "No keyring found: kept until AnviLLM closes"
+                    : CloudSettings.has-key ? "Saved in " + CloudSettings.key-keeper + ". Enter a new one to change it"
+                    : CloudSettings.key-keeper == "Windows" ? "Stored in Windows Credential Manager" : "Stored in your desktop's keyring";
             }
             VerticalLayout {
                 alignment: center;
                 Button {
-                    text: CloudSettings.asking ? "Asking" : "Find models";
+                    text: CloudSettings.asking ? "Searching" : "Find models";
                     enabled: !CloudSettings.asking;
                     clicked => { CloudSettings.find(); }
                 }
@@ -85,7 +85,7 @@ export component CloudSettingsLayer inherits Dialog {
         Label { text: "Model"; }
         Field {
             text <=> CloudSettings.model;
-            hint: "The name of a model, or part of it to search";
+            hint: "Model name, or part of it to search";
             edited => { CloudSettings.model-edited(); }
         }
         Rectangle {
@@ -137,9 +137,9 @@ export component CloudSettingsLayer inherits Dialog {
             }
         }
         Rectangle { height: 2px; }
-        Check { text: "It can look at pictures"; on <=> CloudSettings.pictures; }
+        Check { text: "The model supports images (vision)"; on <=> CloudSettings.pictures; }
         if CloudSettings.can-be-private: Check {
-            text: "Only providers that keep nothing and don't train on it";
+            text: "Only providers that don't store your data or train on it";
             on <=> CloudSettings.private;
         }
         Rectangle { height: 3px; }

@@ -68,7 +68,7 @@ impl Fit {
                 return Ok(shorter);
             }
         }
-        bail!("the last message is too long for the model. Send a shorter one, or make the context larger in the settings")
+        bail!("the last message is too long for the model. Send a shorter one, or increase the context length in the settings")
     }
 
     fn known_start(&self, turns: &[Turn]) -> Option<usize> {

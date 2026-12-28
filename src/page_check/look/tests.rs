@@ -149,3 +149,16 @@ fn stop_ends_it_and_nothing_stays() {
     assert!(started.elapsed() < Duration::from_millis(2500), "{:?}", started.elapsed());
     let _ = std::fs::remove_dir_all(folder);
 }
+
+#[test]
+#[ignore = "needs a browser"]
+fn a_shape_with_a_value_that_is_no_number_is_named() {
+    // Rounding makes (1 - 0.70) / 0.30 a little more than 1, and a power of a negative number is NaN.
+    let bell = "if (!window.bell) { window.bell = 1; const points = [];
+for (let i = 0; i <= 40; i++) { const t = i / 40; points.push(new THREE.Vector2(t < 0.7 ? 1 : Math.pow(1 - (t - 0.70) / 0.30, 0.6), t)); }
+scene.add(new THREE.Mesh(new THREE.LatheGeometry(points, 32), cube.material)); }";
+    let seen = see(&cube(bell)).unwrap();
+    let [error] = &seen.errors[..] else { panic!("{seen:?}") };
+    assert!(error.contains("radius is NaN") && error.contains("(page.html, line "), "{error}");
+    assert!(error.contains("It is a LatheGeometry") && error.contains("points[40].x is NaN (the last is points[40])"), "{error}");
+}

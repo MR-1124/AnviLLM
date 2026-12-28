@@ -39,7 +39,7 @@ struct Time {
     picture: &'static [u8],
 }
 
-/// Before the first one it is still night.
+/// Before the first one it is still night. The sleeping cat is part of the picture of the night.
 const TIMES: [Time; 4] = [
     Time { from: 6, greeting: "Good morning. The fire is lit.", picture: include_bytes!("art/morning.png") },
     Time { from: 10, greeting: "The forge is open.", picture: include_bytes!("art/day.png") },
@@ -106,16 +106,4 @@ fn load(view: &ForgeView, time: usize) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_hour_has_its_picture() {
-        let times: Vec<usize> = [0, 5, 6, 9, 10, 16, 17, 21, 22, 23].map(time_at).into();
-        assert_eq!(times, [3, 3, 0, 0, 1, 1, 2, 2, 3, 3]);
-        for time in TIMES {
-            let picture = image::load_from_memory(time.picture).unwrap();
-            assert_eq!((picture.width(), picture.height()), (4 * 144, 2 * 66));
-        }
-    }
-}
+mod tests;

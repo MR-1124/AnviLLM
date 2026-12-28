@@ -3,7 +3,8 @@
 Usage: python3 tools/forge_art.py <folder with morning.png, day.png, evening.png and night.png>
 
 The sheets are drawn by anvillm-art/source/forge_empty.py in the project's shared folder. Before that, set
-BG in cosy.py to the color of the window (src/palette.rs), because the soft edge fades into it."""
+BG in cosy.py to the color of the window (src/palette.rs), because the soft edge fades into it.
+night.png comes from sleeping_cat.py in the same folder, which draws the cat asleep."""
 import sys
 from pathlib import Path
 from PIL import Image

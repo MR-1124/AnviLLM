@@ -77,7 +77,7 @@ Left out on purpose:
   too full shows in prefill, so such settings never win.
 - The winner runs against the old settings twice more, taking turns. Only if it wins again, it is saved.
 - A setting that the user has written into the file or given as a flag is never changed. What Auto tune
-  has set is noted in `anvillm-tune.json`, and "Back to the defaults" takes only that out again.
+  has set is noted in `anvillm-tune.json`, and "Reset to defaults" takes only that out again.
 - Every measurement is a process of its own (`ANVILLM_TUNE_RUN`), because the engine takes the number of
   threads only once. It ends without saving which experts were used, so the tests don't change what the
   engine has learned from the user's chats.
@@ -94,7 +94,7 @@ list of models that fit a computer. What was changed: `engine-strata/CHANGES-TO-
 ## Sharing a result
 
 Auto tune is marked as beta until it has been tried on more kinds of computers. "Copy result" puts a few
-lines on the clipboard for that: graphics card, processor, RAM, the two settings, decode and prefill. No name
+lines on the clipboard for that: GPU, CPU, RAM, the two settings, decode and prefill. No name
 of the user, the computer, a folder or the model's file is in it, and nothing is sent. The text is made in
 `src/share.rs`, and the parts are looked up in `src/computer.rs`. The card is the first one of the NVIDIA
 driver, which is the one that the engine uses.

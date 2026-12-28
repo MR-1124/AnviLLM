@@ -24,7 +24,7 @@ export component SendButton inherits Rectangle {
     if root.stops: Rectangle { width: 11px; height: 11px; border-radius: 2.5px; background: Theme.on-accent; }
     area := TouchArea { clicked => { if (root.stops) { root.stop(); } else { root.send(); } } }
     Tip {
-        text: root.stops ? "Stop the reply" : root.busy ? "Send it when the reply is done" : "Send";
+        text: root.stops ? "Stop the answer" : root.busy ? "Send when the answer is done" : "Send";
         keys: root.stops ? "Esc" : "Enter";
         hot: area.has-hover;
     }

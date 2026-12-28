@@ -147,9 +147,9 @@ export component Sidebar inherits Rectangle {
                 indent: item.nested ? 47px : 10px;
                 extra: item.kind == 1 ? "M 8 4 L 8 12 M 4 8 L 12 8"
                     : "M 3.5 5 L 12.5 5 M 6.5 5 L 6.5 3.5 L 9.5 3.5 L 9.5 5 M 4.8 5 L 5.4 13 L 10.6 13 L 11.2 5";
-                extra-tip: item.kind == 1 ? "New chat in this project" : item.confirm ? "Press again to delete it for good" : "Delete this chat";
+                extra-tip: item.kind == 1 ? "New chat in this project" : item.confirm ? "Press again to delete permanently" : "Delete this chat";
                 has-settings: item.kind == 1;
-                more-tip: item.kind == 1 ? "Settings of this project" : "Rename or delete";
+                more-tip: item.kind == 1 ? "Project settings" : "Rename or delete";
                 more-clicked(y) => {
                     SideMenu.top = y + 4px;
                     if (item.kind == 1) { SideMenu.open-project(item.id); } else { SideMenu.open-chat(item.id); }

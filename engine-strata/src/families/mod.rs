@@ -108,7 +108,7 @@ fn find(about: &About) -> Result<&'static dyn Family> {
     }
     let known: Vec<_> = ALL.iter().map(|family| family.name()).collect();
     bail!(
-        "AnviLLM can't talk to this kind of model yet ({}). It works with {}. Choose another model file in the settings",
+        "AnviLLM doesn't support this model architecture yet ({}). It supports {}. Choose another model file in the settings",
         about.architecture,
         known.join(", "),
     )

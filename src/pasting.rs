@@ -32,7 +32,7 @@ fn is_long(text: &str) -> bool {
 
 fn card(text: String) -> File {
     let name = match text.trim().lines().count() {
-        1 => format!("Pasted · {} letters", text.chars().count()),
+        1 => format!("Pasted · {} characters", text.chars().count()),
         lines => format!("Pasted · {lines} lines"),
     };
     File { name, text, pasted: true, ..File::default() }
@@ -47,7 +47,7 @@ mod tests {
         assert!(!is_long("one\ntwo\n"));
         assert!(is_long(&"line\n".repeat(MOST_LINES + 1)));
         let long = card("å".repeat(60_000));
-        assert_eq!(long.name, "Pasted · 60000 letters");
+        assert_eq!(long.name, "Pasted · 60000 characters");
         assert!(long.for_model().contains(&"å".repeat(60_000)));
         assert_eq!(card("a\nb\n".to_owned()).name, "Pasted · 2 lines");
     }

@@ -52,6 +52,11 @@ impl Options {
         Ok(options)
     }
 
+    /// Only what the file has, for a start with other words than settings behind the program's name.
+    pub fn saved() -> Result<Self, String> {
+        Ok(Self { file: file::read(&place()?)?, flags: Values::new() })
+    }
+
     fn check(&self) -> Result<(), Mistake> {
         check::together(self)
     }

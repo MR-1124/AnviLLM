@@ -42,7 +42,7 @@ impl Effort {
             Self::XHigh => "for the hardest questions",
             Self::Usual | Self::High => "thinks as long as it needs",
             Self::Low => "short thoughts",
-            Self::Off => "answers at once",
+            Self::Off => "answers right away",
         }
     }
 }

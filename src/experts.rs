@@ -33,7 +33,7 @@ pub const LAYERS: usize = 40;
 pub const EXPERTS: usize = 256;
 
 /// For a model of another size. The places of the experts are worked out ahead, by `tools/bake_brain.py`.
-pub const DOES_NOT_FIT: &str = "The brain is drawn for 40 layers of 256 experts, and this model has other numbers";
+pub const DOES_NOT_FIT: &str = "The brain is drawn for 40 layers with 256 experts each, and this model has a different size";
 
 /// Steps that wait for the brain view. It takes them twenty times a second, so more than this
 /// means that nobody looks.

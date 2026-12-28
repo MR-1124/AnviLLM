@@ -35,14 +35,15 @@ fn inside(group: usize, app: &App) -> Vec<Entry> {
         "File" => vec![
             entry("New chat", "Ctrl+N", Action::NewChat),
             entry("New project", "", Action::NewProject),
-            entry("Add files or pictures", "Ctrl+U", Action::AddFiles),
+            entry("Add files or images", "Ctrl+U", Action::AddFiles),
+            entry("Save chat as...", "/save", Action::SaveThisChat),
             entry("Open this chat's folder", "", Action::OpenFolder),
             entry("Quit", "/quit", Action::Quit),
         ],
         "Edit" => vec![
             entry("Copy the last answer", "/copy", Action::CopyAnswer),
             entry("Rename this chat", "F2", Action::Rename(app.current)),
-            entry("Search in chats", "Ctrl+K", Action::Search),
+            entry("Search chats", "Ctrl+K", Action::Search),
         ],
         "View" => vec![
             entry("Show or hide the sidebar", "", Action::Sidebar),

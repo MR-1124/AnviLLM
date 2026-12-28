@@ -3,22 +3,23 @@
 use std::rc::Rc;
 
 use super::actions::{self, Action};
-use super::{close, entry, show, Entry, Kind, Menu};
-use crate::app::{Shared, Timers};
+use super::{close, entry, show, skills, Entry, Kind, Menu};
+use crate::app::{App, Shared, Timers};
 use crate::effort::Effort;
 use crate::replying::start_reply;
 use crate::{attaching, notes, status, waiting, AppWindow};
 
-const COMMANDS: [(&str, &str, Action); 15] = [
-    ("/file", "Add a picture or text file", Action::AddFiles),
+const COMMANDS: [(&str, &str, Action); 16] = [
+    ("/file", "Add an image, text, PDF or Word file", Action::AddFiles),
     ("/new", "Start a new chat", Action::NewChat),
-    ("/search", "Search in chats", Action::Search),
-    ("/rag", "Look in my notes and earlier chats first, on or off", Action::Notes),
+    ("/search", "Search chats", Action::Search),
+    ("/rag", "Turn looking in my notes and earlier chats first on or off", Action::Notes),
     ("/model", "Choose the model, here or in the cloud", Action::Model),
     ("/effort", "Choose how long the model thinks", Action::Model),
-    ("/mode", "Change when tools ask", Action::Modes),
+    ("/mode", "Change when tools ask for permission", Action::Modes),
     ("/compact", "Leave out old tool results and thoughts", Action::MakeRoom),
     ("/copy", "Copy the last answer", Action::CopyAnswer),
+    ("/save", "Save this chat as a file", Action::SaveThisChat),
     ("/folder", "Open this chat's folder", Action::OpenFolder),
     ("/think", "Show or hide thoughts", Action::Thoughts),
     ("/brain", "Show or hide the brain", Action::Brain),
@@ -33,9 +34,15 @@ pub(super) fn matching(typed: &str) -> Vec<Entry> {
     fits.map(|&(name, help, action)| entry(name, help, action)).collect()
 }
 
+pub(super) fn entries(app: &App, typed: &str) -> Vec<Entry> {
+    let mut all = matching(typed);
+    all.extend(skills::matching(app, typed));
+    all
+}
+
 /// The menu follows what is typed, as long as it can still become a command.
 pub fn typed(ui: &AppWindow, app: &Shared, text: &str) {
-    let entries = if text.starts_with('/') { matching(text) } else { Vec::new() };
+    let entries = if text.starts_with('/') { entries(&app.borrow(), text) } else { Vec::new() };
     match entries.is_empty() {
         true => close(ui, app),
         false => show(ui, app, Some(Menu { kind: Kind::Commands, entries, at: 0, side: None })),
@@ -79,7 +86,19 @@ fn is_command(word: &str) -> bool {
 /// Do what was typed: a command, or a message for the model.
 pub fn send(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, text: &str) {
     close(ui, app);
-    match read(text) {
+    let line = read(text);
+    if matches!(line, Line::Message | Line::Unknown(_)) {
+        if skills::is_command(&app.borrow(), text) {
+            return actions::run(ui, app, timers, Action::Skills);
+        }
+        match skills::typed(ui, app, text) {
+            // The skill waits above the box for what is wanted with it.
+            Some("") => return,
+            Some(rest) => return send(ui, app, timers, rest),
+            None => {}
+        }
+    }
+    match line {
         Line::Message if attaching::hold(ui, app, text) => {}
         Line::Message if app.borrow().busy => waiting::keep(ui, app, text),
         Line::Message => start_reply(ui, app, timers, text),
@@ -88,7 +107,7 @@ pub fn send(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, text: &str) {
         Line::Notes(folder) => notes::switch(ui, app, Some(folder)),
         Line::Unknown(line) => {
             ui.invoke_put_text(line.into());
-            app.borrow_mut().notice = Some(format!("There is no command {line}. Type / to see all"));
+            app.borrow_mut().notice = Some(format!("Unknown command {line}. Type / to see all commands"));
             status::refresh(ui, app);
         }
     }

@@ -61,7 +61,8 @@ fn flags(choice: Choice) -> Vec<String> {
         0 => ["--spec-type=none".to_owned(), String::new()],
         count => ["--spec-type=draft-mtp".to_owned(), format!("--spec-draft-n-max={count}")],
     };
-    let mut flags = vec![format!("--threads={}", choice.threads)];
+    // In Eco the rests would be measured too, and the best threads are the same.
+    let mut flags = vec![format!("--threads={}", choice.threads), "--power=standard".to_owned()];
     flags.extend(guessing.into_iter().filter(|flag| !flag.is_empty()));
     flags
 }
@@ -112,11 +113,11 @@ fn wait(child: &mut Child, too_long: Duration, stop: &AtomicBool) -> Result<bool
 /// The engine may print lines of its own before the result.
 fn understand(text: &str) -> Result<Speeds, String> {
     let line = text.lines().rev().find_map(|line| serde_json::from_str::<serde_json::Value>(line).ok().filter(|line| line.is_object()));
-    let line = line.ok_or("The model stopped without a word")?;
+    let line = line.ok_or("The model stopped without an error message")?;
     if let Some(problem) = line.get("problem").and_then(|problem| problem.as_str()) {
         return Err(problem.to_owned());
     }
-    Speeds::from_json(&line).ok_or_else(|| "The model gave no speed".to_owned())
+    Speeds::from_json(&line).ok_or_else(|| "The model reported no speed".to_owned())
 }
 
 #[cfg(test)]
@@ -133,7 +134,7 @@ mod tests {
 
     #[test]
     fn flags_are_understood_by_the_settings() {
-        for (guesses, count) in [(0, 2), (2, 3)] {
+        for (guesses, count) in [(0, 3), (2, 4)] {
             assert_eq!(flags(Choice { threads: 8, guesses }).len(), count);
         }
     }

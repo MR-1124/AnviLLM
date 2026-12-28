@@ -27,12 +27,12 @@ export component CloudSection inherits Scroller {
         padding-right: 22px;
         Heading {
             text: "Other models";
-            note: "With your own key at a service. Nothing leaves this computer until you pick one in the model's menu.";
+            note: "Cloud models with your own API key, and local servers such as LM Studio or Ollama. Nothing leaves this computer until you choose a cloud model in the model menu.";
         }
         for model[at] in CloudList.models: VerticalLayout {
             SettingLine {
                 title: model.name;
-                about: root.asked == at ? "Delete it? Its key goes too, unless another model here uses the same service." : model.about;
+                about: root.asked == at ? "Delete it? Its API key is deleted too, unless another model here uses the same service." : model.about;
                 badge: model.used ? "In use" : "";
                 HorizontalLayout {
                     spacing: 8px;
@@ -60,7 +60,7 @@ export component CloudSection inherits Scroller {
             Separator { }
         }
         SettingLine {
-            title: CloudList.models.length == 0 ? "None yet" : "Another one";
+            title: CloudList.models.length == 0 ? "None yet" : "Add another";
             problem: CloudList.problem;
             Button { text: "Add"; clicked => { CloudList.edit(-1); } }
         }

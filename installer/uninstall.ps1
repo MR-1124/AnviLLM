@@ -16,10 +16,10 @@ Add-Row CustomAction "Action", "Type", "Source", "Target" "DeleteTicked", 98, "I
 # --- The page that asks. No box has a tick at first, and what isn't there has no box. ---
 $order = "Cancel", "Chats", "Settings", "Models", "Uninstall"
 Add-Page Remove "Uninstall AnviLLM" @("Cancel=Cancel", "Uninstall=&Uninstall") $order "Cancel" "Cancel"
-Add-Text Remove "About" @(20, 56, 330, 12) "Tick what should be deleted too. Everything else stays on your PC."
+Add-Text Remove "About" @(20, 56, 330, 12) "Select what else to delete. Everything else stays on your PC."
 $boxes = @(
     @("Chats", "&Chats and their pictures", "CHATSFOUND", "DELETECHATS", "chats"),
-    @("Settings", "&Settings and saved keys", "SETTINGSFOUND", "DELETESETTINGS", "settings"),
+    @("Settings", "&Settings and saved API keys", "SETTINGSFOUND", "DELETESETTINGS", "settings"),
     @("Models", "&Models that Auto tune downloaded", "MODELSFOUND", "DELETEMODELS", "models"))
 for ($i = 0; $i -lt $boxes.Count; $i++) {
     $name, $text, $found, $property, $word = $boxes[$i]
@@ -29,7 +29,7 @@ for ($i = 0; $i -lt $boxes.Count; $i++) {
     Add-Row CheckBox "Property", "Value" $property, $word
     Add-Row ControlCondition "Dialog_", "Control_", "Action", "Condition" "Remove", $name, "Hide", "NOT $found"
 }
-Add-Text Remove "Own" @(20, 166, 335, 12) "Files that the model made for you, and models you brought yourself, always stay."
+Add-Text Remove "Own" @(20, 166, 335, 12) "Files the model created for you, and models you added yourself, are always kept."
 $ticked = "DELETECHATS OR DELETESETTINGS OR DELETEMODELS"
 # The question takes the place of this page. An answer from a page on top of it can come too late for the next event.
 Add-Events Remove "Uninstall" @(@("NewDialog", "Sure", $ticked), ($stay + "NOT ($ticked)"))
@@ -37,8 +37,8 @@ Add-Events Remove "Cancel" @(, @("EndDialog", "Exit"))
 Set-TabOrder Remove $order
 
 $order = "No", "Yes"
-Add-Page Sure "Delete for good?" @("No=&Go back", "Yes=&Delete") $order "No" "No"
-Add-Text Sure "About" @(20, 62, 330, 60) "What you ticked is deleted for good. It doesn't go to the Recycle Bin.`r`n`r`nThen AnviLLM is removed."
+Add-Page Sure "Delete permanently?" @("No=&Go back", "Yes=&Delete") $order "No" "No"
+Add-Text Sure "About" @(20, 62, 330, 60) "What you selected will be deleted permanently and won't go to the Recycle Bin.`r`n`r`nThen AnviLLM will be uninstalled."
 Add-Events Sure "Yes" @(@("[SURE]", "1"), $stay)
 Add-Events Sure "No" @(, @("NewDialog", "Remove"))
 Set-TabOrder Sure $order
@@ -50,7 +50,7 @@ Add-Control Removing "Bar" "ProgressBar" @(20, 98, 330, 12) @{ Attributes = 0x10
 Add-Row EventMapping "Dialog_", "Control_", "Event", "Attribute" "Removing", "Bar", "SetProgress", "Progress"
 
 Add-Page Gone "AnviLLM is uninstalled" @(, "Close=&Finish") @(, "Close") "Close" "Close"
-Add-Text Gone "About" @(20, 62, 330, 90) "The program is gone. What you didn't tick is still on your PC, and AnviLLM finds it again if you install it another time."
+Add-Text Gone "About" @(20, 62, 330, 90) "AnviLLM has been uninstalled. What you didn't select is still on your PC, and AnviLLM will find it if you install it again."
 Add-Events Gone "Close" @(, $stay)
 Set-TabOrder Gone @(, "Close")
 

@@ -5,13 +5,14 @@ mod answers;
 mod files;
 mod guessing;
 mod memory;
+mod power;
 mod preheat;
 mod speed;
 
 use super::option::{Group, Setting};
 
 pub const GROUPS: &[Group] =
-    &[files::FILES, memory::MEMORY, answers::ANSWERS, speed::SPEED, preheat::PREHEAT, guessing::GUESSING];
+    &[files::FILES, power::POWER, memory::MEMORY, answers::ANSWERS, speed::SPEED, preheat::PREHEAT, guessing::GUESSING];
 
 pub fn all() -> impl Iterator<Item = &'static Setting> {
     GROUPS.iter().flat_map(|group| group.settings)

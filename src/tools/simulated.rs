@@ -138,8 +138,9 @@ impl ToolRunner for SimulatedRunner {
         Some(self.carry_out(&call))
     }
 
-    fn cancel(&mut self) {
+    fn cancel(&mut self) -> Option<Outcome> {
         self.running = None;
+        None
     }
 }
 

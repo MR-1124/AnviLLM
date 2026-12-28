@@ -14,9 +14,9 @@ use crate::engine::State;
 use crate::{cloud, menus, status, AppWindow, Unload, UnloadButton};
 
 /// The line below the message box.
-pub const UNLOADED: &str = "The model is unloaded and its memory is free. A new message loads it again";
-const BUSY: &str = "Wait for the answer or stop it, then unload the model";
-const BUILDING: &str = "The preparation for your graphics card can't be interrupted. Unload the model when it is loaded";
+pub const UNLOADED: &str = "The model is unloaded and its memory is free. A new message reloads it";
+const BUSY: &str = "Wait for the answer or stop it before you unload the model";
+const BUILDING: &str = "Preparing for your GPU can't be interrupted. Unload the model once it is loaded";
 
 /// What the button would do now.
 pub fn offered(app: &App) -> UnloadButton {

@@ -56,3 +56,14 @@ fn too_much_is_refused_without_losing_what_was_there() {
     project.good("write_file", &part("a.txt", "2", "last"));
     assert_eq!(project.read("a.txt"), "1\n2\n");
 }
+
+#[cfg(unix)]
+#[test]
+fn names_that_differ_in_large_letters_are_two_files() {
+    let mut project = Project::new(&[]);
+    project.good("write_file", &part("a.txt", "small", "more"));
+    project.good("write_file", &part("A.txt", "LARGE", "last"));
+    assert_eq!(project.read("A.txt"), "LARGE\n");
+    project.good("write_file", &part("a.txt", "end", "last"));
+    assert_eq!(project.read("a.txt"), "small\nend\n");
+}

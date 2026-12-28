@@ -26,7 +26,7 @@ export component UnloadChip inherits Rectangle {
     }
     area := TouchArea { mouse-cursor: pointer; clicked => { Unload.press(); } }
     Tip {
-        text: root.loads ? "Load the model again" : "Unload the model to free its memory. Your chats stay open";
+        text: root.loads ? "Reload the model" : "Unload the model to free up memory. Your chats stay open";
         hot: area.has-hover;
     }
 }

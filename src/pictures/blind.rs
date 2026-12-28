@@ -4,13 +4,13 @@
 use crate::app::App;
 use crate::options::Options;
 
-const WHERE: &str = "Choose it in Settings (Ctrl+,) under “File for pictures”, then load the model again";
+const WHERE: &str = "Choose it in Settings (Ctrl+,) under “Vision file (mmproj)”, then reload the model";
 
 /// What is wrong with the setting, if anything is.
 fn missing(options: &Options) -> Option<String> {
     match options.path("mmproj") {
-        None => Some(format!("no file for pictures is chosen. {WHERE}")),
-        Some(file) if !file.is_file() => Some(format!("its file for pictures is not at {}. {WHERE}", file.display())),
+        None => Some(format!("no vision file is chosen. {WHERE}")),
+        Some(file) if !file.is_file() => Some(format!("its vision file was not found at {}. {WHERE}", file.display())),
         Some(_) => None,
     }
 }
@@ -22,11 +22,11 @@ impl App {
             return None;
         }
         if self.model.cloud().is_some() {
-            return self.model.info().map(|_| "it is set up without pictures".to_owned());
+            return self.model.info().map(|_| "image input is turned off for it".to_owned());
         }
         // Loading takes a while. What it will lack can be said now.
         let missing = missing(&Options::read().ok()?);
-        let loaded = self.model.info().map(|_| "it was loaded without its file for pictures. Load it again".to_owned());
+        let loaded = self.model.info().map(|_| "it was loaded without its vision file. Reload it".to_owned());
         missing.or(loaded)
     }
 
@@ -36,8 +36,8 @@ impl App {
         let messages = &self.chats[self.current].messages;
         let question = messages.iter().rfind(|message| message.from_user)?;
         match self.blind().filter(|_| !question.pictures.is_empty() && count > 0) {
-            Some(why) => Some(format!("The model did not see your picture: {why}")),
-            None if count > 0 => Some(format!("The model no longer sees {count} earlier picture(s) of this chat")),
+            Some(why) => Some(format!("The model did not see your image: {why}")),
+            None if count > 0 => Some(format!("The model no longer sees {count} earlier image(s) in this chat")),
             None => None,
         }
     }
@@ -50,7 +50,7 @@ mod tests {
     #[test]
     fn says_what_is_missing() {
         let mut options = Options::default();
-        assert!(missing(&options).unwrap().contains("no file for pictures is chosen"));
+        assert!(missing(&options).unwrap().contains("no vision file is chosen"));
         options.set("mmproj", "gone/mmproj-BF16.gguf".into());
         assert!(missing(&options).unwrap().contains("mmproj-BF16.gguf"));
         options.set("mmproj", std::env::current_exe().unwrap().to_string_lossy().into());

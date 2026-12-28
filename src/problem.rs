@@ -19,7 +19,7 @@ pub fn show_crashes() {
 
 pub fn show(message: &str) {
     const ERROR: u32 = 0x10;
-    open("AnviLLM had to stop", message, ERROR);
+    open("AnviLLM had to close", message, ERROR);
 }
 
 /// Something the user should know before there is a window.

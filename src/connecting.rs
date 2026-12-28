@@ -25,7 +25,7 @@ macro_rules! on {
      |$ui:ident, $app:ident, $timers:ident $(, $arg:ident)*| $body:expr) => {{
         let (weak, $app, $timers) = ($from.ui.as_weak(), $from.app.clone(), $from.timers.clone());
         $owner.$register(move |$($arg),*| {
-            let _ = &$timers;
+            let _ = (&$app, &$timers);
             let $ui = weak.unwrap();
             $body
         });

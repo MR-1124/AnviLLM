@@ -24,8 +24,8 @@ fn the_model_file_says_which_family_it_is() {
         [("another talk", "qwen35", Some(QWEN3)), ("nothing said", "qwen35", None), ("flash", "qwen4exp", Some(QWEN36)), ("gemma", "gemma4", None)]
     {
         let problem = of(name, architecture, template).err().expect(architecture).to_string();
-        assert!(problem.starts_with(&format!("AnviLLM can't talk to this kind of model yet ({architecture}).")));
-        assert!(problem.contains("It works with Qwen4, Qwen3.5."));
+        assert!(problem.starts_with(&format!("AnviLLM doesn't support this model architecture yet ({architecture}).")));
+        assert!(problem.contains("It supports Qwen4, Qwen3.5."));
     }
 }
 
@@ -36,7 +36,7 @@ fn an_unknown_model_is_not_loaded() {
     let config = crate::Config { model: model.clone(), ..Default::default() };
     let problem = crate::with_model(&config, |_| Ok(())).unwrap_err().to_string();
     let _ = std::fs::remove_file(model);
-    assert!(problem.starts_with("AnviLLM can't talk to this kind of model yet"), "{problem}");
+    assert!(problem.starts_with("AnviLLM doesn't support this model architecture yet"), "{problem}");
 }
 
 #[test]

@@ -17,7 +17,7 @@ fn source(shape: (usize, usize)) -> Source {
     }
     Source {
         label: "Live",
-        details: "The experts used for each step of the answer. Dark while it reads.",
+        details: "The experts used for each step of the answer. Dark during prefill.",
         covered: [true; LAYERS],
         // This engine calculates missing experts on the processor.
         copies: false,

@@ -64,7 +64,7 @@ export component BrainPanel inherits Rectangle {
             shape: BrainView.large
                 ? "M 7 3 L 7 7 L 3 7 M 9 13 L 9 9 L 13 9"
                 : "M 9 3 L 13 3 L 13 7 M 7 13 L 3 13 L 3 9";
-            tip: BrainView.large ? "Make it smaller" : "Make it larger";
+            tip: BrainView.large ? "Smaller" : "Larger";
             clicked => { BrainView.large = !BrainView.large; }
         }
         IconButton {

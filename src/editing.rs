@@ -42,7 +42,7 @@ pub fn start(ui: &AppWindow, app: &Shared, message: usize) {
         for picture in &question.pictures {
             match pictures::prepare(Source::File(folder.join(&picture.name))) {
                 Ok(picture) => items.push(Item::Picture(picture)),
-                Err(_) => app.notice = Some("A picture of this message is missing".to_owned()),
+                Err(_) => app.notice = Some("An image from this message is missing".to_owned()),
             }
         }
         // The notes are searched again when it is sent.
@@ -50,8 +50,8 @@ pub fn start(ui: &AppWindow, app: &Shared, message: usize) {
         let later = &chat.messages[message + 1..];
         let note = match (later.is_empty(), exchange::changed_files(later)) {
             (true, _) => "Editing a message",
-            (false, false) => "Sending replaces this message and all after it",
-            (false, true) => "Sending replaces all from here. Changed files stay changed",
+            (false, false) => "Sending replaces this message and everything after it",
+            (false, true) => "Sending replaces everything from here. Changed files stay changed",
         };
         let draft = Draft { text: ui.invoke_input_text().into(), items: app.attached.take() };
         app.attached.put_back(items);

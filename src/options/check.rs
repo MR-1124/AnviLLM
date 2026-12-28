@@ -13,11 +13,11 @@ pub fn together(options: &Options) -> Result<(), Mistake> {
     let [context, batch, micro] = ["ctx-size", "batch-size", "ubatch-size"].map(|name| whole(options, name));
     let wrong = |setting, text| Err(Mistake { setting, text });
     if micro > context {
-        return wrong("ubatch-size", format!("can't be more than the context, {context}"));
+        return wrong("ubatch-size", format!("can't be larger than the context length, {context}"));
     }
     // The engine raises the default by itself.
     if options.get("batch-size").is_some() && batch < micro {
-        return wrong("batch-size", format!("can't be less than the micro-batch, {micro}"));
+        return wrong("batch-size", format!("can't be smaller than the micro-batch size, {micro}"));
     }
     let text = |name| options.text(name).unwrap_or(named(name).default);
     if text("flash-attn") == "off" && text("cache-type-v") != "f16" {

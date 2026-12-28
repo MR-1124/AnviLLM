@@ -10,6 +10,8 @@ import { AppearanceSection } from "appearance.slint";
 import { NotificationSection } from "notifications.slint";
 import { ResultSection } from "results.slint";
 import { AdvancedSection } from "advanced.slint";
+import { UpdateSection } from "updates.slint";
+import { SkillSection } from "skills.slint";
 
 export global SettingsPage {
     in property <bool> shown;
@@ -27,7 +29,9 @@ export component SettingsLayer inherits Dialog {
         { name: "Appearance", shape: "M 8 2 C 4.6 2 2 4.6 2 8 C 2 11.4 4.6 14 8 14 C 9 14 9.6 13.3 9.3 12.4 C 8.9 11.2 9.6 10.3 10.8 10.3 L 12.2 10.3 C 13.3 10.3 14 9.4 14 8 C 14 4.6 11.4 2 8 2 Z M 5 8 L 5.1 8 M 6.6 5.2 L 6.7 5.2 M 9.8 5.2 L 9.9 5.2" },
         { name: "Notifications", shape: "M 3 11.5 L 13 11.5 L 11.8 9.7 L 11.8 6.6 C 11.8 4.4 10.2 2.6 8 2.6 C 5.8 2.6 4.2 4.4 4.2 6.6 L 4.2 9.7 Z M 6.7 13.6 L 9.3 13.6" },
         { name: "Results", shape: "M 7 3.5 L 3 3.5 L 3 13 L 12.5 13 L 12.5 9 M 9.5 2.8 L 13.2 2.8 L 13.2 6.5 M 13 3 L 7.5 8.5" },
+        { name: "Skills", shape: "M 8 4 C 6.4 2.9 4.4 2.6 2 2.8 L 2 12.4 C 4.4 12.2 6.4 12.5 8 13.6 C 9.6 12.5 11.6 12.2 14 12.4 L 14 2.8 C 11.6 2.6 9.6 2.9 8 4 Z M 8 4 L 8 13.6" },
         { name: "Advanced", shape: "M 2.5 3.5 L 13.5 3.5 M 2.5 6.5 L 13.5 6.5 M 2.5 9.5 L 13.5 9.5 M 2.5 12.5 L 9 12.5" },
+        { name: "Updates", shape: "M 13 8 C 13 10.8 10.8 13 8 13 C 5.2 13 3 10.8 3 8 C 3 5.2 5.2 3 8 3 C 9.9 3 11.5 4 12.4 5.6 M 12.8 2.6 L 12.8 5.8 L 9.6 5.8" },
     ];
     property <bool> narrow: root.width < 760px;
     property <length> side: root.narrow ? 54px : 196px;
@@ -90,7 +94,9 @@ export component SettingsLayer inherits Dialog {
             if SettingsPage.at == 2: AppearanceSection { }
             if SettingsPage.at == 3: NotificationSection { }
             if SettingsPage.at == 4: ResultSection { }
-            if SettingsPage.at == 5: AdvancedSection { }
+            if SettingsPage.at == 5: SkillSection { }
+            if SettingsPage.at == 6: AdvancedSection { }
+            if SettingsPage.at == 7: UpdateSection { }
         }
         // Above the section, so that they are drawn again with it. Between the pixels of the screen
         // its edge would cover them.

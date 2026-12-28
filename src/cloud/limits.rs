@@ -10,7 +10,7 @@ const MOST_IN_LINE: usize = 16 * MEGABYTE;
 const MOST_IN_ANSWER: usize = 32 * MEGABYTE;
 
 fn check(size: usize, most: usize, host: &str) -> Result<(), String> {
-    if size <= most { Ok(()) } else { Err(format!("{host} sent far too much, so AnviLLM stopped listening")) }
+    if size <= most { Ok(()) } else { Err(format!("{host} sent far too much data, so AnviLLM closed the connection")) }
 }
 
 /// Take in more of something that is only read when it is whole.

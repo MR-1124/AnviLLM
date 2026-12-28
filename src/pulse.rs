@@ -134,9 +134,9 @@ fn words(doing: Doing, percent: Option<u32>, seconds: u64, after: Before) -> Str
     let name = match (after, doing) {
         (Before::Text, _) | (_, Doing::Writing) => return String::new(),
         (Before::Thinking, _) => "",
-        (_, Doing::Building) => "Preparing for your graphics card, only this first time",
+        (_, Doing::Building) => "Preparing for your GPU, only this first time",
         (_, Doing::Loading) => "Waiting for the model to load",
-        (_, Doing::Looking) => "Looking at the picture",
+        (_, Doing::Looking) => "Processing the image",
         (_, Doing::Reading) if percent.is_some() => "Reading",
         // Picked by the user for the time before the first word.
         (_, Doing::Reading) => "Forging",
@@ -147,7 +147,7 @@ fn words(doing: Doing, percent: Option<u32>, seconds: u64, after: Before) -> Str
         parts.push(name.to_owned());
     }
     if let (Doing::Reading, Some(percent)) = (doing, percent) {
-        parts.push(format!("{percent} %"));
+        parts.push(format!("{percent}%"));
     }
     if seconds > 0 {
         parts.push(format!("{seconds} s"));
@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn says_what_the_user_waits_for() {
         assert_eq!(words(Doing::Reading, None, 0, Before::Nothing), "Forging");
-        assert_eq!(words(Doing::Reading, Some(40), 6, Before::Nothing), "Reading · 40 % · 6 s");
+        assert_eq!(words(Doing::Reading, Some(40), 6, Before::Nothing), "Reading · 40% · 6 s");
         assert_eq!(words(Doing::Thinking, None, 12, Before::Thinking), "12 s");
         assert_eq!(words(Doing::Writing, None, 12, Before::Text), "");
     }

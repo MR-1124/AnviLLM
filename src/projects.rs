@@ -30,7 +30,11 @@ impl App {
     /// Where the tools of the current chat work: the project's folder, or the sandbox folder
     /// for a chat without a project.
     pub fn folder(&self) -> Option<PathBuf> {
-        match self.chats[self.current].project {
+        self.folder_of(self.current)
+    }
+
+    pub fn folder_of(&self, chat: usize) -> Option<PathBuf> {
+        match self.chats[chat].project {
             Some(project) => self.projects[project].folder.clone(),
             None => Some(sandbox()),
         }
@@ -111,7 +115,7 @@ pub fn change_folder(ui: &AppWindow, app: &Shared) {
         let app = own;
         // A tool may be waiting for permission to use the old one.
         if app.borrow().busy {
-            menus::say(ui, &app, "Stop the reply first, then change the folder");
+            menus::say(ui, &app, "Stop the answer before you change the folder");
             return;
         }
         let taken = app.borrow().owner_of(&folder, Some(project));
@@ -135,7 +139,7 @@ pub fn change_folder(ui: &AppWindow, app: &Shared) {
 pub fn remove(ui: &AppWindow, app: &Shared, project: usize, delete_chats: bool) {
     let shown = app.borrow().chats[app.borrow().current].project == Some(project);
     if shown && app.borrow().busy {
-        menus::say(ui, app, "Stop the reply first, then remove the project");
+        menus::say(ui, app, "Stop the answer before you remove the project");
         return;
     }
     app.borrow_mut().remove_project(project, delete_chats);

@@ -124,6 +124,27 @@ fn deleting_a_chat_deletes_its_pictures_only() {
     assert!(pictures.join("b2.png").exists() && folder.0.join("list.json").exists());
 }
 
+#[cfg(unix)]
+#[test]
+fn a_chat_that_stays_keeps_its_pictures() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = Folder::new();
+    let (storage, _) = folder.open();
+    std::fs::create_dir_all(storage.pictures()).unwrap();
+    std::fs::write(storage.pictures().join("a1.png"), "x").unwrap();
+    let asked = Message { pictures: vec![pictures::load(&storage.pictures(), "a1.png".to_owned())], ..Message::user("Look") };
+    storage.save_chat(line("c1"), &[asked]).unwrap();
+    let chats = folder.0.join("chats");
+    let allow = |mode| std::fs::set_permissions(&chats, std::fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o555);
+    let deleted = storage.delete_chat("c1");
+    allow(0o755);
+    // Root may do everything.
+    if deleted.is_err() {
+        assert!(storage.load_chat("c1").is_ok() && storage.pictures().join("a1.png").exists());
+    }
+}
+
 #[test]
 fn added_files_and_what_was_tidied_come_back() {
     let folder = Folder::new();
@@ -179,4 +200,19 @@ fn the_limit_for_tools_comes_back() {
     storage.save_list(List { tool_limit: Some(Limit::None.name()), ..List::default() }).unwrap();
     let list = folder.open().1.unwrap();
     assert_eq!(list.tool_limit.and_then(|name| Limit::named(&name)), Some(Limit::None));
+}
+
+#[test]
+fn a_list_of_a_newer_version_is_left_alone() {
+    let folder = Folder::new();
+    folder.open();
+    // Its chats look different, so it can't be read as a list of ours.
+    let list = format!(r#"{{"version": {}, "chats": {{"new": true}}}}"#, VERSION + 1);
+    std::fs::write(folder.0.join("list.json"), &list).unwrap();
+    let error = Storage::open(folder.0.clone()).err().unwrap();
+    assert!(error.to_string().contains("newer version"), "{error}");
+    assert_eq!(std::fs::read_to_string(folder.0.join("list.json")).unwrap(), list);
+    // One that is only broken still makes room for a new one.
+    std::fs::write(folder.0.join("list.json"), r#"{"version": 1, "chats": {"#).unwrap();
+    assert!(folder.open().1.unwrap().chats.is_empty() && folder.0.join("list.broken.json").exists());
 }

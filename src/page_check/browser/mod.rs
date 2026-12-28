@@ -106,7 +106,7 @@ fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
 
 /// The user doesn't want it any more.
 pub fn remove(folder: &Path) -> Result<(), String> {
-    clear(folder).map_err(|error| format!("It can't be removed now ({error})"))
+    clear(folder).map_err(|error| format!("It can't be removed right now ({error})"))
 }
 
 fn clear(folder: &Path) -> std::io::Result<()> {

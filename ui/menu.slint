@@ -18,7 +18,7 @@ export global SideMenu {
 export global OpenMenu {
     // 0 none, 1 commands, 2 the plus, 3 the model, 4 the window, 5 its shortcuts, 6 a line in the
     // sidebar, 7 the numbers behind the ring, 8 the question before a chat goes to the cloud,
-    // 9 when tools ask.
+    // 9 when tools ask, 10 the skills.
     in property <int> kind;
     in property <[MenuRow]> rows;
     in property <int> at;
@@ -42,6 +42,7 @@ export component Menu inherits Rectangle {
     in property <int> at;
     // Commands have their explanation in a column, not at the end.
     in property <bool> columns;
+    in property <length> first-column: 96px;
     callback choose(int);
     callback point(int);
 
@@ -62,7 +63,7 @@ export component Menu inherits Rectangle {
             if row.cloud: CloudIcon { x: 10px; width: 15px; height: 15px; }
             Text {
                 x: row.cloud ? 32px : 11px;
-                width: root.columns ? 96px : parent.width - self.x - 11px;
+                width: root.columns ? root.first-column : parent.width - self.x - 11px;
                 height: 100%;
                 text: row.text;
                 color: row.heading ? Theme.muted : Theme.text;
@@ -72,7 +73,7 @@ export component Menu inherits Rectangle {
                 overflow: elide;
             }
             Text {
-                x: root.columns ? 107px : 11px;
+                x: root.columns ? root.first-column + 11px : 11px;
                 width: parent.width - self.x - (row.checked ? 36px : 12px);
                 height: 100%;
                 text: row.hint;
@@ -113,10 +114,11 @@ export component MenuLayer inherits Rectangle {
         property <bool> top: OpenMenu.kind == 5 || OpenMenu.kind == 6;
         x: self.top ? 8px : OpenMenu.kind == 3 || OpenMenu.kind == 7 ? root.box-x + root.box-width - self.width : root.box-x;
         y: OpenMenu.kind == 6 ? min(SideMenu.top, root.height - self.height - 8px) : self.top ? Theme.bar : max(8px, root.box-y - self.height - 8px);
-        width: OpenMenu.kind == 1 || OpenMenu.kind == 8 ? min(root.box-width, 440px) : OpenMenu.kind >= 5 ? 330px : OpenMenu.kind == 3 ? 310px : 290px;
+        width: OpenMenu.kind == 1 || OpenMenu.kind == 8 || OpenMenu.kind == 10 ? min(root.box-width, 440px) : OpenMenu.kind >= 5 ? 330px : OpenMenu.kind == 3 ? 310px : 290px;
         rows: OpenMenu.rows;
         at: OpenMenu.at;
-        columns: OpenMenu.kind == 1;
+        columns: OpenMenu.kind == 1 || OpenMenu.kind == 10;
+        first-column: OpenMenu.kind == 10 ? 130px : 96px;
         choose(at) => { OpenMenu.choose(at); }
         point(at) => { OpenMenu.point(at); }
     }

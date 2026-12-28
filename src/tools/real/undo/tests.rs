@@ -57,7 +57,7 @@ fn what_someone_else_wrote_stays() {
     let mut project = project(&[("a.txt", "old\n")]);
     let mut undo = write_file(&mut project, "a.txt", "model");
     std::fs::write(project.folder.join("a.txt"), "mine\n").unwrap();
-    assert!(flip(&project, &mut undo).unwrap_err().contains("was changed again"));
+    assert!(flip(&project, &mut undo).unwrap_err().contains("was modified again"));
     assert!(!undo.undone && project.read("a.txt") == "mine\n");
     // Changed again in the same answer: undoing goes back to what the user wrote.
     let mut later = write_file(&mut project, "a.txt", "model again");
@@ -88,7 +88,7 @@ fn nothing_happens_elsewhere_or_without_a_copy() {
     let other = project.around.join("other");
     std::fs::create_dir(&other).unwrap();
     std::fs::write(other.join("a.txt"), "new\n").unwrap();
-    assert!(turn_in(Some(&copies(&project)), &mut undo, &other).unwrap_err().contains("another folder"));
+    assert!(turn_in(Some(&copies(&project)), &mut undo, &other).unwrap_err().contains("a different folder"));
     forget(&copies(&project), &undo.copy);
     assert!(flip(&project, &mut undo).unwrap_err().contains("copy is gone"));
     assert_eq!(project.read("a.txt"), "new\n");

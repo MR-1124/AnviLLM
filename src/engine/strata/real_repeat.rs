@@ -1,5 +1,5 @@
 //! Whether a whole file that is written again is complete and right, when text from the chat is guessed too
-//! ("Guess repeated text"). Also a stop in the middle of one, and going on after it.
+//! ("Draft repeated text"). Also a stop in the middle of one, and going on after it.
 //!
 //! `real_repeat -- --ignored --nocapture`, with what `real_model.rs` needs. A model can slip by itself: when this
 //! fails, run it once more with `"copy-guesses": false` in `anvillm-model.json`.

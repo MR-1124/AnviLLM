@@ -102,7 +102,7 @@ impl Sidebar {
                         kind: 2,
                         id: index as i32,
                         text: match confirm_delete == Some(index as usize) {
-                            true => "Delete for good?".into(),
+                            true => "Delete permanently?".into(),
                             false => chats[index as usize].title.as_str().into(),
                         },
                         confirm: confirm_delete == Some(index as usize),

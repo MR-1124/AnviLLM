@@ -84,7 +84,7 @@ fn load(ui: &AppWindow, shown: &Shown) {
             }
             match picture {
                 Some(picture) => viewer.set_picture(Image::from_rgba8(picture)),
-                None => viewer.set_problem("This picture's file is missing or can't be read".into()),
+                None => viewer.set_problem("This image file is missing or can't be read".into()),
             }
         });
     });

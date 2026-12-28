@@ -57,7 +57,7 @@ export component TitleBar inherits Rectangle {
         active: BrainView.open;
         // A small brain seen from the side.
         shape: "M 3 9.5 C 1.6 8 2 5.8 3.8 5.2 C 4.2 3.2 6.6 2.4 8.2 3.3 C 10 2.3 12.4 3.2 12.7 5.2 C 14.4 6 14.6 8.4 13.2 9.6 C 12.8 11.2 11 11.6 9.8 10.8 L 9.4 13.4 M 9.8 10.8 C 8 11.6 6.2 11 5.6 10 C 4.6 10.4 3.6 10.2 3 9.5 M 8.2 3.3 C 7.6 4.6 8.4 5.6 9.6 5.8 M 5.6 10 C 5.6 8.6 6.6 7.8 8 8";
-        tip: BrainView.open ? "Close the brain" : "Watch the model's brain";
+        tip: BrainView.open ? "Close the brain" : "Show the model's brain";
         keys: "Ctrl+B";
         clicked => { BrainView.toggle(); }
     }

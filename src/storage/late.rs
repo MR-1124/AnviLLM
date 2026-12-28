@@ -21,7 +21,7 @@ impl Late {
             return Ok(());
         };
         let ended = running.take().map(JoinHandle::join);
-        ended.map_or(Ok(()), |ended| ended.unwrap_or_else(|_| Err(io::Error::other("saving broke off"))))
+        ended.map_or(Ok(()), |ended| ended.unwrap_or_else(|_| Err(io::Error::other("saving was interrupted"))))
     }
 
     /// Gives how the one before went.

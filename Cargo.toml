@@ -2,7 +2,7 @@
 name = "anvillm-gui"
 # Shown in the sidebar, in the file details and in reports. New features raise the middle number,
 # fixes the last one.
-version = "0.42.0"
+version = "0.44.0"
 edition = "2021"
 description = "A private AI chat for Windows that runs on your own computer"
 publish = false
@@ -28,6 +28,9 @@ regex-lite = "0.1"
 # The hidden browser for the page check: whether the file is the right one, and unpacking it.
 sha2 = { version = "0.10", default-features = false }
 flate2 = "1"
+# Reading PDF files, without their pictures: what is in the file, and which letters its fonts show. Pure Rust.
+hayro-syntax = { version = "0.10", default-features = false, features = ["std"] }
+hayro-cmap = { version = "0.1.2", default-features = false }
 # The version Slint uses itself.
 parley = { version = "0.12", default-features = false, features = ["std"] }
 anvillm-engine-strata = { path = "engine-strata", optional = true }

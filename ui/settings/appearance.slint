@@ -38,7 +38,7 @@ export component AppearanceSection inherits Scroller {
         Separator { }
         SettingLine {
             title: "Font";
-            about: "Source Serif is only used for the answers.";
+            about: "Source Serif is only used for answers.";
             Choice {
                 choices: AppearanceSettings.fonts;
                 value: AppearanceSettings.font;
@@ -47,20 +47,20 @@ export component AppearanceSection inherits Scroller {
         }
         Separator { }
         SettingLine {
-            title: "The forge on the start screen";
-            about: "A fire, an anvil and a cat above an empty chat. It follows the time of the day.";
+            title: "Forge on the start screen";
+            about: "A fire, an anvil and a cat above an empty chat. It changes with the time of day.";
             Switch { on: AppearanceSettings.forge; toggled => { AppearanceSettings.toggle-forge(); } }
         }
         Separator { }
         SettingLine {
-            title: "Neuron paths in the brain";
-            about: "Threads between the neurons, and lit paths through the experts the model just used.";
+            title: "Neural paths in the brain";
+            about: "Lines between the neurons, and glowing paths through the experts the model just used.";
             Switch { on: AppearanceSettings.paths; toggled => { AppearanceSettings.toggle-paths(); } }
         }
         Separator { }
         SettingLine {
-            title: "Explain buttons";
-            about: "A few words when the mouse rests on a button, with its shortcut.";
+            title: "Show tooltips";
+            about: "A short explanation and the shortcut when the mouse rests on a button.";
             Switch { on: AppearanceSettings.tips; toggled => { AppearanceSettings.toggle-tips(); } }
         }
     }

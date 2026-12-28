@@ -9,14 +9,15 @@ use slint::{Rgb8Pixel, SharedPixelBuffer, Timer, VecModel};
 
 use crate::attaching::Attached;
 use crate::brain::BrainState;
+pub use crate::chat::{Chat, NEW_CHAT};
 use crate::cloud::{self, Cloud};
-use crate::context::Counted;
 use crate::editing::Editing;
 use crate::effort::Effort;
 use crate::{project_settings, pulse};
 use crate::engine::Connection;
 use crate::forge::Forge;
 use crate::loading::Progress;
+use crate::mcp::Mcp;
 use crate::menus::Menu;
 use crate::message_bar::Bar;
 use crate::notes::Notes;
@@ -29,6 +30,7 @@ use crate::script::{self, PROJECTS, SAMPLES};
 use crate::scrolling::Scroll;
 use crate::search::Search;
 use crate::sidebar::Sidebar;
+use crate::skills::Skills;
 use crate::stats::Stats;
 use crate::storage::{self, new_id, Storage};
 use crate::thinking::Stopwatch;
@@ -40,40 +42,6 @@ use crate::waiting::Waiting;
 use crate::welcome;
 use crate::{Chip, Panel, Shape, SideItem, TextRun, Thumb};
 use crate::zoom::TextSize;
-
-/// The title until the first question.
-pub const NEW_CHAT: &str = "New chat";
-
-pub struct Chat {
-    /// Name of its file.
-    pub id: String,
-    pub title: String,
-    pub project: Option<usize>,
-    /// Empty while the chat is only on the disk.
-    pub messages: Vec<Message>,
-    pub loaded: bool,
-    /// The last try to save it failed, so the messages are only in memory.
-    pub unsaved: bool,
-    /// The model's count after the last answer.
-    pub context: Option<Counted>,
-    /// The service that has got everything in this chat. `None` once something was only said to
-    /// a model on this computer.
-    pub shared: Option<String>,
-    /// A random name for cloud services, made when one is used.
-    pub conversation: Option<String>,
-}
-
-impl Chat {
-    pub fn new(project: Option<usize>) -> Self {
-        let title = NEW_CHAT.to_owned();
-        Self { id: new_id(), title, project, messages: Vec::new(), loaded: true, unsaved: false, context: None, shared: None, conversation: None }
-    }
-
-    /// Nothing was written in it yet.
-    pub fn is_new(&self) -> bool {
-        self.loaded && self.messages.is_empty()
-    }
-}
 
 pub struct App {
     pub projects: Vec<Project>,
@@ -89,6 +57,8 @@ pub struct App {
     pub room_early: bool,
     /// How long the model may work with its tools before it pauses.
     pub tool_limit: Limit,
+    pub mcp: Mcp,
+    pub skills: Skills,
     pub effort: Effort,
     /// `None` when nothing should or can be saved.
     pub storage: Option<Storage>,
@@ -187,6 +157,9 @@ pub fn build(fonts: parley::FontContext, contents: Contents) -> Shared {
     let saved = opened.as_ref().and_then(|opened| opened.as_ref().ok()?.1.as_ref());
     // The model reads the list of its tools while it is loaded.
     tools::set_opening(saved.and_then(|list| Opening::named(list.open_results.as_ref()?)).unwrap_or_default());
+    let beside = Storage::default_folder().filter(|_| matches!(contents, Contents::Own));
+    let skills = Skills::open(beside.clone(), saved.map(|list| list.skills.clone()).unwrap_or_default());
+    let mcp = Mcp::open(beside);
     let (active, model) = cloud::at_start(saved);
     let model = Connection::open(model);
     if matches!(contents, Contents::Own) && !model.simulated() {
@@ -212,6 +185,8 @@ pub fn build(fonts: parley::FontContext, contents: Contents) -> Shared {
         tooling: Tooling::new(model.simulated()),
         room_early: true,
         tool_limit: Limit::default(),
+        mcp,
+        skills,
         cloud: Cloud::starting_with(active),
         effort: Effort::default(),
         storage: None,

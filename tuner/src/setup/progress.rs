@@ -38,8 +38,8 @@ impl Progress {
         let speed = self.pace.add(now, done);
         let step = match doing {
             Doing::Loading => "Downloading",
-            Doing::Waiting => "The connection is gone. Trying again, and nothing is lost",
-            Doing::Checking => "Checking that the file arrived whole",
+            Doing::Waiting => "Connection lost. Reconnecting, and nothing is lost",
+            Doing::Checking => "Verifying the file",
         };
         let amount = self.amount(doing, done, speed);
         let part = done as f32 / self.all as f32;

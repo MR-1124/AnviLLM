@@ -9,15 +9,20 @@ use std::time::{Duration, Instant};
 const PATIENCE: Duration = Duration::from_secs(5);
 const LOOK: Duration = Duration::from_millis(100);
 
-pub const OPEN_ALREADY: &str = "AnviLLM is open already. You find it in the taskbar.\n\n\
-    A second window with the same chats could write over what the first one saves.";
+pub const OPEN_ALREADY: &str = "AnviLLM is already open. You can find it in the taskbar.\n\n\
+    A second window with the same chats could overwrite what the first one saves.";
 
 /// Holds the folder until the program ends. The system lets go of it even after a crash.
-pub struct Held(#[allow(dead_code)] Option<File>);
+pub struct Held(Option<File>);
 
 impl Held {
     pub fn nothing() -> Self {
         Self(None)
+    }
+
+    /// No other window has the folder open. Without this nobody knows.
+    pub fn for_sure(&self) -> bool {
+        self.0.is_some()
     }
 }
 

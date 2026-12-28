@@ -76,8 +76,8 @@ impl Setting {
 
     fn wanted(&self) -> String {
         match self.kind {
-            Kind::File => "needs the path of a file".to_owned(),
-            Kind::Text => "needs a text".to_owned(),
+            Kind::File => "needs a file path".to_owned(),
+            Kind::Text => "needs text".to_owned(),
             Kind::Whole(least, most) => format!("needs a whole number from {least} to {most}"),
             Kind::Part(least, most) => format!("needs a number from {least} to {most}"),
             Kind::Choice(all) => format!("needs one of {}", all.join(", ")),

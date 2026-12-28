@@ -19,12 +19,13 @@ mod context;
 mod leaving;
 mod modes;
 mod rows;
+mod skills;
 #[cfg(test)]
 mod tests;
 mod window;
 
 use actions::Action;
-pub use actions::say;
+pub use actions::{say, show_folder};
 pub use cloud::ask_before_sending;
 pub use commands::{send, typed};
 pub use leaving::leave_chat;
@@ -43,6 +44,7 @@ pub enum Kind {
     Context = 7,
     Cloud = 8,
     Mode = 9,
+    Skills = 10,
 }
 
 #[derive(Default, PartialEq)]
@@ -75,30 +77,31 @@ fn heading(text: &str) -> Entry {
 const SHORTCUTS: [(&str, &str); 17] = [
     ("Send", "Enter"),
     ("New line", "Shift+Enter"),
-    ("Add files or pictures", "Ctrl+U"),
-    ("Paste a picture", "Ctrl+V"),
+    ("Add files or images", "Ctrl+U"),
+    ("Paste an image", "Ctrl+V"),
     ("Commands", "/"),
-    ("Change when tools ask", "Shift+Tab"),
+    ("Change when tools ask for permission", "Shift+Tab"),
     ("Allow a tool", "Ctrl+Enter"),
     ("Allow it for this chat", "Ctrl+Shift+Enter"),
     ("Deny a tool, or stop a reply", "Esc"),
     ("New chat", "Ctrl+N"),
     ("Rename this chat", "F2"),
-    ("Search in chats", "Ctrl+K"),
+    ("Search chats", "Ctrl+K"),
     ("Brain", "Ctrl+B"),
     ("Show thoughts", "Ctrl+T"),
     ("Settings", "Ctrl+,"),
     ("Scroll the chat", "Page Up, Page Down"),
-    ("Next neuron, with the brain open", "Up, Down"),
+    ("Previous or next neuron (brain open)", "Up, Down"),
 ];
 
 impl Menu {
     fn new(kind: Kind, app: &Shared) -> Self {
         let app = app.borrow();
         let entries = match kind {
-            Kind::Commands => commands::matching("/"),
+            Kind::Commands => commands::entries(&app, "/"),
+            Kind::Skills => skills::entries(&app),
             Kind::Add => vec![
-                entry("Add files or pictures", "Ctrl+U", Action::AddFiles),
+                entry("Add files or images", "Ctrl+U", Action::AddFiles),
                 entry("Commands", "/", Action::Commands),
                 entry("Choose a project folder", "", Action::ChooseFolder),
             ],

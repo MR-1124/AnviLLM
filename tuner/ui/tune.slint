@@ -86,7 +86,7 @@ export component TuneWindow inherits Window {
         if root.page == Page.ready: ReadyPage { alone: root.alone; }
         if root.page == Page.before: VerticalLayout {
             spacing: 14px;
-            Words { text: "Auto tune runs speed tests for about 10 minutes, longer on a slower computer. The answers stay just as good."; }
+            Words { text: "Auto tune runs speed tests for about 10 minutes, longer on a slower computer. The quality of the answers stays the same."; }
             Rectangle {
                 background: Theme.card;
                 border-radius: 10px;
@@ -96,10 +96,10 @@ export component TuneWindow inherits Window {
                     Text { text: "Before you start"; color: Theme.muted; font-size: 12.5px; font-weight: 500; }
                     Point {
                         title: root.alone ? "Close AnviLLM and other programs" : "Close other programs";
-                        text: "Discord, browsers, games and the like. They slow the tests down.";
+                        text: "Discord, browsers, games and so on. They slow the tests down.";
                     }
-                    Point { title: "Give the computer good airflow"; text: "The tests work it hard, so the fans will get loud. Don't leave a laptop on a bed or a sofa."; }
-                    Point { title: "Plug in the charger"; text: "A laptop on its battery is much slower."; }
+                    Point { title: "Make sure the computer has good airflow"; text: "The tests work it hard, so the fans will get loud. Don't leave a laptop on a bed or a sofa."; }
+                    Point { title: "Plug in the charger"; text: "A laptop on battery power is much slower."; }
                 }
             }
         }
@@ -115,11 +115,11 @@ export component TuneWindow inherits Window {
             spacing: 14px;
             HorizontalLayout {
                 spacing: 12px;
-                Speed { name: "Decode, writing answers"; before: root.decode-before; after: root.decode-after; better: root.better; }
-                Speed { name: "Prefill, reading your text"; before: root.prefill-before; after: root.prefill-after; better: root.better; }
+                Speed { name: "Decode (writing answers)"; before: root.decode-before; after: root.decode-after; better: root.better; }
+                Speed { name: "Prefill (reading your text)"; before: root.prefill-before; after: root.prefill-after; better: root.better; }
             }
             Words { text: root.better ? root.changes : "Nothing else was clearly faster, so nothing was changed."; }
-            Words { text: "Copy result takes your graphics card, processor, RAM, these settings and speeds, to share if you like. Nothing is sent by itself."; color: Theme.muted; font-size: 13px; }
+            Words { text: "Copy result copies your GPU, CPU, RAM, these settings and the speeds, so you can share them if you like. Nothing is sent automatically."; color: Theme.muted; font-size: 13px; }
         }
         if (root.page == Page.before || root.page == Page.done) && root.has-model: AnotherModel { }
         if root.note != "": Text { text: root.note; color: Theme.accent-text; font-size: 13px; wrap: word-wrap; }
@@ -128,7 +128,7 @@ export component TuneWindow inherits Window {
             spacing: 10px;
             if root.page == Page.before || root.page == Page.done: HorizontalLayout {
                 spacing: 10px;
-                if root.tuned: Button { text: "Back to the defaults"; clicked => { root.put-back(); } }
+                if root.tuned: Button { text: "Reset to defaults"; clicked => { root.put-back(); } }
             }
             if root.page == Page.ready: Button { text: "Speed test (about 10 min)"; clicked => { root.page = Page.before; } }
             Rectangle { horizontal-stretch: 1; }

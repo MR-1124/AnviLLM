@@ -39,7 +39,7 @@ mod tests;
 pub use connection::{Connection, News, State};
 pub use link::{Info, Job, Link, Usage};
 #[allow(unused_imports)] // For a real model.
-pub use prompt::{tools_json, SYSTEM};
+pub use prompt::{own_letters, system, tools_json, SYSTEM};
 #[allow(unused_imports)]
 pub use request::{Request, Role, Turn};
 

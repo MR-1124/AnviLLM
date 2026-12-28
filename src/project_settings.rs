@@ -77,10 +77,10 @@ fn show(ui: &AppWindow, app: &Shared, problem: &str) {
     let too_long = written.chars().count() > MOST_LETTERS;
     settings.set_too_long(too_long);
     settings.set_length(match (tokens(&written), too_long) {
-        (0, _) => "The model reads them in every chat of this project, from your next message on.".into(),
-        (count, false) => format!("About {count} tokens in every chat of this project, from your next message on.").into(),
+        (0, _) => "The model reads them in every chat of this project, starting with your next message.".into(),
+        (count, false) => format!("About {count} tokens in every chat of this project, starting with your next message.").into(),
         (count, true) => {
-            format!("About {count} tokens is too long. At most {} fit.", tokens(&"a".repeat(MOST_LETTERS))).into()
+            format!("Too long, with about {count} tokens. The limit is {}.", tokens(&"a".repeat(MOST_LETTERS))).into()
         }
     });
     settings.set_problem(problem.into());
@@ -129,7 +129,7 @@ pub fn save(ui: &AppWindow, app: &Shared) {
     }
     let instructions = settings.get_instructions().trim().to_owned();
     if folder_is_in_use(&app.borrow()) {
-        show(ui, app, "Stop the reply first, then change the folder");
+        show(ui, app, "Stop the answer before you change the folder");
         return;
     }
     {
@@ -178,7 +178,7 @@ pub fn close(ui: &AppWindow, app: &Shared) {
         if let Some(open) = &mut app.borrow_mut().settings {
             open.warned = true;
         }
-        show(ui, app, "Not saved. Cancel again to drop it");
+        show(ui, app, "Not saved. Press Cancel again to discard your changes");
         return;
     }
     leave(ui, app);

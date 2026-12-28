@@ -29,7 +29,7 @@ pub fn reading(folder: &Path) -> Result<(), String> {
     // Windows, and what Windows has given is freed once.
     let result = unsafe {
         if CreateWellKnownSid(WinBuiltinAnyPackageSid, null_mut(), sid, &mut size) == 0 {
-            return Err("Windows has no locked rooms".to_owned());
+            return Err("Windows has no app containers".to_owned());
         }
         let mut result = GetNamedSecurityInfoW(
             name.as_ptr(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, null_mut(), null_mut(), &mut before, null_mut(), &mut about,
@@ -57,5 +57,5 @@ pub fn reading(folder: &Path) -> Result<(), String> {
         LocalFree(about);
         result
     };
-    if result == 0 { Ok(()) } else { Err(format!("Windows didn't open the folder to the locked room ({result})")) }
+    if result == 0 { Ok(()) } else { Err(format!("Windows didn't give the app container access to the folder ({result})")) }
 }

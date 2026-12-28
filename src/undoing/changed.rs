@@ -85,9 +85,9 @@ fn wanted(files: Vec<Changed>, file: Option<usize>) -> Vec<Changed> {
 
 fn said(undo: &Undo) -> String {
     match (undo.undone, undo.made_it()) {
-        (true, true) => format!("{} is gone. Redo brings it back", undo.name),
-        (true, false) => format!("{} is as it was before", undo.name),
-        (false, _) => format!("The changes to {} are back", undo.name),
+        (true, true) => format!("{} was removed. Redo brings it back", undo.name),
+        (true, false) => format!("{} is back to how it was before", undo.name),
+        (false, _) => format!("The changes to {} were restored", undo.name),
     }
 }
 
@@ -103,7 +103,7 @@ pub fn turn(ui: &AppWindow, app: &Shared, message: usize, file: Option<usize>) {
             return;
         }
         if app.busy {
-            "Wait until the answer is done, then undo".to_owned()
+            "Wait until the answer is done before you undo".to_owned()
         } else {
             let wanted = wanted(files(messages, message), file);
             let mut problems = Vec::new();
@@ -118,10 +118,10 @@ pub fn turn(ui: &AppWindow, app: &Shared, message: usize, file: Option<usize>) {
                     let undo = messages[file.at.0].tools[file.at.1].undo.as_ref();
                     undo.map(said).unwrap_or_default()
                 }
-                (many, []) if many[0].undone => format!("The changes to {} are back", what(many)),
-                (many, []) => format!("Undone: {}, as before the answer", what(many)),
+                (many, []) if many[0].undone => format!("The changes to {} were restored", what(many)),
+                (many, []) => format!("Undone: {}, back to how it was before the answer", what(many)),
                 // Files that work are turned, whatever happens to the others.
-                (many, [problem, ..]) => format!("{} of {} could not be done: {problem}", problems.len(), many.len()),
+                (many, [problem, ..]) => format!("{} of {} could not be undone or redone: {problem}", problems.len(), many.len()),
             };
             app.transcript.update(messages, false);
             app.scroll.stay();

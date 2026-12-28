@@ -11,7 +11,7 @@ use crate::app::Shared;
 use crate::AppWindow;
 
 const TOO_FAST: Duration = Duration::from_millis(150);
-const HELP: &str = "Your desktop has no window for choosing files. Install xdg-desktop-portal-gtk or zenity";
+const HELP: &str = "Your desktop has no file picker. Install xdg-desktop-portal-gtk or zenity";
 
 pub fn watched<T>(
     ui: &AppWindow,

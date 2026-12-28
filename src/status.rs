@@ -75,15 +75,15 @@ pub fn refresh(ui: &AppWindow, app: &Shared) {
         (true, true, false) => "Using tools".to_owned(),
         (true, false, _) if matches!(model, State::Loading(_)) => app.loading.about_message(),
         (true, false, _) if app.model.looking() => {
-            "Looking at the picture · this can take a while".to_owned()
+            "Processing the image · this can take a while".to_owned()
         }
         (true, false, simulated) => match (app.read_percent(), simulated) {
-            (Some(percent), _) => format!("Reading · {percent} %"),
+            (Some(percent), _) => format!("Reading · {percent}%"),
             _ if app.model.reading().is_some() => "Reading".to_owned(),
             (None, true) => "Writing a simulated reply".to_owned(),
             (None, false) => "Writing".to_owned(),
         },
-        _ if model == State::Unloading => "The model gives its memory back".to_owned(),
+        _ if model == State::Unloading => "Freeing the model's memory".to_owned(),
         _ if model == State::Unloaded => unloading::UNLOADED.to_owned(),
         (false, _, true) => "Prototype with simulated replies".to_owned(),
         (false, _, false) => "Runs on this computer only".to_owned(),

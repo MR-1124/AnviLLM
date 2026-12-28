@@ -22,6 +22,8 @@ const FONTS: [(&str, &str); 4] = [
 
 const THREE: &str = include_str!("../../data/three/LICENSE");
 
+const GLYPH_NAMES: &str = include_str!("../../data/glyph-names-LICENSE.txt");
+
 const BRAIN: &str = "\"Brain Model\" by Nevit Dilmen, NIH 3D entry 3DPX-002739, https://3d.nih.gov/entries/3DPX-002739
 Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/legalcode
 Changed: reduced to dots and lines, and the start of the spinal cord is drawn by hand.";
@@ -35,7 +37,7 @@ pub fn text() -> String {
     let mut text = format!("AnviLLM {} by {}\n", env!("CARGO_PKG_VERSION"), maker::NAME);
     text += "\n";
     text += include_str!("../../LICENSE");
-    text += "\nWhat it is made of, and the license of each part.\n";
+    text += "\nThe components of AnviLLM and their licenses.\n";
     let mut add = |name: &str, license: &str| {
         text += &format!("\n\n{line}\n{name}\n{line}\n\n{}\n", license.trim(), line = "#".repeat(80));
     };
@@ -54,6 +56,7 @@ pub fn text() -> String {
     add("The Rust standard library, Copyright (c) The Rust Project Contributors, MIT License", MIT);
     add("The brain", BRAIN);
     add("three.js, for checking pages without internet, Copyright (c) three.js authors, MIT License", THREE);
+    add("Adobe Glyph List, reduced, for reading PDF files", GLYPH_NAMES);
     for (name, license) in FONTS {
         add(&format!("Font: {name}, reduced and renamed"), license);
     }

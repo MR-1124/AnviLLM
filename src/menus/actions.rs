@@ -2,16 +2,14 @@
 
 use std::rc::Rc;
 
-use slint::ComponentHandle;
-
-use super::{set_effort, toggle, Kind};
+use super::{set_effort, skills, toggle, Kind};
 use crate::app::{Shared, Timers};
 use crate::brain_panel::toggle_brain;
 use crate::conversation::{delete_chat, new_chat, refresh, toggle_thinking};
 use crate::effort::Effort;
 use crate::tidy::Moment;
 use crate::tools::Mode;
-use crate::{about, attaching, cloud, exchange, notes, notify, projects, renaming, settings, status, tooling, unloading, AppWindow};
+use crate::{about, attaching, cloud, exchange, notes, notify, projects, renaming, save_chat, settings, status, tooling, unloading, AppWindow};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
@@ -41,6 +39,10 @@ pub enum Action {
     Quit,
     Rename(usize),
     RemoveProject { project: usize, delete_chats: bool },
+    /// As a file, by its place in the list.
+    SaveChat(usize),
+    /// The same for the one on screen.
+    SaveThisChat,
     Search,
     /// The settings of the program.
     Settings,
@@ -50,6 +52,9 @@ pub enum Action {
     SendInNewChat,
     Shortcuts,
     Sidebar,
+    /// One that is switched on, by its place.
+    Skill(usize),
+    Skills,
     Thoughts,
     /// Take the model on this computer out of the memory, or load it again.
     Unload,
@@ -87,12 +92,19 @@ pub fn run(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, action: Action) {
         Action::RemoveProject { project, delete_chats } => {
             projects::remove(ui, app, project, delete_chats);
         }
+        Action::SaveChat(chat) => save_chat::choose(ui, app, chat),
+        Action::SaveThisChat => {
+            let chat = app.borrow().current;
+            save_chat::choose(ui, app, chat);
+        }
         Action::Search => ui.invoke_start_search(),
         Action::SendAll => cloud::send_all(ui, app, timers),
         Action::SendInNewChat => cloud::send_in_new_chat(ui, app, timers),
         Action::Settings => settings::open(ui, app),
         Action::Shortcuts => toggle(ui, app, Kind::Shortcuts),
         Action::Sidebar => ui.set_sidebar_open(!ui.get_sidebar_open()),
+        Action::Skill(at) => drop(skills::pick(ui, app, at)),
+        Action::Skills => toggle(ui, app, Kind::Skills),
         Action::Thoughts => toggle_thinking(ui, app),
         Action::Unload => unloading::press(ui, app, timers),
         Action::UseModel(model) => cloud::use_model(ui, app, timers, model),
@@ -157,9 +169,14 @@ fn open_folder(ui: &AppWindow, app: &Shared) {
     if !app.borrow().in_project() {
         let _ = std::fs::create_dir_all(&folder);
     }
-    let program = if cfg!(windows) { "explorer" } else { "xdg-open" };
-    let weak = ui.as_weak();
-    if let Err(error) = std::process::Command::new(program).arg(&folder).spawn() {
-        say(&weak.unwrap(), app, &format!("The folder could not be opened: {error}"));
+    if let Err(problem) = show_folder(&folder) {
+        say(ui, app, &problem);
     }
+}
+
+/// In the system's program for files.
+pub fn show_folder(folder: &std::path::Path) -> Result<(), String> {
+    let program = if cfg!(windows) { "explorer" } else { "xdg-open" };
+    let started = std::process::Command::new(program).arg(folder).spawn();
+    started.map(drop).map_err(|error| format!("The folder could not be opened: {error}"))
 }

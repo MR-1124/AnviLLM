@@ -48,7 +48,7 @@ pub fn text() -> String {
             let _ = write!(text, "{}", lines(setting));
         }
     }
-    text += "\nWindow\n  --simulated\n        Prepared replies, without a model.\n  -h, --help\n        This text.\n  --licenses\n        The license of every part.\n\n";
+    text += "\nWindow\n  --simulated\n        Scripted replies, without a model.\n  -h, --help\n        This text.\n  --licenses\n        The licenses of all components.\n\n";
     text
 }
 

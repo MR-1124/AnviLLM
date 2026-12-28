@@ -17,6 +17,11 @@ impl Fence {
         (length >= 3 && !inside).then(|| (Self { sign, length }, language.trim()))
     }
 
+    /// The line that ends the block.
+    pub fn end(&self) -> String {
+        self.sign.to_string().repeat(self.length)
+    }
+
     /// At least as long as the one that began the block, and nothing after it.
     pub fn closes(&self, line: &str) -> bool {
         let line = line.trim();

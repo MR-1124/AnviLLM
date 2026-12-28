@@ -57,6 +57,14 @@ fn line_ends_and_the_end_of_the_file_stay() {
 }
 
 #[test]
+fn lines_can_be_deleted() {
+    assert_eq!(after("a\n    b\n    c\nd\n", "  b\n  c", ""), "a\nd\n");
+    assert_eq!(after("a\r\n    b\r\nd", "b \n", ""), "a\r\nd");
+    assert_eq!(after("a\n    b", "\tb", ""), "a\n");
+    assert!(refused("  go();\n\n    go();\n", "      go();", "").contains("2 times"));
+}
+
+#[test]
 fn unclear_places_and_indentations_are_refused() {
     let twice = "  go();\n\n    go();\n";
     assert!(refused(twice, "      go();", "      stop();").contains("2 times, at lines 1, 3"));
@@ -99,4 +107,33 @@ fn commands_of_other_systems_name_the_tool_for_it() {
     let said = project.bad("run_command", &[("argv", r#"["sed", "-n", "310,322p", "a.html"]"#)]);
     assert!(said.contains("read_file with offset and limit"), "{said}");
     assert!(project.bad("run_command", &[("argv", r#"["grep.exe", "a"]"#)]).contains("search_file"));
+}
+
+#[test]
+fn kept_lines_stay_in_a_very_long_piece() {
+    // Two spaces in the file where the model has one.
+    let file: String = (0..1500).map(|line| format!("value{line}  =  {line};\n")).collect();
+    let old: String = (0..1500).map(|line| format!("value{line} = {line};\n")).collect();
+    let new = old.replace("value700 = 700;", "value700 = 7;");
+    assert_eq!(after(&file, &old, &new), file.replace("value700  =  700;", "value700 = 7;"));
+    // Changes so far apart are too much to compare, so nothing is guessed.
+    let far = old.replace("value3 = 3;", "a;").replace("value1490 = 1490;", "b;");
+    refused(&file, &old, &far);
+}
+
+#[test]
+fn every_place_counts_and_many_are_quick() {
+    // The second one begins inside the first.
+    assert!(refused("}\n}\n}\n", "}\n}", "x").contains("2 times, at lines 1, 2"));
+    let same = "a a a a\n".repeat(200_000);
+    let started = std::time::Instant::now();
+    assert!(refused(&same, "a", "b").contains("at least 100 times, at lines 1, 1"));
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+}
+
+#[test]
+fn only_the_first_mark_of_the_encoding_is_one() {
+    let mut project = Project::new(&[("a.html", "\u{feff}\u{feff}one\ntwo\n")]);
+    project.good("edit_file", &edit("two", "2"));
+    assert_eq!(project.read("a.html"), "\u{feff}\u{feff}one\n2\n");
 }

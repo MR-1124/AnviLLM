@@ -35,11 +35,12 @@ unpacked folder also runs without installing. A small desktop may need these fir
 
 ## Get a model
 
-Press Auto tune at the lower left. It looks at the computer, suggests a model that fits, downloads it and sets everything.
+Press Auto tune at the bottom left. It looks at the computer, suggests a model that fits, downloads it and sets everything.
 
-Or choose a GGUF file yourself: Settings (Ctrl+,), then Model. "Model file" is the GGUF, "File for pictures" the mmproj
-file. Then press "Load it again" at the bottom. For a model in several files choose the one that ends in
-`-00001-of-0000N.gguf`. All parts have to be in one folder.
+Or choose a GGUF file yourself: Settings (Ctrl+,), then Model. "Model file" is the GGUF, "Vision file (mmproj)" the mmproj
+file. Then press "Reload model" at the bottom. For a model in several files choose the one that ends in
+`-00001-of-0000N.gguf`. All parts have to be in one folder. Only the
+PLE table of Qwen4 may lie somewhere else or have another name: choose it under "PLE file".
 
 ## If something goes wrong
 

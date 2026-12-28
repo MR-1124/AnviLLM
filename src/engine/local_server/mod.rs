@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use super::{tools_json, Info, Job, Link, Model, Role, Usage, SYSTEM};
+use super::{system, tools_json, Info, Job, Link, Model, Role, Usage};
 use crate::effort::{Effort, Offered};
 
 #[cfg(test)]
@@ -36,7 +36,7 @@ impl Model for LocalServer {
 }
 
 fn answer(job: &Job) -> Result<Usage, String> {
-    let mut messages = vec![json!({ "role": "system", "content": SYSTEM })];
+    let mut messages = vec![json!({ "role": "system", "content": system() })];
     messages.extend(job.request.turns.iter().map(|turn| match turn.role {
         Role::User => json!({ "role": "user", "content": turn.text }),
         Role::Tool => json!({ "role": "tool", "content": turn.text }),

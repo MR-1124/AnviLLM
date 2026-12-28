@@ -283,7 +283,7 @@ impl BrainState {
         Some(if neuron.covered {
             format!("{name} · {share:.0}% of steps{place}")
         } else {
-            format!("{name} · not recorded, this layer is always on the GPU")
+            format!("{name} · not recorded, because this layer is always on the GPU")
         })
     }
 }

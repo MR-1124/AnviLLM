@@ -211,8 +211,8 @@ fn errors_are_said_plainly_and_the_window_goes_on() {
         wait(&mut model).err().unwrap()
     };
     let refused = ask();
-    assert!(refused.contains("does not accept this key") && !refused.contains("key-123"), "{refused}");
-    assert!(ask().contains("broke off"));
+    assert!(refused.contains("does not accept this API key") && !refused.contains("key-123"), "{refused}");
+    assert!(ask().contains("cut off"));
     assert!(ask().contains("another address"));
     // Nobody listens there any more.
     assert!(ask().contains("127.0.0.1"));

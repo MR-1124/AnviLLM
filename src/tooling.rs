@@ -109,6 +109,8 @@ pub fn work(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
                 tooling.rounds += 1;
                 if !tools::needs_answer(&message.tools, &message.text) {
                     end = Some(End::Done);
+                } else if tools::only_denied(&message.tools) {
+                    end = Some(End::Denied);
                 } else if app.tool_limit.reached(tooling.rounds) {
                     end = Some(End::Paused);
                 } else {
@@ -223,7 +225,9 @@ mod tests {
         fn poll(&mut self) -> Option<Outcome> {
             None
         }
-        fn cancel(&mut self) {}
+        fn cancel(&mut self) -> Option<Outcome> {
+            None
+        }
         fn new_question(&mut self) {
             self.0.set(self.0.get() + 1);
         }

@@ -5,7 +5,7 @@ use super::{credits, licenses, maker};
 fn everyone_is_named() {
     let shown: String = credits::list().iter().map(|credit| format!("{} {} {}\n", credit.name, credit.about, credit.license)).collect();
     let text = licenses::text();
-    let mut words = vec!["Nevit Dilmen", "3DPX-002739"];
+    let mut words = vec!["Nevit Dilmen", "3DPX-002739", "Adobe Glyph List"];
     if cfg!(feature = "strata") {
         words.push("Uses RustingStrata by Vasyl Trefilov.");
     }

@@ -22,7 +22,7 @@ pub fn connect(to: &Handles) {
 /// Says why not when a model is writing.
 fn is_free(ui: &AppWindow, app: &Shared) -> bool {
     let busy = app.borrow().busy;
-    let problem = if busy { "Wait for the answer or stop it, then change the model." } else { "" };
+    let problem = if busy { "Wait for the answer or stop it before you change the model." } else { "" };
     ui.global::<CloudList>().set_problem(problem.into());
     !busy
 }

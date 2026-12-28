@@ -55,7 +55,7 @@ pub fn prepare(source: Source) -> Result<Prepared, String> {
             let picture = decoder.and_then(DynamicImage::from_decoder);
             picture
                 .and_then(|picture| finish(&picture, None))
-                .map_err(|error| format!("The copied picture was not added: {error}"))
+                .map_err(|error| format!("The copied image was not added: {error}"))
         }
     }
 }
@@ -67,7 +67,7 @@ fn read_file(file: PathBuf) -> Result<Prepared, String> {
     }
     let bytes = std::fs::read(&file).map_err(|error| error.to_string())?;
     from_bytes(bytes).map_err(|error| match error {
-        image::ImageError::Unsupported(_) => "it is not a PNG, JPEG, WebP or BMP picture".to_owned(),
+        image::ImageError::Unsupported(_) => "it is not a PNG, JPEG, WebP or BMP image".to_owned(),
         error => error.to_string(),
     })
 }

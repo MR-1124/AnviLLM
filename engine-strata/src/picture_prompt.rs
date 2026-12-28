@@ -23,7 +23,7 @@ pub struct Marks {
 
 impl Marks {
     pub fn of(family: &dyn Family, tokenizer: &Tokenizer) -> Result<Self> {
-        let marks = family.picture_marks().context("this model can't look at pictures")?;
+        let marks = family.picture_marks().context("this model can't process images")?;
         let id = |name: &str| tokenizer.token_id(name).with_context(|| format!("this model has no {name}"));
         Ok(Self { start: id(marks.start)?, pad: id(marks.pad)?, end: id(marks.end)? })
     }

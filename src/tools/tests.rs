@@ -155,7 +155,7 @@ fn each_mode_asks_for_the_right_calls() {
     assert!(!ask(Mode::Default, "react", &[("emoji", "👍")]));
     assert!(!ask(Mode::Auto, "read_file", &[("path", "README.md")]));
     assert!(!ask(Mode::Auto, "edit_file", &edit("src/main.rs")));
-    for risky in ["Cargo.toml", "src\\BUILD.rs", "./.cargo/config.toml", "x/.git/hooks/a"] {
+    for risky in ["Cargo.toml", "src\\BUILD.rs", "./.cargo/config.toml", "x/.git/hooks/a", ".vscode/tasks.json", ".vscode/./tasks.json", "x\\.VSCODE//tasks.json"] {
         assert!(ask(Mode::Auto, "edit_file", &edit(risky)), "{risky}");
     }
     assert!(ask(Mode::Auto, "run_command", &[("argv", "[\"cargo\", \"test\"]")]));

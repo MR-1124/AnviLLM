@@ -42,7 +42,7 @@ pub fn toggle_brain(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
         let app = app.borrow();
         match app.model.cloud() {
             _ if app.brain.visible() => None,
-            Some(_) => Some("The brain shows the experts of a model on this computer. Those of other models can't be seen"),
+            Some(_) => Some("The brain only works with a model that runs in AnviLLM itself. Other models don't show their experts"),
             None => (!app.brain.fits()).then_some(DOES_NOT_FIT),
         }
     };

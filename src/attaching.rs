@@ -1,4 +1,4 @@
-//! What the user adds to a message, pictures and text files: by button, by dropping a file,
+//! What the user adds to a message, pictures, text files and documents: by button, by dropping a file,
 //! with `/file` or from the clipboard.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -112,8 +112,11 @@ pub fn collect(ui: &AppWindow, app: &Shared) {
         app.attached.reading = app.attached.reading.saturating_sub(arrived.len());
         for item in arrived {
             let problem = match item {
-                Ok(_) if app.attached.ready.len() >= MOST => format!("A message can have {MOST} files"),
+                Ok(_) if app.attached.ready.len() >= MOST => format!("A message can have up to {MOST} files"),
                 Ok(item) => {
+                    if let Item::File(file) = &item {
+                        app.notice = file.is_long().or(app.notice.take());
+                    }
                     app.attached.ready.push(item);
                     continue;
                 }
@@ -138,7 +141,7 @@ pub fn hold(ui: &AppWindow, app: &Shared, text: &str) -> bool {
             return false;
         }
         app.attached.held = Some(app.chats[app.current].id.clone());
-        app.notice = Some("The message goes as soon as its file is read".to_owned());
+        app.notice = Some("The message is sent as soon as its file has been read".to_owned());
     }
     ui.invoke_put_text(text.into());
     status::refresh(ui, app);
@@ -168,7 +171,7 @@ fn say_if_blind(app: &Shared) {
     let app = &mut *app.borrow_mut();
     let picture = app.attached.ready.iter().any(|item| matches!(item, Item::Picture(_)));
     if picture && app.notice.is_none() {
-        app.notice = app.blind().map(|why| format!("The model can't see this picture: {why}"));
+        app.notice = app.blind().map(|why| format!("The model can't see this image: {why}"));
     }
 }
 

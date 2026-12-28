@@ -12,6 +12,8 @@ const NAME: &str = "anvillm-other-models.json";
 
 /// These are about the computer, so a model that is new here starts with them.
 const COMPUTER: [&str; 2] = ["threads", "threads-batch"];
+/// And this is the same for every model, also for one that has settings of its own.
+const EVERY_MODEL: &str = "power";
 
 /// One file, however its path is written: a path in the settings may start in the folder of `beside`.
 fn key(model: &str, beside: &Path) -> String {
@@ -42,7 +44,7 @@ fn read(place: &Path) -> Result<Map<String, Value>, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),
         Err(error) => return Err(format!("could not be saved: {} can't be read: {error}", place.display())),
     };
-    serde_json::from_str(&text).map_err(|error| format!("could not be saved: mistake in {}: {error}", place.display()))
+    serde_json::from_str(&text).map_err(|error| format!("could not be saved: error in {}: {error}", place.display()))
 }
 
 /// A model that is new here gets the file for pictures that lies beside it.
@@ -68,12 +70,17 @@ pub fn change(old: &Values, new: &Values, beside: &Path) -> Result<Values, Strin
     let mut others = read(&place)?;
     let known = after.and_then(|after| others.iter().find(|(name, _)| key(name, beside) == after));
     let known = known.map(|(_, values)| file::understand(&values.to_string())).transpose();
-    let known = known.map_err(|error| format!("could not be saved: mistake in {}: {error}", place.display()))?;
+    let known = known.map_err(|error| format!("could not be saved: error in {}: {error}", place.display()))?;
+    let same_power = |mut values: Values| {
+        values.remove(EVERY_MODEL);
+        values.extend(old.get(EVERY_MODEL).map(|value| (EVERY_MODEL, value.clone())));
+        values
+    };
     let Some(before) = before else {
         // What was set before there was a model is for the first one, unless that has its own.
         let mut values = known.unwrap_or_else(|| with_eyes(new.clone(), beside));
         values.insert("model", new["model"].clone());
-        return Ok(values);
+        return Ok(same_power(values));
     };
     let computer = || old.iter().filter(|(name, _)| COMPUTER.contains(name)).map(|(&name, value)| (name, value.clone())).collect();
     let is_new = known.is_none();
@@ -90,7 +97,7 @@ pub fn change(old: &Values, new: &Values, beside: &Path) -> Result<Values, Strin
     others.insert(before, Value::Object(old));
     let text = serde_json::to_string_pretty(&others).map_err(|error| error.to_string())?;
     file::replace(&place, &(text + "\n"))?;
-    Ok(values)
+    Ok(same_power(values))
 }
 
 #[cfg(test)]
@@ -154,6 +161,14 @@ mod tests {
         assert_eq!(choose(&other, "C:\\Q\\a.gguf"), qwen);
         assert_eq!(choose(&qwen, "b.gguf"), other);
 
+        let with = |values: &Values, power: &str| {
+            let mut values = values.clone();
+            values.insert("power", power.into());
+            values
+        };
+        assert_eq!(choose(&with(&other, "eco"), "C:\\Q\\a.gguf"), with(&qwen, "eco"), "Eco stays on with another model");
+        assert_eq!(choose(&qwen, "b.gguf"), other, "and off");
+
         let first = read(r#"{"temp": 0.5}"#);
         assert_eq!(choose(&first, "c.gguf"), read(r#"{"model": "c.gguf", "temp": 0.5}"#), "set before there was a model");
 
@@ -163,11 +178,12 @@ mod tests {
         assert_eq!(none, read(r#"{"threads": 8}"#), "taken away, and the next one doesn't get its settings");
         assert_eq!(choose(&none, "d.gguf"), read(r#"{"model": "d.gguf", "threads": 8}"#));
         assert_eq!(choose(&none, "C:\\Q\\a.gguf"), qwen);
+        assert_eq!(choose(&with(&none, "eco"), "C:\\Q\\a.gguf"), with(&qwen, "eco"));
 
         std::fs::write(beside.with_file_name(NAME), "{").unwrap();
         let mut new = qwen.clone();
         new.insert("model", "b.gguf".into());
-        assert!(change(&qwen, &new, &beside).unwrap_err().contains("mistake in"), "nothing is written over");
+        assert!(change(&qwen, &new, &beside).unwrap_err().contains("error in"), "nothing is written over");
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

@@ -41,7 +41,7 @@ impl Computer {
 
     /// What matters for a model.
     pub fn in_short(&self) -> String {
-        let card = self.card_with_size().unwrap_or_else(|| "No NVIDIA graphics card".to_owned());
+        let card = self.card_with_size().unwrap_or_else(|| "No NVIDIA GPU".to_owned());
         let ram = self.ram_gb.map(|gb| format!("{gb} GB of RAM"));
         [Some(card), ram].into_iter().flatten().collect::<Vec<_>>().join("\n")
     }
@@ -146,7 +146,7 @@ mod tests {
     fn says_what_matters_for_a_model() {
         let computer = Computer { card: Some("Card".into()), card_gb: Some(6), ram_gb: Some(16), ..Computer::default() };
         assert_eq!(computer.in_short(), "Card, 6 GB\n16 GB of RAM");
-        assert_eq!(Computer::default().in_short(), "No NVIDIA graphics card");
+        assert_eq!(Computer::default().in_short(), "No NVIDIA GPU");
     }
 
     #[test]

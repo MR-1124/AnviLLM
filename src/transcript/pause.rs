@@ -1,8 +1,8 @@
-//! The button below an answer that paused after many rounds of tools.
+//! The button below an answer that paused, after many rounds of tools or because the user did not allow one.
 
 use super::draw::Visible;
 use super::{Block, Message, Role, Transcript};
-use crate::Chip;
+use crate::{tools, Chip};
 
 const WIDTH: f32 = 86.0;
 /// Where the words beside the button begin.
@@ -11,8 +11,11 @@ pub(super) const BESIDE_CONTINUE: f32 = WIDTH + 12.0;
 impl Transcript {
     /// Only while nothing has been written after it.
     pub(super) fn put_continue(&mut self, index: &mut usize, messages: &[Message]) {
-        if !self.streaming && messages.last().is_some_and(|message| message.paused) {
-            let words = "It wants to go on. You can also write what to do instead";
+        if let Some(last) = messages.last().filter(|last| !self.streaming && last.paused) {
+            let words = match tools::only_denied(&last.tools) {
+                true => "It waits for you. You can also write what to do instead",
+                false => "It wants to continue. You can also write what to do instead",
+            };
             self.put(index, messages.len() - 1, Role::Continue, words, Vec::new());
         }
     }

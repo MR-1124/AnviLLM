@@ -16,7 +16,7 @@ use crate::{child, palette, power, saved, setup, share, top_bar, Page, Setup, Th
 const FROM_ANVILLM: &str = "ANVILLM_TUNE_FROM_WINDOW";
 
 /// Below the first test. Which cards are prepared already: `engine-strata/src/card_code.rs`.
-const FIRST: &str = "This one can take 5 minutes longer if AnviLLM has never run on this computer";
+const FIRST: &str = "This one can take 5 minutes longer if AnviLLM has never run a model on this computer";
 
 pub fn run() -> Result<(), slint::PlatformError> {
     slint::BackendSelector::new().backend_name("winit".into()).renderer_name("software".into()).select()?;
@@ -41,7 +41,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
             Ok(()) => {
                 ui.set_tuned(false);
                 ui.set_page(Page::Before);
-                ui.set_note("The default settings are back.".into());
+                ui.set_note("The default settings have been restored.".into());
             }
             Err(problem) => ui.set_note(problem.into()),
         }
@@ -62,14 +62,14 @@ pub fn run() -> Result<(), slint::PlatformError> {
 fn start(ui: &TuneWindow, stop: &Arc<AtomicBool>) {
     ui.set_note(SharedString::new());
     if power::on_battery() {
-        return ui.set_note("The computer runs on its battery. Plug in the charger, then start.".into());
+        return ui.set_note("The computer is running on battery power. Plug in the charger, then start.".into());
     }
     let (now, free) = match now() {
         Ok(found) => found,
         Err(problem) => return ui.set_note(problem.into()),
     };
     if !free.threads && !free.guesses {
-        let text = "You have set the processor threads and the guessing yourself, so there is nothing left to tune.";
+        let text = "You have set the CPU threads and speculative decoding yourself, so there is nothing left to tune.";
         return ui.set_note(text.into());
     }
     stop.store(false, Ordering::Relaxed);
@@ -152,7 +152,7 @@ fn finish(ui: &TuneWindow, now: Choice, result: Result<(Outcome, String), Proble
         Err(problem) => {
             ui.set_note(match problem {
                 Problem::Stopped => "Stopped. Nothing was changed.".into(),
-                Problem::Failed(problem) => format!("It didn't work: {problem}").into(),
+                Problem::Failed(problem) => format!("Auto tune failed: {problem}").into(),
             });
             ui.set_page(Page::Before);
         }
@@ -162,10 +162,10 @@ fn finish(ui: &TuneWindow, now: Choice, result: Result<(Outcome, String), Proble
 fn changes(old: Choice, new: Choice) -> String {
     let mut changes = Vec::new();
     if old.threads != new.threads {
-        changes.push(format!("Processor threads: {} instead of {}", new.threads, old.threads));
+        changes.push(format!("CPU threads: {} instead of {}", new.threads, old.threads));
     }
     if old.guesses != new.guesses {
-        changes.push(format!("Tokens guessed ahead: {} instead of {}", new.guesses, old.guesses));
+        changes.push(format!("Draft tokens: {} instead of {}", new.guesses, old.guesses));
     }
     changes.join("\n")
 }
@@ -178,7 +178,7 @@ mod tests {
     fn says_what_changed() {
         let old = Choice { threads: 6, guesses: 1 };
         assert_eq!(changes(old, old), "");
-        assert_eq!(changes(old, Choice { threads: 12, ..old }), "Processor threads: 12 instead of 6");
+        assert_eq!(changes(old, Choice { threads: 12, ..old }), "CPU threads: 12 instead of 6");
         assert_eq!((left(20.0), left(190.0)), ("About a minute left".into(), "At most about 4 minutes left".into()));
     }
 }

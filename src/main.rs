@@ -8,6 +8,7 @@ mod attaching;
 mod base64;
 mod brain;
 mod brain_panel;
+mod chat;
 mod clock;
 mod cloud;
 mod connecting;
@@ -16,6 +17,7 @@ mod conversation;
 mod cost;
 mod demo;
 mod dialogs;
+mod documents;
 mod downloads;
 mod editing;
 mod effort;
@@ -40,6 +42,7 @@ mod keys;
 mod loading;
 mod logo;
 mod markdown;
+mod mcp;
 mod measure;
 mod memory;
 mod menus;
@@ -56,18 +59,21 @@ mod pictures;
 mod placement;
 mod pointer;
 mod problem;
+mod program_family;
 mod project_settings;
 mod projects;
 mod reading_ahead;
 mod renaming;
 mod replying;
 mod results;
+mod save_chat;
 mod script;
 mod scrolling;
 mod search;
 mod settings;
 mod side_panel;
 mod sidebar;
+mod skills;
 mod stats;
 mod status;
 mod storage;
@@ -81,6 +87,7 @@ mod tune;
 mod undoing;
 mod uninstalling;
 mod unloading;
+mod updates;
 mod viewer;
 mod waiting;
 mod wakeups;
@@ -99,6 +106,10 @@ use app::Contents;
 slint::include_modules!();
 
 fn main() {
+    // Before crashes are shown: a damaged document is no reason for a message of its own.
+    if documents::done_if_asked() {
+        return;
+    }
     problem::show_crashes();
     if uninstalling::done_if_asked() || options::show_if_asked(about::all_licenses) {
         return;
@@ -164,6 +175,7 @@ fn run() -> Result<(), slint::PlatformError> {
     notify::seen();
     // Keep what was written so far, and let the model give its memory back.
     finishing::stop_reply(&ui, &app, &timers);
+    mcp::stop_all();
     let finished = app.borrow_mut().model.close();
     if !finished && result.is_ok() {
         ending::at_once();

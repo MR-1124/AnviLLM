@@ -10,13 +10,21 @@ import { NotificationSettings } from "settings/notifications.slint";
 import { ResultSettings } from "settings/results.slint";
 import { AdvancedSettings } from "settings/advanced.slint";
 import { ToolLimitSettings } from "settings/tool_limit.slint";
+import { UpdateSettings } from "settings/updates.slint";
+export { UpdateSettings }
+
+import { SkillSettings, SkillLine } from "settings/skills.slint";
+export { SkillSettings, SkillLine }
+
+import { McpSettings, McpLine, McpTool } from "settings/mcp.slint";
+import { McpForm, McpFormLayer } from "mcp_form.slint";
 
 import { CloudSettings, CloudSettingsLayer, FoundModel } from "cloud_settings.slint";
 
 import { About, AboutLayer, Credit } from "about.slint";
 
 export { About, Credit, Viewer, ProjectSettings, CloudSettings, FoundModel, SettingsPage }
-export { ModelSettings, ModelSetting, SettingKind, CloudList, CloudLine, AppearanceSettings, NotificationSettings, ResultSettings, AdvancedSettings, ToolLimitSettings }
+export { ModelSettings, ModelSetting, SettingKind, CloudList, CloudLine, AppearanceSettings, NotificationSettings, ResultSettings, AdvancedSettings, ToolLimitSettings, McpSettings, McpLine, McpTool, McpForm }
 
 export component Layers inherits Rectangle {
     in property <image> logo;
@@ -24,6 +32,7 @@ export component Layers inherits Rectangle {
     if ProjectSettings.shown: ProjectSettingsLayer { }
     if SettingsPage.shown: SettingsLayer { }
     if CloudSettings.shown: CloudSettingsLayer { }
+    if McpForm.shown: McpFormLayer { }
     if About.shown: AboutLayer { logo: root.logo; version: root.version; }
     if Viewer.shown: ViewerLayer { y: Viewer.top; height: root.height - self.y; }
 }

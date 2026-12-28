@@ -21,6 +21,8 @@ export struct ModelSetting {
     hint: string,
     // Set by a startup flag, so it can't be changed here.
     flag: string,
+    // This model has no use for it.
+    off: bool,
     problem: string,
     reset: string,
     stamp: int,
@@ -47,7 +49,7 @@ export global ModelSettings {
 component Control inherits HorizontalLayout {
     in property <ModelSetting> line;
     in property <int> at;
-    property <bool> free: root.line.flag == "";
+    property <bool> free: root.line.flag == "" && !root.line.off;
     alignment: end;
     if root.line.kind == SettingKind.file: Button {
         text: "Choose";
@@ -112,7 +114,7 @@ export component ModelSection inherits Rectangle {
                 padding-right: 22px;
                 padding-bottom: 20px;
                 if ModelSettings.problem != "": SettingLine {
-                    title: "The file with the settings can't be used";
+                    title: "The settings file can't be used";
                     problem: ModelSettings.problem;
                     Button { text: "Open the file"; clicked => { ModelSettings.open-file(); } }
                 }
@@ -124,7 +126,7 @@ export component ModelSection inherits Rectangle {
                         title: row.title;
                         about: row.about;
                         long-value: row.kind == SettingKind.file ? row.value : "";
-                        badge: row.flag == "" ? "" : "Set at startup by " + row.flag;
+                        badge: row.flag == "" ? "" : "Set by startup flag " + row.flag;
                         problem: row.problem;
                         reset-text: row.reset;
                         reset => { ModelSettings.reset(at); }
@@ -153,7 +155,7 @@ export component ModelSection inherits Rectangle {
         if ModelSettings.restart != "": Notice { text: ModelSettings.restart; }
         if ModelSettings.waiting != "": Notice {
             text: ModelSettings.waiting;
-            Button { text: "Load it again"; main: true; clicked => { ModelSettings.load(); } }
+            Button { text: "Reload model"; main: true; clicked => { ModelSettings.load(); } }
         }
     }
 }

@@ -13,7 +13,7 @@ use crate::saved;
 pub fn set_up(model: &Model, folder: &Path, cores: Option<usize>) -> Result<(), String> {
     let mut options = Options::read()?;
     if options.by_flag("model") {
-        return Err("AnviLLM was started with --model, which wins over what is chosen here. Start it without.".to_owned());
+        return Err("AnviLLM was started with --model, which overrides what is chosen here. Start it without that flag.".to_owned());
     }
     let path = |name: &str| Value::from(folder.join(name).to_string_lossy());
     let mut save = |name: &str, value: Value| options.save(named(name), Some(value)).map_err(|mistake| mistake.text);

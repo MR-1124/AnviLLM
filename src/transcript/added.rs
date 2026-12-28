@@ -41,7 +41,7 @@ impl Transcript {
             self.put(index, message, Role::FileText, &lines[..shown].join("\n"), Vec::new());
             let label = match whole {
                 true => format!("Show only the first {FIRST} lines"),
-                false => format!("Show all {} lines · {} are hidden", lines.len(), lines.len() - FIRST),
+                false => format!("Show all {} lines · {} hidden", lines.len(), lines.len() - FIRST),
             };
             self.put(index, message, Role::More { place, open: whole }, &label, Vec::new());
         }
@@ -107,7 +107,7 @@ mod tests {
         transcript.update(&chat, false);
         click(&mut transcript, &chat, 0);
         assert_eq!(texts(&transcript)[1].lines().count(), FIRST);
-        assert_eq!(texts(&transcript)[2], "Show all 300 lines · 260 are hidden");
+        assert_eq!(texts(&transcript)[2], "Show all 300 lines · 260 hidden");
         click(&mut transcript, &chat, 2);
         assert_eq!(texts(&transcript)[1].lines().count(), 300);
     }

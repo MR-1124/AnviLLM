@@ -53,9 +53,10 @@ last page says that AnviLLM is installed and can open it. A newer version replac
 the answer about the icon. Uninstalling in the
 settings of Windows leaves the chats (`%LOCALAPPDATA%\AnviLLM`), the settings and the models where they are.
 **Uninstall AnviLLM** in the Start menu asks about each of the three first, with its size and place, and no box has a tick
-at the start (`src/uninstalling/`, `installer/uninstall.ps1`). Only files with names that AnviLLM gives are deleted, and only models
-that Auto tune downloaded, and with the settings the hidden browser that checks pages (`hidden-browser` beside the chats, 253 MB).
-Auto tune notes its models in `%LOCALAPPDATA%\AnviLLM\downloaded-models.json`. The folder `AnviLLM` in the
+at the start (`src/uninstalling/`, `installer/uninstall.ps1`). Only files with names that AnviLLM gives are deleted, and with the
+settings the hidden browser that checks pages (`hidden-browser` beside the chats, 253 MB). Of the models only those go that
+Auto tune has noted in `%LOCALAPPDATA%\AnviLLM\downloaded-models.json`. It does so since 0.42.0. A model without a note
+stays, whoever put it there. The folder `AnviLLM` in the
 user's own folder (sandbox and notes) and RustingStrata's `%LOCALAPPDATA%\rusting_strata` always stay.
 `msiexec /i <.msi file> /qn INSTALLFOLDER=<folder> DESKTOPICON=0` installs without any page and without the icon. The pages are in `installer/pages.ps1`.
 `msiexec /a <.msi file> /qn TARGETDIR=<empty folder>` unpacks it without installing anything.
@@ -123,8 +124,8 @@ that AnviLLM's process also holds the model.
 
 | Path | What |
 |---|---|
-| `src/main.rs`, `app.rs`, `window.rs`, `connecting.rs` | Start, state, and what each button and key does |
-| `src/finishing.rs`, `src/transcript/pause.rs` | The end of an answer, and the pause after many rounds of tools |
+| `src/main.rs`, `app.rs`, `chat.rs`, `window.rs`, `connecting.rs` | Start, state, and what each button and key does |
+| `src/finishing.rs`, `src/transcript/pause.rs` | The end of an answer, and the pause after many rounds of tools or after "Deny" |
 | `src/conversation.rs`, `replying.rs`, `side_panel.rs`, `sidebar.rs`, `brain_panel.rs` | One file per area of the window |
 | `src/options/` | The settings of the model on this computer. Each is described once, in `list/`, for the flags, the file, `--help` and the settings page |
 | `src/options/per_model.rs` | Keeps the settings of each model apart |
@@ -145,6 +146,11 @@ that AnviLLM's process also holds the model.
 | `src/tools/real/instead.rs` | Which tool does the work of `sed`, `grep` and the like |
 | `src/tools/opening.rs`, `src/settings/results.rs`, `ui/settings/results.slint` | Auto, Ask or Off for opening files, and what counts as harmless |
 | `src/tools/limit.rs`, `src/settings/tool_limit.rs`, `ui/settings/tool_limit.slint` | How many rounds of tools one question gets |
+| `src/tools/quoted.rs`, `src/tools/value.rs` | Which calls are only an example in backticks, and where a value ends that has an example of a call in it |
+| `src/tools/real/joined.rs` | Takes joined options such as `-OC` apart before a command is checked |
+| `src/tools/behind_fence.rs` | Finds a call on the same line as the closing fence of a block of code |
+| `src/tools/unreadable.rs` | What the model reads when its command isn't a JSON array |
+| `src/tools/denied.rs` | After "Deny": when the answer pauses, and what the model reads once it goes on |
 | `src/tools/early.rs` | Stops a `write_file` before its text when the file is there already and no mode says to replace it |
 | `src/transcript/added.rs` | The cards of files and pasted texts. A click shows what is in them |
 | `src/undoing/changed.rs`, `src/undoing.rs`, `src/tools/real/undo/`, `src/transcript/changed_files.rs` | Undo and Redo for files: which files and the click, what the model hears, the copies, the line below the answer |
@@ -158,6 +164,13 @@ that AnviLLM's process also holds the model.
 | `src/brain/` | The brain: state, shapes and drawing |
 | `src/engine/` | The connection to a model, on its own thread, and the simulated model |
 | `src/experts.rs` | `ExpertBoard`: where a model reports its experts |
+| `src/mcp/` | MCP servers: `protocol.rs` and `session.rs` speak with one, `program.rs` and `running.rs` start and end them, `saved.rs`, `secrets.rs` and `paste.rs` keep and read the list. Knows nothing about the window |
+| `src/tools/added.rs` | The tools of other programs beside AnviLLM's own |
+| `src/skills/`, `data/skills/` | Skills: `find.rs` looks through the folder, `front.rs` reads the head of a `SKILL.md`, `read.rs` its text, `offer.rs` tells the model, `example.rs` brings the one that comes along |
+| `src/tools/skill.rs` | `read_skill`, whose description holds the list of skills |
+| `src/settings/skills.rs`, `ui/settings/skills.slint`, `src/menus/skills.rs` | The section Skills in the settings, and `/skill` |
+| `src/settings/mcp/`, `ui/settings/mcp.slint`, `ui/mcp_form.slint` | The lines under Advanced, and the form for one server |
+| `src/program_family.rs`, `src/windows_job.rs` | Ends a program together with everything it has started |
 | `src/cloud/`, `ui/cloud_settings.slint` | Cloud models: address and key, the request, the streamed answer, tool calls in both formats, and their settings |
 | `src/cloud/place.rs`, `remember.rs` | Whether a model answers on this computer or in the cloud and how the window says so; the model of the last time |
 | `src/cloud/seen.rs`, `limits.rs` | Which service has seen a chat, so another one asks first; how much a service may send before it is cut off |
@@ -175,12 +188,16 @@ that AnviLLM's process also holds the model.
 | `src/pulse.rs`, `ui/pulse.slint` | The nine squares while you wait, and the words beside them. Text that is being written needs none |
 | `src/menus/modes.rs` | The menu of the shield: when tools ask |
 | `src/menus/leaving.rs` | Closes the menu when another chat comes on screen, because it belongs to the old one |
+| `src/save_chat/` | "Save chat as...": the Markdown, the file's name, paths without the user's name, and writing it whole or not at all |
 | `src/renaming.rs`, `menus/rows.rs` | New names for chats, and the menus in the sidebar |
 | `src/viewer.rs`, `ui/viewer.slint` | One picture, large |
 | `src/frame.rs`, `src/icon.rs`, `ui/window_buttons.slint` | What the top bar shares with Auto tune: moving the window, its icon and its three buttons |
 | `src/tune/`, `ui/tune.slint` | Only the way to Auto tune: its button, its line in the settings, and starting it |
 | `tuner/` | Auto tune, a program of its own. See [its README](../tuner/README.md) |
+| `src/updates/`, `ui/settings/updates.slint` | The check for updates, only when its button is pressed |
 | `src/about/`, `ui/about.slint` | About, in the menu under Help: version, licenses and donations |
+| `src/documents/` | The text of PDF and Word files. `apart.rs` starts the reader in its own process. Knows nothing about the window |
+| `src/files/document.rs`, `src/tools/lent.rs`, `src/tools/real/readable.rs` | Long documents: what the message takes, which ones the tools may read outside the folder, and the reading |
 | `src/attaching.rs`, `files.rs`, `pasting.rs` | What is added to a message |
 | `src/storage/`, `pictures/`, `effort/` | Saved chats, pictures in messages, how long the model thinks |
 | `src/only_one.rs` | Keeps a second window away from the same chats |
@@ -209,7 +226,7 @@ that light up are real: every 0.4 seconds one step of the model gets three of th
 layers to the last, through one used expert in every fourth layer, and prefers short ways and the
 experts with the most weight. A model that doesn't report the weight, such as the recording, gets the experts used most often
 instead. The spark is slowed down to about a second; a real step takes about 25 ms. Settings, Appearance,
-"Neuron paths in the brain" turns them off.
+"Neural paths in the brain" turns them off.
 
 ## What the brain shows now
 

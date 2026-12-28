@@ -10,6 +10,9 @@ use crate::page_check::getting;
 
 const BESIDE_PROGRAM: [&str; 3] = ["anvillm-model", "anvillm-other-models", "anvillm-tune"];
 
+/// The list of MCP servers. Their secret values go with the saved keys.
+const MCP: [&str; 3] = [crate::mcp::FILE, "mcp.broken.json", "mcp.new"];
+
 pub fn files(places: &Places) -> Vec<PathBuf> {
     let beside = places.model_settings.parent().map(|folder| {
         let ours = |name: &str| name.rsplit_once('.').is_some_and(|(name, ending)| BESIDE_PROGRAM.contains(&name) && ["json", "new"].contains(&ending));
@@ -18,6 +21,7 @@ pub fn files(places: &Places) -> Vec<PathBuf> {
     let start_text = |name: &str| name.starts_with("start-text-") && [".bin", ".key"].iter().any(|ending| name.ends_with(ending));
     let mut all = beside.unwrap_or_default();
     all.extend(place::files(&places.saved, start_text));
+    all.extend(place::files(&places.saved, |name| MCP.contains(&name)));
     all
 }
 

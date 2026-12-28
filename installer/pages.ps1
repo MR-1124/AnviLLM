@@ -2,8 +2,8 @@
 #   first page (Start, Update or Repair) -> Progress -> Done or Failed
 
 $locked = "INSTALLFOLDER ~<< ProgramFiles64Folder OR INSTALLFOLDER ~<< ProgramFilesFolder OR INSTALLFOLDER ~<< WindowsFolder"
-$lockedNote = "Windows only lets administrators change this folder.`r`nAnviLLM keeps its settings beside the program, so it needs a folder of your own."
-$fullNote = "There isn't enough free space on this drive. Please choose a folder on another drive, or make some space first."
+$lockedNote = "Only administrators can change this folder.`r`nAnviLLM saves its settings next to the program, so it needs a folder that you can write to."
+$fullNote = "There isn't enough free space on this drive. Please choose a folder on another drive, or free up some space first."
 $stay = "EndDialog", "Return"
 # A path that is typed in may lack its last mark. With it, C:\Windows is found to be a locked folder too.
 $endMark = "[INSTALLFOLDER]", "[INSTALLFOLDER]\", 'NOT (INSTALLFOLDER >> "\")'
@@ -33,7 +33,7 @@ Add-Page Update "Update AnviLLM" @("Cancel=Cancel", "Install=&Update") $order "I
 Add-Text Update "About" @(20, 62, 330, 14) "AnviLLM will be updated to version [ProductVersion] in this folder:"
 Add-Text Update "Folder" @(20, 80, 330, 28) "[INSTALLFOLDER]"
 Add-DesktopBox Update 110
-Add-Text Update "Hint" @(20, 136, 330, 40) "Your chats and settings stay as they are."
+Add-Text Update "Hint" @(20, 136, 330, 40) "Your chats and settings are kept."
 Add-Events Update "Install" @(
     @("[NOTE]", $fullNote, "OutOfDiskSpace = 1"), @("SpawnDialog", "Note", "OutOfDiskSpace = 1"), ($stay + "OutOfDiskSpace <> 1"))
 Add-Events Update "Cancel" @(, @("EndDialog", "Exit"))
@@ -41,8 +41,8 @@ Set-TabOrder Update $order
 
 $order = "Close", "Repair", "Uninstall"
 Add-Page Repair "AnviLLM is already installed" @("Close=Close", "Uninstall=&Uninstall...", "Repair=&Repair") $order "Close" "Close"
-Add-Text Repair "About" @(20, 62, 330, 44) "You'll find AnviLLM in the Start menu. It is in this folder:`r`n[INSTALLFOLDER]"
-Add-Text Repair "Hint" @(20, 112, 330, 60) "If it doesn't start, click Repair to put its files back. Your chats and settings stay.`r`n`r`nUninstall first asks what should be deleted."
+Add-Text Repair "About" @(20, 62, 330, 44) "You'll find AnviLLM in the Start menu. It is installed in this folder:`r`n[INSTALLFOLDER]"
+Add-Text Repair "Hint" @(20, 112, 330, 60) "If it doesn't start, click Repair to restore its files. Your chats and settings are kept.`r`n`r`nUninstall first asks what to delete."
 Add-Events Repair "Repair" @(@("Reinstall", "ALL"), $stay)
 Add-Events Repair "Uninstall" @(@("DoAction", "AskWhatGoes"), @("EndDialog", "Exit"))
 Add-Events Repair "Close" @(, @("EndDialog", "Exit"))
@@ -72,15 +72,15 @@ Set-TabOrder Browse $order
 # --- While it works. ---
 # Attributes 1: the installer goes on while this page is open.
 Add-Page Progress "Installing AnviLLM" @(, "Cancel=Cancel") @(, "Cancel") "Cancel" "Cancel" 1
-Add-Text Progress "About" @(20, 62, 330, 28) "This takes a moment. The installer tells you when it is done."
+Add-Text Progress "About" @(20, 62, 330, 28) "This takes a moment. The installer will tell you when it is done."
 Add-Control Progress "Bar" "ProgressBar" @(20, 98, 330, 12) @{ Attributes = 0x10001 }
 Add-Row EventMapping "Dialog_", "Control_", "Event", "Attribute" "Progress", "Bar", "SetProgress", "Progress"
 Add-Events Progress "Cancel" @(, @("SpawnDialog", "Stop"))
 Set-TabOrder Progress @(, "Cancel")
 
 $order = "No", "Yes"
-Add-Page Stop "Stop installing?" @("No=&Go on", "Yes=&Stop") $order "No" "No"
-Add-Text Stop "About" @(20, 62, 330, 40) "AnviLLM isn't installed yet. If you stop now, your PC stays as it was."
+Add-Page Stop "Cancel the installation?" @("No=&No", "Yes=&Yes") $order "No" "No"
+Add-Text Stop "About" @(20, 62, 330, 40) "AnviLLM isn't installed yet. If you cancel now, nothing on your PC is changed."
 Add-Events Stop "Yes" @(, @("EndDialog", "Exit"))
 Add-Events Stop "No" @(, $stay)
 Set-TabOrder Stop $order
@@ -88,8 +88,8 @@ Set-TabOrder Stop $order
 # --- The end. ---
 $order = "Close", "Open", "Guide"
 Add-Page Done "AnviLLM is installed" @(, "Close=&Finish") $order "Close" "Close"
-Add-Text Done "About" @(20, 62, 330, 44) "You'll find AnviLLM in the Start menu. It is in this folder:`r`n[INSTALLFOLDER]"
-Add-Control Done "Guide" "Hyperlink" @(20, 108, 330, 40) @{ Text = 'AnviLLM needs a model before it can answer. Auto tune, at the lower left of its window, finds one for your PC and downloads it. If you would rather choose one yourself, see <a href="https://github.com/r00tw00t/AnviLLM#quick-start">the Quick start</a>.' }
+Add-Text Done "About" @(20, 62, 330, 44) "You'll find AnviLLM in the Start menu. It is installed in this folder:`r`n[INSTALLFOLDER]"
+Add-Control Done "Guide" "Hyperlink" @(20, 108, 330, 40) @{ Text = 'AnviLLM needs a model before it can answer. Auto tune, at the bottom left of its window, finds one for your PC and downloads it. If you would rather choose one yourself, see <a href="https://github.com/r00tw00t/AnviLLM#quick-start">the Quick start</a>.' }
 Add-Control Done "Open" "CheckBox" @(20, 152, 330, 17) @{ Property = "OPENANVILLM"; Text = "&Open AnviLLM now" }
 Add-Row CheckBox "Property", "Value" "OPENANVILLM", "1"
 Add-Row Property "Property", "Value" "OPENANVILLM", "1"
@@ -99,7 +99,7 @@ Add-Events Done "Close" @(@("DoAction", "OpenAnviLLM", "OPENANVILLM"), $stay)
 Set-TabOrder Done $order
 
 Add-Page Failed "Something went wrong" @(, "Close=Close") @(, "Close") "Close" "Close"
-Add-Text Failed "About" @(20, 62, 330, 80) "The installer had to stop, and the program is as it was before.`r`n`r`nTry it once more. If it stops again while installing, choose another folder."
+Add-Text Failed "About" @(20, 62, 330, 80) "The installer had to stop, and nothing was changed.`r`n`r`nTry again. If it stops again, choose another folder."
 Add-Events Failed "Close" @(, @("EndDialog", "Exit"))
 Set-TabOrder Failed @(, "Close")
 
@@ -123,8 +123,8 @@ $buttons = [ordered]@{ N = "No", "ErrorNo"; Y = "Yes", "ErrorYes"; A = "Stop", "
     I = "Ignore", "ErrorIgnore"; O = "OK", "ErrorOk"; R = "Try again", "ErrorRetry" }
 Add-Row Property "Property", "Value" "ErrorDialog", "Problem"
 # 0x10000 marks the page for errors.
-Add-Page Problem "There is a problem" @() @(, "ErrorText") $null $null 0x10003
-Add-Text Problem "ErrorText" @(20, 62, 330, 110) "The installer can't go on."
+Add-Page Problem "Installation problem" @() @(, "ErrorText") $null $null 0x10003
+Add-Text Problem "ErrorText" @(20, 62, 330, 110) "The installer can't continue."
 foreach ($name in $buttons.Keys) {
     Add-Control Problem $name "PushButton" @(288, 194, 70, 17) @{ Text = $buttons[$name][0] }
     Add-Events Problem $name @(, @("EndDialog", $buttons[$name][1]))

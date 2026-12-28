@@ -35,11 +35,14 @@ fn wide(bytes: &[u8], unit: fn([u8; 2]) -> u16) -> Option<String> {
 /// Pictures and programs have bytes that no text has.
 fn single(bytes: &[u8]) -> Option<String> {
     let in_text = |byte: &u8| *byte >= 0x20 && *byte != 0x7F || b"\t\n\r\x0C\x1B".contains(byte);
-    let letter = |&byte: &u8| match byte {
+    bytes.iter().all(in_text).then(|| bytes.iter().map(|&byte| windows_letter(byte)).collect())
+}
+
+pub fn windows_letter(byte: u8) -> char {
+    match byte {
         0x80..=0x9F => WINDOWS[usize::from(byte - 0x80)],
         _ => char::from(byte),
-    };
-    bytes.iter().all(in_text).then(|| bytes.iter().map(letter).collect())
+    }
 }
 
 #[cfg(test)]

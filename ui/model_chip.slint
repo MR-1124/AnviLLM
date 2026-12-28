@@ -25,12 +25,14 @@ export component ModelChip inherits Rectangle {
     in property <string> effort;
     in property <bool> in-cloud;
     in property <length> room;
+    // With all of it in view. A short name needs little, so less than the limits below can be enough.
+    property <length> wanted: min(name-text.preferred-width + effort-text.preferred-width + 86px, 328px);
     // In a narrow window the name needs the room more than the effort, which is in the menu too.
-    property <bool> shows-effort: self.width >= 190px;
-    property <bool> shows-icon: self.width >= 120px;
+    property <bool> shows-effort: self.width >= min(root.wanted, 190px);
+    property <bool> shows-icon: self.width >= min(root.wanted, 120px);
     property <length> effort-room: root.shows-effort ? effort-text.preferred-width + 34px : 0px;
 
-    width: min(name-text.preferred-width + effort-text.preferred-width + 86px, 328px, max(78px, root.room));
+    width: min(root.wanted, max(78px, root.room));
     height: 26px;
     border-radius: 8px;
     background: OpenMenu.kind == 3 ? Theme.selected : area.has-hover ? Theme.hover : transparent;
@@ -72,5 +74,5 @@ export component ModelChip inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { OpenMenu.open-model(); }
     }
-    Tip { text: "The model, and how long it may think"; hot: area.has-hover; }
+    Tip { text: "Choose the model and how long it thinks"; hot: area.has-hover; }
 }

@@ -24,13 +24,19 @@ pub struct Limits {
 impl Limits {
     /// For the model's tools.
     pub const TOOLS: Self = Self { programs: 32, one: 2048 * MB, all: 4096 * MB };
+    /// For an MCP server. One can start a browser or a game engine, and that has many programs.
+    pub const SERVER: Self = Self { programs: 128, one: 4096 * MB, all: 6144 * MB };
+    /// For reading one PDF or Word file.
+    #[allow(dead_code)] // Not in `tools/page-check`.
+    pub const DOCUMENT: Self = Self { programs: 1, one: 768 * MB, all: 768 * MB };
     /// For the hidden browser. A page can ask for memory without end, and the model needs it too.
     pub const BROWSER: Self = Self { programs: 32, one: 1536 * MB, all: 2048 * MB };
 }
 
 pub struct Job(HANDLE);
 
-// SAFETY: Windows lets every thread use the handle, and only `drop` closes it.
+// SAFETY: Windows lets every thread use the handle, and only `drop` closes it, on whichever thread.
+unsafe impl Send for Job {}
 unsafe impl Sync for Job {}
 
 impl Job {

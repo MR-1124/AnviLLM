@@ -11,7 +11,7 @@ const STRATA_HIDDEN: &[&str] = &[
 ];
 
 /// And the other way round: hidden with llama.cpp.
-const STRATA_ONLY: &[&str] = &["run-on", "expert-room-mib", "copy-guesses"];
+const STRATA_ONLY: &[&str] = &["ple", "run-on", "expert-room-mib", "copy-guesses", "power"];
 
 /// Settings that this build's engine has no counterpart for, so they are hidden.
 pub fn visible_here(setting: &Setting) -> bool {
@@ -28,13 +28,13 @@ pub fn note_here(setting: &Setting) -> &'static str {
         return "";
     }
     if !visible_here(setting) {
-        return " Not used with this engine; kept so the same file works with llama.cpp.";
+        return " Not used by this engine. It is kept so that the same file works with llama.cpp.";
     }
     match setting.name {
-        "cache-type-k" | "cache-type-v" => " With this engine q5_1 becomes q5, and q4_0 and iq4_nl become q4.",
-        "threads" => " Without a number this engine uses 6.",
-        "expert-room-mib" => " Only for models with experts, like Qwen4 35B-A3B.",
-        "spec-type" => " Small models have no part that guesses, so nothing is guessed there. With this engine only draft-mtp and none exist.",
+        "cache-type-k" | "cache-type-v" => " This engine uses q5 for q5_1, and q4 for q4_0 and iq4_nl.",
+        "threads" => " That is 6 with this engine.",
+        "expert-room-mib" => " Only for models with experts (MoE), such as Qwen4 35B-A3B.",
+        "spec-type" => " Small models don't have MTP, so this does nothing for them.",
         _ => "",
     }
 }

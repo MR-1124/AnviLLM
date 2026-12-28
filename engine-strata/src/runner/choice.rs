@@ -1,7 +1,7 @@
 //! Card or processor, before anything is loaded.
 
 use crate::config::RunOn;
-use crate::{model_files, Config};
+use crate::{table_file, Config};
 
 /// Larger ones would take minutes for an answer on a processor, so without a card they are refused as before.
 const MOST_BYTES: u64 = 10_000_000_000;
@@ -11,7 +11,7 @@ pub fn on_processor(config: &Config, card: impl FnOnce() -> bool) -> bool {
     match config.run_on {
         RunOn::Card => false,
         RunOn::Processor => true,
-        RunOn::Automatic => model_files::size(&config.model).is_some_and(|bytes| bytes <= MOST_BYTES) && !card(),
+        RunOn::Automatic => table_file::sizes(config).is_some_and(|(bytes, _)| bytes <= MOST_BYTES) && !card(),
     }
 }
 

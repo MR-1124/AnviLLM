@@ -45,6 +45,7 @@ pub fn connect(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
     connect_window(&handles);
     viewer::connect(ui, app);
     crate::about::connect(ui);
+    crate::updates::connect(ui);
     message_bar::connect(ui, app, timers);
     context::connect(ui, app);
     project_settings::connect(ui, app);

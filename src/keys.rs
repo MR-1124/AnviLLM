@@ -12,7 +12,7 @@ use crate::finishing::stop_reply;
 use crate::tools::Answer;
 use crate::{
     about, attaching, cloud, editing, menus, pasting, project_settings, renaming, search, settings, tooling, About, AppWindow, CloudSettings, MessageBar,
-    SettingsPage, Side, Viewer,
+    McpForm, SettingsPage, Side, Viewer,
 };
 
 type KeyEvent = slint::private_unstable_api::re_exports::KeyEvent;
@@ -49,6 +49,13 @@ pub fn pressed(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>, event: &KeyEve
     if ui.global::<CloudSettings>().get_shown() {
         if event.text == SharedString::from(Key::Escape) {
             cloud::settings::close(ui, app);
+            return true;
+        }
+        return false;
+    }
+    if ui.global::<McpForm>().get_shown() {
+        if event.text == SharedString::from(Key::Escape) {
+            settings::close_mcp_form(ui);
             return true;
         }
         return false;

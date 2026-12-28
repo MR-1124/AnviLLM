@@ -32,7 +32,7 @@ export component ResultSection inherits Scroller {
         Heading { text: "Results"; }
         SettingLine {
             title: "Open results";
-            about: "The model can open a page, picture, PDF or text in your computer's default program. Auto: by itself when the whole answer is done. Ask: after you allow it. Off: it doesn't know that it could. Programs and scripts always ask.";
+            about: "The model can open a web page, image, PDF or text file in your default program. Auto: opens by itself when the answer is done. Ask: opens after you allow it. Off: the model doesn't know that it can. Programs and scripts always ask.";
             Choice {
                 choices: ResultSettings.choices;
                 value: ResultSettings.opening;
@@ -40,13 +40,13 @@ export component ResultSection inherits Scroller {
             }
         }
         SettingLine {
-            title: "Check its own pages";
-            about: "When the model has made a web page, a hidden browser without internet opens it. Errors, or else a picture of the page, go back to the model, which can repair it up to two times. The answer takes longer. A cloud model gets the picture too, if it can see pictures.";
-            problem: ResultSettings.checks-pages && !ResultSettings.has-browser ? "Nothing is checked yet, because the hidden browser below is missing." : "";
+            title: "Check web pages";
+            about: "When the model has made a web page, a hidden browser without internet access opens it. The errors, or a screenshot if there are none, go back to the model, which can fix the page up to two times. Answers take longer. A cloud model gets the screenshot too, if it supports images.";
+            problem: ResultSettings.checks-pages && !ResultSettings.has-browser ? "Nothing is checked yet, because the hidden browser below is not installed." : "";
             Switch { on: ResultSettings.checks-pages; toggled => { ResultSettings.check-pages(); } }
         }
         SettingLine {
-            title: "The hidden browser";
+            title: "Hidden browser";
             about: ResultSettings.browser-about;
             problem: ResultSettings.browser-problem;
             reset-text: ResultSettings.browser-can-go ? "Remove" : "";

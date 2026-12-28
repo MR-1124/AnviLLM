@@ -17,7 +17,7 @@ pub fn ask(ui: &TuneWindow) -> Result<Option<PathBuf>, String> {
     let before = std::time::Instant::now();
     let folder = rfd::FileDialog::new().set_title("Choose a folder for the model").set_parent(&ui.window().window_handle()).pick_folder();
     if folder.is_none() && before.elapsed() < std::time::Duration::from_millis(150) {
-        return Err("Your desktop has no window for choosing folders. Install xdg-desktop-portal-gtk or zenity".to_owned());
+        return Err("Your desktop has no folder picker. Install xdg-desktop-portal-gtk or zenity".to_owned());
     }
     Ok(folder)
 }

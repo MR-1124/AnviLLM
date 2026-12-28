@@ -21,29 +21,29 @@ pub(super) fn entries(app: &App) -> Vec<Entry> {
     if let Some(info) = app.model.info() {
         let (used, exact) = app.context_used();
         let (size, about) = (info.context_tokens, if exact { "" } else { "about " });
-        let percent = |tokens: usize| format!("{} %", (tokens * 100 / size.max(1)).min(100));
+        let percent = |tokens: usize| format!("{}%", (tokens * 100 / size.max(1)).min(100));
         entries.push(heading("This chat"));
         entries.push(line("Used", format!("{about}{} tokens · {}", grouped(used), percent(used))));
         entries.push(line("Free", format!("{about}{}", grouped(size.saturating_sub(used)))));
-        entries.push(line("Fits in total", grouped(size)));
-        entries.push(line("Room is made at", format!("{:.0} %", START * 100.0)));
+        entries.push(line("Context length", grouped(size)));
+        entries.push(line("Makes room at", format!("{:.0}%", START * 100.0)));
         let pieces = pieces(messages, app.instruction_letters(), used, info.pictures);
         if !pieces.is_empty() {
-            entries.push(heading("What fills it, estimated"));
+            entries.push(heading("What uses it (estimated)"));
             entries.extend(pieces.into_iter().map(|(name, tokens)| line(name, format!("about {}", rounded(tokens)))));
         }
     } else {
-        entries.push(heading("The numbers come once the model is loaded"));
+        entries.push(heading("The numbers appear once the model is loaded"));
     }
     if let Some(stats) = app.stats() {
         entries.push(heading("Last answer"));
-        entries.push(line("Written", format!("{} tokens", grouped(stats.written))));
+        entries.push(line("Tokens written", format!("{} tokens", grouped(stats.written))));
         entries.push(line("Decode", speed(stats.written, stats.writing)));
         if let Some((tokens, time)) = stats.read {
             entries.push(line("Prefill", speed(tokens, time)));
         }
         if let Some(time) = stats.first_word {
-            entries.push(line("First word after", format!("{:.1} s", time.as_secs_f32())));
+            entries.push(line("Time to first token", format!("{:.1} s", time.as_secs_f32())));
         }
         let last = messages.len().saturating_sub(1);
         if let Some(time) = messages.get(last).and_then(|_| thinking::time(&messages[exchange::around(messages, last)])) {
@@ -51,7 +51,7 @@ pub(super) fn entries(app: &App) -> Vec<Entry> {
         }
     }
     entries.push(heading(""));
-    entries.push(entry("Make room now", "hides old tool results", Action::MakeRoom));
+    entries.push(entry("Make room now", "leaves out old tool results", Action::MakeRoom));
     entries
 }
 
@@ -89,7 +89,7 @@ fn pieces(messages: &[Message], instructions: usize, used: usize, sees: bool) ->
     let for_text = if pictures { used.min(all / (LETTERS_IN_TOKEN + 1)) } else { used };
     let mut pieces = letters.map(|(name, letters)| (name, letters * for_text / all.max(1))).to_vec();
     if pictures {
-        pieces.push(("Pictures", used - for_text));
+        pieces.push(("Images", used - for_text));
     }
     pieces.retain(|&(_, tokens)| tokens >= 5);
     pieces
@@ -113,7 +113,7 @@ mod tests {
     fn a_picture_is_what_the_letters_do_not_explain() {
         let picture = crate::pictures::Picture { name: "a.png".to_owned(), small: slint::Image::default() };
         let chat = [Message { pictures: vec![picture], ..Message::user(&"a".repeat(400)) }];
-        assert_eq!(pieces(&chat, 0, 1_100, true), [("Your messages", 100), ("Pictures", 1_000)]);
+        assert_eq!(pieces(&chat, 0, 1_100, true), [("Your messages", 100), ("Images", 1_000)]);
         assert_eq!(pieces(&chat, 0, 100, false), [("Your messages", 100)]);
     }
 }

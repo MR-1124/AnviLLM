@@ -48,12 +48,19 @@ fn pc(name: &str) -> Pc {
     put(&mine, "model");
     put(&mine.with_file_name("model.gguf.0123456789abcdef.part.json"), "notes");
     put(&mine.with_file_name("other.gguf"), "the user's own");
-    downloads::add(&places.downloads, Download { file: mine, bytes: 5 }).unwrap();
+    downloads::add(&places.downloads, Download { file: mine, bytes: 5, arrived: true }).unwrap();
     Pc { all, places }
 }
 
 fn delete(pc: &Pc, words: &[&str]) {
-    super::delete(&pc.places, &words.iter().map(|word| (*word).to_owned()).collect::<Vec<_>>()).unwrap();
+    try_to_delete(pc, words).0.unwrap();
+}
+
+/// Also says whether the saved keys were deleted. The real ones are never touched here.
+fn try_to_delete(pc: &Pc, words: &[&str]) -> (Result<(), String>, bool) {
+    let mut forgotten = false;
+    let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+    (super::delete(&pc.places, &words, || { forgotten = true; Ok(()) }), forgotten)
 }
 
 fn all_files(folder: &Path) -> Vec<String> {
@@ -78,6 +85,19 @@ fn without_a_tick_everything_stays() {
     delete(&pc, &[]);
     delete(&pc, &["everything", "Chats"]);
     assert_eq!(all_files(&pc.all), before);
+}
+
+#[test]
+fn while_anvillm_is_open_the_saved_keys_stay_too() {
+    let pc = pc("open");
+    let window = crate::only_one::hold(&pc.places.saved).unwrap();
+    let before = all_files(&pc.all);
+    let (told, forgotten) = try_to_delete(&pc, &["chats", "settings", "models"]);
+    assert!(told.unwrap_err().contains("still open") && !forgotten);
+    assert_eq!(all_files(&pc.all), before);
+    drop(window);
+    assert_eq!(try_to_delete(&pc, &["chats"]), (Ok(()), false));
+    assert_eq!(try_to_delete(&pc, &["settings"]), (Ok(()), true));
 }
 
 #[test]
@@ -111,8 +131,16 @@ fn chats_and_settings_go_one_without_the_other() {
 fn a_list_that_cant_be_read_is_told_and_stays() {
     let pc = pc("broken");
     put(&pc.places.saved.join("list.json"), "{");
-    let told = super::delete(&pc.places, &["settings".to_owned()]).unwrap_err();
+    let told = try_to_delete(&pc, &["settings"]).0.unwrap_err();
     assert!(told.contains("list.json") && pc.places.saved.join("list.json").exists());
+}
+
+#[test]
+fn keys_that_stay_are_told() {
+    let pc = pc("keys");
+    let told = super::delete(&pc.places, &["settings".to_owned()], || Err("no access".to_owned())).unwrap_err();
+    assert!(told.contains("AnviLLM") && told.contains("(no access)"), "{told}");
+    assert!(!pc.places.model_settings.exists(), "the rest is deleted");
 }
 
 #[test]
@@ -132,13 +160,70 @@ fn only_models_that_auto_tune_loaded() {
     wanted.sort();
     assert_eq!(files, wanted);
 
-    // The real size, without its bytes on the drive.
+    // The real size, without its bytes on the drive. Without a note it can be the user's own.
     let whole = std::fs::File::create(folder.join(name)).unwrap();
     whole.set_len(15_537_914_144).unwrap();
+    assert!(!models::files(&pc.places).contains(&folder.join(name)));
+    downloads::add(&pc.places.downloads, Download { file: folder.join(name), bytes: 15_537_914_144, arrived: true }).unwrap();
     assert!(found::all(&pc.places).iter().any(|(name, text)| *name == "MODELSFOUND" && text.starts_with("15.5 GB, in ")));
     delete(&pc, &["models"]);
     assert!(!folder.join(name).exists() && !part.exists() && folder.join("mine.gguf").exists());
     assert!(!pc.places.downloads.exists() && games.join("other.gguf").exists());
+}
+
+#[test]
+fn a_file_of_the_user_at_the_place_of_a_failed_download_stays() {
+    let pc = pc("failed");
+    let own = pc.places.model_folders[0].join("Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf");
+    let part = own.with_added_extension("0123456789abcdef.part");
+    put(&own, "");
+    put(&part, "half");
+    // Exactly the size that Auto tune wanted.
+    std::fs::File::create(&own).unwrap().set_len(15_537_914_144).unwrap();
+    downloads::add(&pc.places.downloads, Download { file: own.clone(), bytes: 15_537_914_144, arrived: false }).unwrap();
+    delete(&pc, &["models"]);
+    assert!(own.exists() && !part.exists());
+}
+
+#[test]
+fn a_whole_model_without_a_note_stays() {
+    let pc = pc("no-note");
+    let own = pc.places.model_folders[0].join("Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf");
+    put(&own, "");
+    std::fs::File::create(&own).unwrap().set_len(15_537_914_144).unwrap();
+    delete(&pc, &["models"]);
+    assert!(own.exists() && !pc.all.join("Games/model.gguf").exists());
+}
+
+#[test]
+fn nothing_goes_when_nobody_knows_whether_anvillm_is_open() {
+    let pc = pc("lock");
+    // A folder in the place of the file that says it.
+    std::fs::create_dir_all(pc.places.saved.join("window.lock")).unwrap();
+    let before = all_files(&pc.all);
+    let (told, forgotten) = try_to_delete(&pc, &["chats", "settings", "models"]);
+    assert!(told.unwrap_err().contains("Nothing was deleted") && !forgotten);
+    assert_eq!(all_files(&pc.all), before);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cant_be_read_and_notes_that_stay_are_told() {
+    use std::os::unix::fs::PermissionsExt;
+    let pc = pc("unreadable");
+    let allow = |folder: &Path, mode| drop(std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode)));
+    let (chats, own) = (pc.places.saved.join("chats"), pc.places.downloads.parent().unwrap().to_owned());
+    allow(&chats, 0o000);
+    allow(&own, 0o555);
+    // Root may do everything.
+    let root = std::fs::read_dir(&chats).is_ok();
+    let told = try_to_delete(&pc, &["chats", "models"]).0;
+    allow(&own, 0o755);
+    allow(&chats, 0o755);
+    if !root {
+        let told = told.unwrap_err();
+        assert!(told.contains("window-strata/chats (") && told.contains("downloaded-models.json"), "{told}");
+    }
 }
 
 #[test]

@@ -38,19 +38,19 @@ impl Progress {
             None => "Loading".to_owned(),
             Some(now) if now.building => format!("First start · {}", now.time()),
             Some(now) if now.gets_ready() => format!("Getting ready · {} s", now.since.elapsed().as_secs()),
-            Some(now) => format!("Loading {:.0} %", now.part * 100.0),
+            Some(now) => format!("Loading {:.0}%", now.part * 100.0),
         }
     }
 
     /// The text for a message that was sent early.
     pub fn about_message(&self) -> String {
-        let waits = "Your message waits for the model";
+        let waits = "Your message is waiting for the model";
         match self.0 {
             None => waits.to_owned(),
             Some(now) if now.gets_ready() => {
-                format!("Your message waits, the model gets ready · {} s", now.since.elapsed().as_secs())
+                format!("Your message is waiting while the model gets ready · {} s", now.since.elapsed().as_secs())
             }
-            Some(now) => format!("{waits} · {:.0} %", now.part * 100.0),
+            Some(now) => format!("{waits} · {:.0}%", now.part * 100.0),
         }
     }
 
@@ -60,11 +60,11 @@ impl Progress {
         let still = now.since.elapsed();
         let text = match now.building {
             true if still < LONG_BUILD => {
-                "First start: preparing for your graphics card takes about 5 minutes, only once. Keep AnviLLM open"
+                "First start: preparing for your GPU takes about 5 minutes and only happens once. Keep AnviLLM open"
             }
-            true => "Preparing for your graphics card takes longer than the usual 5 minutes. Keep AnviLLM open",
+            true => "Preparing for your GPU is taking longer than the usual 5 minutes. Keep AnviLLM open",
             false if still < TOO_STILL => return None,
-            false => "Loading has not moved for a while. A slow or busy disk can do that. If it stays so, start AnviLLM again",
+            false => "Loading has not made progress for a while. A slow or busy drive can cause that. If it stays stuck, restart AnviLLM",
         };
         Some(format!("{text} · {}", now.time()))
     }
@@ -94,10 +94,10 @@ mod tests {
         let mut progress = at(0.9, false, 7);
         progress.note(Some(0.9), false);
         assert_eq!(progress.about(), "Getting ready · 7 s");
-        assert_eq!(progress.about_message(), "Your message waits, the model gets ready · 7 s");
+        assert_eq!(progress.about_message(), "Your message is waiting while the model gets ready · 7 s");
         progress.note(Some(0.93), false);
-        assert_eq!(progress.about(), "Loading 93 %", "the number moves again");
-        assert_eq!(at(0.4, false, 7).about(), "Loading 40 %");
+        assert_eq!(progress.about(), "Loading 93%", "the number moves again");
+        assert_eq!(at(0.4, false, 7).about(), "Loading 40%");
         assert_eq!(at(0.4, false, 7).explained(), None);
         assert_eq!(Progress::default().about(), "Loading");
         assert_eq!(Progress::default().explained(), None);
@@ -110,7 +110,7 @@ mod tests {
         assert_eq!(progress.about(), "First start · 0:00", "the time of the building, not of the loading");
         let progress = at(0.0, true, 80);
         assert_eq!(progress.about(), "First start · 1:20");
-        assert!(progress.explained().unwrap().contains("about 5 minutes, only once"));
+        assert!(progress.explained().unwrap().contains("about 5 minutes and only happens once"));
         let long = at(0.0, true, 11 * 60).explained().unwrap();
         assert!(long.contains("longer than the usual") && long.ends_with("11:00"), "{long}");
     }
@@ -118,6 +118,6 @@ mod tests {
     #[test]
     fn a_number_that_stands_still_for_long_is_explained() {
         let still = at(0.4, false, 125).explained().unwrap();
-        assert!(still.starts_with("Loading has not moved") && still.ends_with("2:05"), "{still}");
+        assert!(still.starts_with("Loading has not made progress") && still.ends_with("2:05"), "{still}");
     }
 }

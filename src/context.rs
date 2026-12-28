@@ -5,9 +5,10 @@ use std::sync::OnceLock;
 use slint::ComponentHandle;
 
 use crate::app::{App, Shared};
-use crate::engine::{tools_json, SYSTEM};
+use crate::engine;
 use crate::menus::{self, Kind};
 use crate::tidy::letters;
+use crate::tools::{added, skill};
 use crate::transcript::Message;
 use crate::{AppWindow, Context};
 
@@ -49,10 +50,11 @@ fn used(messages: &[Message], counted: Option<Counted>, instructions: usize) -> 
     }
 }
 
-/// Letters of what a real model reads before every chat.
+/// Letters of what a real model reads before every chat. This is asked for every picture of the brain,
+/// so the long part is counted once.
 fn instructions() -> usize {
     static LETTERS: OnceLock<usize> = OnceLock::new();
-    *LETTERS.get_or_init(|| SYSTEM.len() + tools_json().len())
+    *LETTERS.get_or_init(engine::own_letters) + added::letters() + skill::letters()
 }
 
 impl App {
@@ -94,7 +96,7 @@ pub fn show(ui: &AppWindow, app: &App) {
 fn describe((used, exact): (usize, bool), size: usize) -> String {
     let percent = (used * 100).checked_div(size).unwrap_or(0).min(100);
     let about = if exact { "" } else { "about " };
-    format!("Chat {percent} % full · {about}{} of {} tokens", grouped(used), grouped(size))
+    format!("Chat {percent}% full · {about}{} of {} tokens", grouped(used), grouped(size))
 }
 
 /// 32768 as "32,768".
@@ -126,9 +128,9 @@ mod tests {
 
     #[test]
     fn says_it_in_words() {
-        assert_eq!(describe((3_354, true), 32_768), "Chat 10 % full · 3,354 of 32,768 tokens");
-        assert_eq!(describe((900, false), 32_768), "Chat 2 % full · about 900 of 32,768 tokens");
-        assert_eq!(describe((40_000, true), 32_768), "Chat 100 % full · 40,000 of 32,768 tokens");
+        assert_eq!(describe((3_354, true), 32_768), "Chat 10% full · 3,354 of 32,768 tokens");
+        assert_eq!(describe((900, false), 32_768), "Chat 2% full · about 900 of 32,768 tokens");
+        assert_eq!(describe((40_000, true), 32_768), "Chat 100% full · 40,000 of 32,768 tokens");
         assert_eq!(grouped(1_048_576), "1,048,576");
     }
 }

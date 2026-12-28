@@ -28,7 +28,7 @@ pub fn find(service: &Service, key: Option<&Key>) -> Result<Vec<Service>, String
     let list: Value = serde_json::from_slice(&body).unwrap_or_default();
     let list = list["data"].as_array().or(list["models"].as_array()).or(list.as_array());
     let models: Vec<Service> = list.into_iter().flatten().filter_map(|model| read(service, model)).collect();
-    if models.is_empty() { Err(format!("{host} did not name any models")) } else { Ok(models) }
+    if models.is_empty() { Err(format!("{host} did not list any models")) } else { Ok(models) }
 }
 
 /// One line of the list. Services add different things to it, so all of them are optional.

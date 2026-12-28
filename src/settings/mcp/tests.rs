@@ -1,0 +1,21 @@
+use super::form::read_values;
+use super::total;
+
+#[test]
+fn values_are_read_line_by_line() {
+    let values = read_values(" TOKEN = a=b \n\nPATH_TO=C:\\x y\n").unwrap();
+    assert_eq!(values, [("TOKEN".to_owned(), "a=b".to_owned()), ("PATH_TO".to_owned(), "C:\\x y".to_owned())]);
+    assert!(read_values("").unwrap().is_empty());
+    let problem = read_values("my-secret").unwrap_err();
+    assert!(!problem.contains("my-secret"), "a secret is not repeated");
+    assert!(read_values("A=1\nA=2").is_err() && read_values("=1").is_err());
+}
+
+#[test]
+fn much_is_only_said_when_it_is_much() {
+    assert_eq!(total(&[], None), "");
+    assert_eq!(total(&[1000], Some(32_768)), "", "one server says it itself");
+    assert!(total(&[600, 400], Some(32_768)).contains("1000 tokens"));
+    assert!(!total(&[600, 400], Some(32_768)).contains('%') && !total(&[9000, 1], None).contains('%'));
+    assert!(total(&[6000], Some(32_768)).contains("18% of the context"));
+}

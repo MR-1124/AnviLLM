@@ -7,7 +7,7 @@ use anvillm_engine_strata::{self as strata, Config, Loaded, Prompt, ThinkEffort}
 use anyhow::Result;
 
 use super::start;
-use crate::engine::SYSTEM;
+use crate::engine::system;
 
 struct Start {
     effort: ThinkEffort,
@@ -27,7 +27,7 @@ impl Starts {
         let at = match self.0.iter().position(|start| start.effort == config.effort) {
             Some(at) => at,
             None => {
-                let text = strata::start_text(loaded.family, SYSTEM, &config.tools_json, config.effort)?;
+                let text = strata::start_text(loaded.family, &system(), &config.tools_json, config.effort)?;
                 let tokens = loaded.tokenizer.encode(&text)?;
                 self.0.push(Start { effort: config.effort, tools: config.tools_json.clone(), tokens, on_disk: false });
                 self.0.len() - 1

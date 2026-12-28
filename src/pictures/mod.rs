@@ -33,7 +33,7 @@ impl App {
         match save(&self.picture_folder(), &name, picture) {
             Ok(()) => Some(Picture { name, small: picture.image() }),
             Err(error) => {
-                self.save_problem = Some(format!("Picture not added: {error}"));
+                self.save_problem = Some(format!("Image not added: {error}"));
                 None
             }
         }

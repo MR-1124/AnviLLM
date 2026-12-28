@@ -121,7 +121,7 @@ export component Composer inherits Rectangle {
         x: 9px; y: parent.height - 40px;
         active: OpenMenu.kind == 2;
         shape: "M 8 3 L 8 13 M 3 8 L 13 8";
-        tip: "Add files, or see the commands";
+        tip: "Add files or see the commands";
         clicked => { OpenMenu.open-add(); }
     }
     mode-chip := Rectangle {
@@ -184,7 +184,7 @@ export component Composer inherits Rectangle {
             mouse-cursor: self.enabled ? pointer : default;
             clicked => { root.change-folder(); }
         }
-        Tip { text: "The folder the model works in. Click for another one"; hot: folder-area.has-hover; }
+        Tip { text: "The folder the model works in. Click to change it"; hot: folder-area.has-hover; }
     }
     model-chip := ModelChip {
         x: parent.width - self.width - 76px - root.unload-room;

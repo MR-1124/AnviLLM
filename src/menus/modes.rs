@@ -9,7 +9,7 @@ use crate::AppWindow;
 
 pub(super) fn entries(app: &App) -> Vec<Entry> {
     let approvals = &app.tooling.approvals;
-    let mut entries = vec![heading("When tools ask")];
+    let mut entries = vec![heading("When tools ask for permission")];
     entries.extend(Mode::ALL.map(|mode| Entry {
         checked: mode == approvals.mode,
         ..entry(mode.label(), mode.explanation(approvals.untrusted), Action::Mode(mode))

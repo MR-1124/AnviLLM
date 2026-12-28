@@ -41,14 +41,14 @@ pub fn load(agent: &ureq::Agent, url: &str, from: u64, end: u64, take: &mut dyn 
     let range = format!("bytes={from}-{}", end - 1);
     let answer = agent.get(url).header("Range", range).call().map_err(|error| match error {
         // Gone, moved or not for everyone. Too many requests (429) and trouble there (5xx) pass.
-        ureq::Error::StatusCode(code @ (400..=407 | 410 | 451)) => Failed::ForGood(format!("the site answers with {code}")),
+        ureq::Error::StatusCode(code @ (400..=407 | 410 | 451)) => Failed::ForGood(format!("the server returned error {code}")),
         error => Failed::Connection(error.to_string()),
     })?;
-    if answer.status() != 206 { return Err(Failed::ForGood("the site only gives whole files".to_owned())); }
+    if answer.status() != 206 { return Err(Failed::ForGood("the server only sends whole files".to_owned())); }
     let (mut rd, mut buf, mut left) = (answer.into_body().into_reader(), vec![0; 1 << 18], end - from);
     while left > 0 {
         let n = rd.read(&mut buf).map_err(|error| Failed::Connection(error.to_string()))?;
-        if n == 0 { return Err(Failed::Connection("the connection ended too early".to_owned())); }
+        if n == 0 { return Err(Failed::Connection("the connection was closed too early".to_owned())); }
         let n = n.min(left.min(buf.len() as u64) as usize);
         left -= n as u64;
         if !take(&buf[..n]).map_err(|error| Failed::ForGood(format!("the file can't be written: {error}")))? { return Ok(false); }

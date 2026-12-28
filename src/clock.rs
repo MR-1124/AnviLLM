@@ -26,6 +26,18 @@ pub fn label(time: i64) -> String {
     words(time + zone(time), now + zone(now))
 }
 
+/// "22 Dec 2026", for a text that is read later.
+pub fn day(time: i64) -> String {
+    let (year, month, day) = date(time + zone(time));
+    format!("{day} {} {year}", MONTHS[month - 1])
+}
+
+/// "22 Dec 2026, 11:42"
+pub fn full(time: i64) -> String {
+    let wall = time + zone(time);
+    format!("{}, {:02}:{:02}", day(time), wall.rem_euclid(DAY) / 3600, wall.rem_euclid(3600) / 60)
+}
+
 fn words(time: i64, now: i64) -> String {
     let clock = format!("{:02}:{:02}", time.rem_euclid(DAY) / 3600, time.rem_euclid(3600) / 60);
     let (year, month, day) = date(time);

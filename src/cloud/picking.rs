@@ -46,7 +46,7 @@ pub fn find(ui: &AppWindow, app: &Shared, saving: bool) {
     let asked = service.place().and_then(|address| {
         let key = key_for(ui, &address)?;
         if key.is_none() && !address.is_here() {
-            return Err("Type your key first".to_owned());
+            return Err("Enter your API key first".to_owned());
         }
         Ok(key)
     });
@@ -60,7 +60,7 @@ pub fn find(ui: &AppWindow, app: &Shared, saving: bool) {
         None => return,
     }
     ui.global::<CloudSettings>().set_asking(true);
-    say(ui, if saving { "Looking whether the service has this model" } else { "" });
+    say(ui, if saving { "Checking if the service has this model" } else { "" });
     let weak = ui.as_weak();
     std::thread::spawn(move || {
         let found = models::find(&service, key.as_ref());

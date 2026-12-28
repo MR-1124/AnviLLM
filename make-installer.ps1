@@ -130,7 +130,7 @@ Add-Row RemoveFile "FileKey", "Component_", "DirProperty", "InstallMode" "Folder
 # 512: also the same version, so that a new installer for the same program replaces it too.
 Add-Row Upgrade "UpgradeCode", "VersionMax", "Attributes", "ActionProperty" $upgradeCode, $version, 512, "OLDVERSION"
 Add-Row Upgrade "UpgradeCode", "VersionMin", "Attributes", "ActionProperty" $upgradeCode, $version, 2, "NEWERVERSION"
-Add-Row LaunchCondition "Condition", "Description" "Installed OR NOT NEWERVERSION", "A newer version of AnviLLM is installed already."
+Add-Row LaunchCondition "Condition", "Description" "Installed OR NOT NEWERVERSION", "A newer version of AnviLLM is already installed."
 
 $start = [ordered]@{ CostInitialize = 800; FileCost = 900; CostFinalize = 1000 }
 $copy = [ordered]@{ InstallValidate = 1400; InstallInitialize = 1500; InstallFiles = 4000; InstallFinalize = 6600 }

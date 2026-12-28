@@ -80,7 +80,7 @@ impl Chat {
 }
 
 fn name_of(question: &Message) -> String {
-    let file = question.files.first().map_or("Picture", |file| match file.pasted {
+    let file = question.files.first().map_or("Image", |file| match file.pasted {
         true => file.text.trim_start().lines().next().unwrap_or_default(),
         false => &file.name,
     });

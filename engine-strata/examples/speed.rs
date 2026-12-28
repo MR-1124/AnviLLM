@@ -94,6 +94,8 @@ fn main() -> anyhow::Result<()> {
     if let Some(threads) = number("SPEED_THREADS") {
         config.threads = threads;
     }
+    // 50 is Eco.
+    config.rest = number("SPEED_REST").unwrap_or(0);
     // Tokens read in one go, and a fixed room for experts in MiB: with another chunk the automatic one isn't measured.
     if let Some(chunk) = number("SPEED_CHUNK") {
         config.chunk = chunk;

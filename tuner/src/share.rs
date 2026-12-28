@@ -16,8 +16,8 @@ pub fn text(computer: &Computer, now: Choice, outcome: &Outcome, simulated: bool
     let speed = |speed: f64| format!("{speed:.1} tok/s");
     [
         format!("AnviLLM Auto tune (beta){}", if simulated { ", made-up speeds" } else { "" }),
-        format!("Graphics card: {}", computer.card_with_size().unwrap_or_else(unknown)),
-        format!("Processor: {processor}{threads}"),
+        format!("GPU: {}", computer.card_with_size().unwrap_or_else(unknown)),
+        format!("CPU: {processor}{threads}"),
         format!("RAM: {}", computer.ram_gb.map_or_else(unknown, |size| format!("{size} GB"))),
         line("Settings", settings(outcome.choice), settings(now)),
         line("Decode", speed(outcome.after.decode), speed(outcome.before.decode)),
@@ -27,7 +27,7 @@ pub fn text(computer: &Computer, now: Choice, outcome: &Outcome, simulated: bool
 }
 
 fn settings(choice: Choice) -> String {
-    format!("{} processor threads, {} guessed ahead", choice.threads, match choice.guesses {
+    format!("{} CPU threads, {} drafted", choice.threads, match choice.guesses {
         0 => "no tokens".to_owned(),
         1 => "1 token".to_owned(),
         count => format!("{count} tokens"),
@@ -58,9 +58,9 @@ mod tests {
         let outcome = Outcome { choice: NOW, before: BEFORE, after: BEFORE };
         assert_eq!(
             text(&computer(), NOW, &outcome, false),
-            "AnviLLM Auto tune (beta)\nGraphics card: NVIDIA GeForce GTX 1660 Ti, 6 GB\n\
-             Processor: AMD Ryzen 5 4600H, 12 threads\nRAM: 16 GB\n\
-             Settings: 6 processor threads, 1 token guessed ahead\nDecode: 40.2 tok/s\nPrefill: 354.9 tok/s"
+            "AnviLLM Auto tune (beta)\nGPU: NVIDIA GeForce GTX 1660 Ti, 6 GB\n\
+             CPU: AMD Ryzen 5 4600H, 12 threads\nRAM: 16 GB\n\
+             Settings: 6 CPU threads, 1 token drafted\nDecode: 40.2 tok/s\nPrefill: 354.9 tok/s"
         );
     }
 
@@ -70,7 +70,7 @@ mod tests {
         let outcome = Outcome { choice, before: BEFORE, after: Speeds { prefill: 360.0, decode: 45.0 } };
         let text = text(&Computer::default(), NOW, &outcome, false);
         assert!(text.contains("Decode: 45.0 tok/s (before: 40.2 tok/s)"));
-        assert!(text.contains("12 processor threads, no tokens guessed ahead (before: 6 processor threads, 1 token guessed ahead)"));
-        assert!(text.contains("Graphics card: unknown\nProcessor: unknown\nRAM: unknown"));
+        assert!(text.contains("12 CPU threads, no tokens drafted (before: 6 CPU threads, 1 token drafted)"));
+        assert!(text.contains("GPU: unknown\nCPU: unknown\nRAM: unknown"));
     }
 }

@@ -3,7 +3,8 @@
 
 use super::tools::{with_count, Part, Place};
 use super::{Message, Role, Transcript};
-use crate::tools::{lasting, Call, Lasting, State};
+use crate::files::File;
+use crate::tools::{lasting, Activity, Call, Lasting, State};
 
 /// Lines of a long change that show at first.
 const FIRST: usize = 8;
@@ -26,7 +27,7 @@ impl Transcript {
             self.put_changes(index, message, &activity.changes, if open { count } else { FIRST });
             let label = match open {
                 true => format!("Show only the first {FIRST} lines"),
-                false => format!("Show all {count} lines · {} are hidden", count - FIRST),
+                false => format!("Show all {count} lines · {} hidden", count - FIRST),
             };
             self.put(index, message, Role::More { place, open }, &label, Vec::new());
         }
@@ -64,18 +65,18 @@ impl Transcript {
 /// The keys, and why it may ask again.
 fn hint(lasting: Lasting) -> &'static str {
     match lasting {
-        Lasting::Reading => "Ctrl+Enter allows once, Ctrl+Shift+Enter all reading in this chat",
-        Lasting::Same => "Ctrl+Enter allows once, Ctrl+Shift+Enter for this chat",
+        Lasting::Reading => "Ctrl+Enter allows once, Ctrl+Shift+Enter allows all reading in this chat",
+        Lasting::Same => "Ctrl+Enter allows once, Ctrl+Shift+Enter allows it for this chat",
         Lasting::Never => "Ctrl+Enter allows, Esc denies. This asks every time",
-        Lasting::Untrusted => "Ctrl+Enter allows, Esc denies. It asks every time, because something was added to this chat",
+        Lasting::Untrusted => "Ctrl+Enter allows, Esc denies. It asks every time, because this chat has content from outside",
     }
 }
 
-/// The user added something from outside, and text in it could try to steer the model. Pictures of
-/// the model's own pages are not from outside.
+/// The user added something from outside, or a tool of another program has answered, and text in it could
+/// try to steer the model. Pictures of the model's own pages are not from outside.
 pub fn holds_files(messages: &[Message]) -> bool {
     let mut added = messages.iter().filter(|message| message.check.is_none());
-    added.any(|message| !message.pictures.is_empty() || !message.files.is_empty())
+    added.any(|message| !message.pictures.is_empty() || message.files.iter().any(File::is_from_outside) || message.tools.iter().any(Activity::from_outside))
 }
 
 /// What "Allow for this chat" does for the call that is asked about. `None` when nothing is.
@@ -93,7 +94,7 @@ pub fn is_asked(messages: &[Message]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::{parse, Activity, Change, Line};
+    use crate::tools::{parse, Change, Line};
     use crate::transcript::Action;
 
     fn asking(lines: usize) -> Vec<Message> {
@@ -114,7 +115,7 @@ mod tests {
         let words = |transcript: &Transcript| transcript.blocks.iter().map(|block| block.text.clone()).collect::<Vec<_>>();
         let folded = words(&transcript);
         assert!(folded[1].ends_with("a.html · +400"), "{folded:?}");
-        assert_eq!((folded[2].lines().count(), folded[3].as_str()), (8, "Show all 400 lines · 392 are hidden"));
+        assert_eq!((folded[2].lines().count(), folded[3].as_str()), (8, "Show all 400 lines · 392 hidden"));
         assert!(transcript.height() < 600.0 && transcript.pinned(600.0).is_none());
 
         let Some(Action::Fold(place)) = transcript.action(3, 0) else {

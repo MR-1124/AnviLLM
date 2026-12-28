@@ -21,11 +21,11 @@ pub fn ask_to_remove(ui: &AppWindow, app: &Shared, project: usize) {
     ];
     // The harmless choice is first, so it is the one that Enter takes.
     if chats == 0 {
-        entries.push(entry("Remove it", "", remove(false)));
+        entries.push(entry("Remove", "", remove(false)));
     } else {
         let all = if chats == 1 { "its chat".to_owned() } else { format!("its {chats} chats") };
-        entries.push(entry(&format!("Remove it, move {all} to Recents"), "", remove(false)));
-        entries.push(entry(&format!("Remove it and delete {all} for good"), "", remove(true)));
+        entries.push(entry(&format!("Remove, move {all} to Recents"), "", remove(false)));
+        entries.push(entry(&format!("Remove and permanently delete {all}"), "", remove(true)));
     }
     entries.push(entry("Cancel", "", Action::Close));
     open(ui, app, 2, entries);
@@ -34,6 +34,7 @@ pub fn ask_to_remove(ui: &AppWindow, app: &Shared, project: usize) {
 pub fn about_chat(ui: &AppWindow, app: &Shared, chat: usize) {
     let entries = vec![
         entry("Rename", "F2", Action::Rename(chat)),
+        entry("Save chat as...", "", Action::SaveChat(chat)),
         // The line then asks before anything is gone.
         entry("Delete", "", Action::DeleteChat(chat)),
     ];

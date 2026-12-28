@@ -30,8 +30,7 @@ const MOST_NAMES: usize = 12;
 
 /// What the model reads instead of an old result.
 pub const REMOVED: &str = "[This old result was removed to make room. Use the tool again if you need it.]";
-pub const NO_ROOM: &str = "This chat is nearly full, and there is nothing left to tidy. A new chat \
-                           gives the model room again.";
+pub const NO_ROOM: &str = "This chat is nearly full, and there is nothing left to remove. Start a new chat to give the model room again.";
 
 /// Parts of a message that the model does not read any more.
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
@@ -43,7 +42,7 @@ pub struct Hidden {
 #[derive(Clone, Copy, PartialEq)]
 pub enum Moment {
     AfterAnswer,
-    /// `early`: the switch "Make room early in long jobs" is on.
+    /// `early`: the switch "Free up context early in long tasks" is on.
     BetweenTools { early: bool },
     /// A question is about to be added.
     BeforeQuestion,
