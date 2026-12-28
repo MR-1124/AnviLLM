@@ -12,6 +12,7 @@ struct Level {
     /// Such as `%1.%2`.
     text: String,
     start: u32,
+    restart: Option<u32>,
 }
 
 type Levels = [Level; LEVELS];
@@ -22,6 +23,8 @@ struct List {
     /// A list that starts anew counts by itself.
     own: bool,
     starts: HashMap<usize, u32>,
+    /// Level properties that this list changes.
+    levels: HashMap<usize, Level>,
 }
 
 #[derive(Default)]
@@ -48,14 +51,18 @@ impl Numbers {
                 "abstractNum" => {
                     let id = attribute(attributes, "abstractNumId").unwrap_or_default().into_owned();
                     numbers.patterns.insert(id.clone(), Levels::default());
-                    pattern = Some(id);
+                    (pattern, at) = (Some(id), 0);
                 }
                 "num" => {
                     let id = attribute(attributes, "numId").unwrap_or_default().into_owned();
                     numbers.lists.insert(id.clone(), List::default());
-                    (pattern, list) = (None, Some(id));
+                    (pattern, list, at) = (None, Some(id), 0);
                 }
-                "lvl" | "lvlOverride" => at = attribute(attributes, "ilvl").and_then(|level| level.parse().ok()).unwrap_or(LEVELS),
+                "lvl" | "lvlOverride" => {
+                    if let Some(level) = attribute(attributes, "ilvl").and_then(|level| level.parse().ok()) {
+                        at = level;
+                    }
+                }
                 "abstractNumId" | "startOverride" => {
                     let Some(list) = list.as_ref().and_then(|id| numbers.lists.get_mut(id)) else { continue };
                     if name == "abstractNumId" {
@@ -65,13 +72,16 @@ impl Numbers {
                         list.starts.insert(at, start);
                     }
                 }
-                "start" | "numFmt" | "lvlText" => {
-                    let levels = pattern.as_ref().and_then(|id| numbers.patterns.get_mut(id));
-                    let Some(level) = levels.and_then(|levels| levels.get_mut(at)) else { continue };
-                    match name {
-                        "start" => level.start = value().parse().unwrap_or(1),
-                        "numFmt" => level.format = value().into_owned(),
-                        _ => level.text = value().into_owned(),
+                "start" | "numFmt" | "lvlText" | "lvlRestart" => {
+                    let text = value().into_owned();
+                    if let Some(level) = pattern.as_ref().and_then(|id| numbers.patterns.get_mut(id)).and_then(|levels| levels.get_mut(at)) {
+                        set(level, name, &text);
+                    } else if let Some(id) = list.clone() {
+                        let base = numbers.lists.get(&id).and_then(|list| numbers.patterns.get(&list.pattern)).and_then(|levels| levels.get(at)).cloned();
+                        if let Some(list) = numbers.lists.get_mut(&id) {
+                            let level = list.levels.entry(at).or_insert_with(|| base.unwrap_or_default());
+                            set(level, name, &text);
+                        }
                     }
                 }
                 _ => {}
@@ -84,22 +94,47 @@ impl Numbers {
     pub fn next(&mut self, id: &str, level: usize) -> Option<String> {
         let list = self.lists.get(id)?;
         let levels = self.patterns.get(&list.pattern)?;
-        let this = levels.get(level)?;
+        let base = levels.get(level)?;
+        let over = list.levels.get(&level);
+        let format = over.map(|one| one.format.as_str()).filter(|format| !format.is_empty()).unwrap_or(&base.format);
+        let text = over.map(|one| one.text.as_str()).filter(|text| !text.is_empty()).unwrap_or(&base.text);
         let counts = self.counts.entry(if list.own { format!("own {id}") } else { list.pattern.clone() }).or_default();
-        let start = |at: usize| list.starts.get(&at).copied().unwrap_or(levels[at].start);
+        let start = |at: usize| {
+            if let Some(&start) = list.starts.get(&at) {
+                return start;
+            }
+            let over = list.levels.get(&at);
+            over.map(|one| one.start).filter(|start| *start > 0).unwrap_or(levels[at].start)
+        };
         let count = counts[level].map_or(start(level), |count| count.saturating_add(1));
         counts[level] = Some(count);
-        counts[level + 1..].fill(None);
-        match this.format.as_str() {
+        for deeper in level + 1..LEVELS {
+            let rule = list.levels.get(&deeper).and_then(|one| one.restart).or(levels[deeper].restart);
+            if rule.map_or(true, |number| number != 0 && (level as u32) < number) {
+                counts[deeper] = None;
+            }
+        }
+        match format {
             "bullet" => return Some("-".to_owned()),
             "none" => return None,
             _ => {}
         }
-        let mut text = this.text.clone();
+        let mut text = text.to_owned();
         for at in 0..=level {
-            text = text.replace(&format!("%{}", at + 1), &written(counts[at].unwrap_or(start(at)), &levels[at].format));
+            let sign = if at == level { format } else { &levels[at].format };
+            text = text.replace(&format!("%{}", at + 1), &written(counts[at].unwrap_or(start(at)), sign));
         }
         Some(text.trim().to_owned()).filter(|text| !text.is_empty())
+    }
+}
+
+fn set(level: &mut Level, name: &str, value: &str) {
+    match name {
+        "start" => level.start = value.parse().unwrap_or(1),
+        "numFmt" => level.format = value.to_owned(),
+        "lvlText" => level.text = value.to_owned(),
+        "lvlRestart" => level.restart = value.parse().ok(),
+        _ => {}
     }
 }
 

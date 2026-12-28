@@ -147,7 +147,7 @@ impl Library {
     }
 
     fn put(&mut self, path: &Path, name: String, stamp: Stamp, text: String) {
-        let (pieces, words) = cut(&text);
+        let (pieces, words) = cut(&text, |line| is_document(path) && page_in(line).is_some());
         let starts = text.lines().enumerate().filter(|_| is_document(path));
         let pages = starts.filter_map(|(at, line)| Some((at + 1, page_in(line)?))).collect();
         self.sources.insert(path.to_owned(), Source { name, stamp, pieces, pages, words });
@@ -238,9 +238,8 @@ fn list(folder: &Path, depth: usize, files: &mut Vec<PathBuf>) {
     }
 }
 
-/// Cut a text into pieces, at an empty line if there is one in the second half of a piece. Also
-/// gives the words of all pieces.
-fn cut(text: &str) -> (Vec<Piece>, HashMap<String, Vec<Place>>) {
+/// Cut into pieces, at an empty line in the second half and before a boundary. Also gives the words.
+fn cut(text: &str, break_at: impl Fn(&str) -> bool) -> (Vec<Piece>, HashMap<String, Vec<Place>>) {
     let lines: Vec<(usize, &str)> = text.lines().enumerate().flat_map(|(at, line)| parts(line).map(move |part| (at + 1, part))).collect();
     let mut pieces = Vec::new();
     let mut places: HashMap<String, Vec<Place>> = HashMap::new();
@@ -248,7 +247,8 @@ fn cut(text: &str) -> (Vec<Piece>, HashMap<String, Vec<Place>>) {
     while start < lines.len() {
         let mut end = start;
         let mut length = 0;
-        while end < lines.len() && (end == start || length + lines[end].1.len() < PIECE) {
+        let limit = (start + 1..lines.len()).find(|&at| break_at(lines[at].1)).unwrap_or(lines.len());
+        while end < limit && (end == start || length + lines[end].1.len() < PIECE) {
             length += lines[end].1.len() + 1;
             end += 1;
             if length > PIECE / 2 && lines.get(end).is_some_and(|(_, line)| line.trim().is_empty()) {

@@ -118,10 +118,26 @@ fn written(ui: &AppWindow) -> Result<Vec<paste::Found>, String> {
         return Err("Enter the command first".to_owned());
     }
     let command = words.remove(0);
+    let field = form.get_values();
+    let imported = found.as_ref().and_then(|found| found.first());
     let mut server = Server::new(&form.get_name(), &command, words);
-    // It has no field of its own.
-    server.folder = found.and_then(|found| found.into_iter().next()?.0.folder);
-    Ok(vec![(server, read_values(&form.get_values())?)])
+    // They have no fields of their own.
+    if let Some((old, _)) = imported {
+        server.folder.clone_from(&old.folder);
+        server.on = old.on;
+    }
+    Ok(vec![(server, preserved_values(imported, field.as_str())?)])
+}
+
+/// Imported values stay exact while their field is untouched; typed ones are trimmed.
+pub(super) fn preserved_values(imported: Option<&paste::Found>, field: &str) -> Result<Values, String> {
+    if let Some((_, values)) = imported {
+        let shown = values.iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join("\n");
+        if shown == field {
+            return Ok(values.clone());
+        }
+    }
+    read_values(field)
 }
 
 pub(super) fn read_values(text: &str) -> Result<Values, String> {

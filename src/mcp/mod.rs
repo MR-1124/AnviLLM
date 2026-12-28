@@ -99,6 +99,7 @@ impl Mcp {
         for server in self.servers.iter().filter(|server| !self.on || !server.on) {
             running::stop(&server.name);
         }
+        self.asked.retain(|asked| self.on && self.servers.iter().any(|server| server.name == asked.name && server.on));
         let Some(folder) = &self.folder else { return Ok(()) };
         if let Some(problem) = &self.unreadable {
             return Err(format!("Not saved: {problem}"));
@@ -224,8 +225,7 @@ impl Job {
             session.call(tool, &self.arguments, cancel)
         })?;
         let values = secrets::Values::of(server)?;
-        let clean = |text| values.take_out_of(text);
-        answer::read(&answer).map(clean).map_err(clean)
+        answer::read(&answer, |text| values.take_out_of(text))
     }
 }
 

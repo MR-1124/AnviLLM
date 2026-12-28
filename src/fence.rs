@@ -8,6 +8,9 @@ pub struct Fence {
 impl Fence {
     /// The fence that begins on this line, and the name of the language after it.
     pub fn opens(line: &str) -> Option<(Self, &str)> {
+        if too_indented(line) {
+            return None;
+        }
         let line = line.trim();
         let sign = line.chars().next().filter(|sign| ['`', '~'].contains(sign))?;
         let language = line.trim_start_matches(sign);
@@ -24,9 +27,18 @@ impl Fence {
 
     /// At least as long as the one that began the block, and nothing after it.
     pub fn closes(&self, line: &str) -> bool {
+        if too_indented(line) {
+            return false;
+        }
         let line = line.trim();
         line.len() >= self.length && line.chars().all(|letter| letter == self.sign)
     }
+}
+
+/// A fence may stand at most three spaces in; more makes it an indented block of code.
+fn too_indented(line: &str) -> bool {
+    let spaces = line.bytes().take_while(|&byte| byte == b' ').count();
+    spaces > 3 || line[spaces..].starts_with('\t')
 }
 
 #[cfg(test)]
@@ -43,5 +55,7 @@ mod tests {
         for line in ["```ls -la```", "``", "`a`", "text ```", ""] {
             assert!(Fence::opens(line).is_none(), "{line}");
         }
+        assert!(Fence::opens("    ```").is_none() && !fence.closes("    ````") && !fence.closes("\t````"));
+        assert!(Fence::opens("   ```").is_some() && fence.closes("   ````"), "up to three spaces counts");
     }
 }

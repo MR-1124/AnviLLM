@@ -33,7 +33,21 @@ fn with_ending(path: &Path) -> Option<PathBuf> {
         PathBuf::from(name)
     });
     // Beside `npx.cmd` lies a file `npx` for other systems, so the plain name comes last.
-    tries.chain([path.to_owned()]).find(|path| path.is_file())
+    tries.chain([path.to_owned()]).find(|path| usable(path))
+}
+
+/// On Unix a file that cannot run must not hide a later one that can.
+fn usable(path: &Path) -> bool {
+    if !path.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        return path.metadata().is_ok_and(|info| info.permissions().mode() & 0o111 != 0);
+    }
+    #[cfg(not(unix))]
+    true
 }
 
 #[cfg(test)]
@@ -47,10 +61,32 @@ mod tests {
         let file = if cfg!(windows) { "npx.cmd" } else { "npx" };
         std::fs::write(folder.join("npx"), "").unwrap();
         std::fs::write(folder.join(file), "").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(folder.join("npx"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
         let look = |command: &str| find_in(command, [PathBuf::from("."), folder.clone()].into_iter());
         assert_eq!(look("npx").unwrap(), folder.join(file));
         assert_eq!(look(folder.join("npx").to_str().unwrap()).unwrap(), folder.join(file));
         assert!(look("uvx").unwrap_err().contains("not found") && look("a/b").unwrap_err().contains("whole path"));
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_candidate_that_cannot_run_is_skipped() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("anvillm-mcp-path-{}", crate::storage::new_id()));
+        let (first, second) = (root.join("first"), root.join("second"));
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        let (plain, runnable) = (first.join("srv"), second.join("srv"));
+        std::fs::write(&plain, "").unwrap();
+        std::fs::write(&runnable, "").unwrap();
+        std::fs::set_permissions(&plain, std::fs::Permissions::from_mode(0o644)).unwrap();
+        std::fs::set_permissions(&runnable, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(find_in("srv", [first, second].into_iter()).unwrap(), runnable);
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

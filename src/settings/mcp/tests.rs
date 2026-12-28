@@ -1,6 +1,6 @@
-use super::form::{keep_values, read_values};
+use super::form::{keep_values, preserved_values, read_values};
 use super::total;
-use crate::mcp::{secrets, Listed, Server};
+use crate::mcp::{paste, secrets, Listed, Server};
 
 #[test]
 fn values_are_read_line_by_line() {
@@ -41,4 +41,13 @@ fn a_bad_value_leaves_every_other_one_as_it_was() {
     assert!(why.contains("SECOND"), "{why}");
     assert_eq!(secrets::load("form-test", "TOKEN").as_deref(), Some("first value"));
     secrets::forget("form-test", "TOKEN");
+}
+
+#[test]
+fn imported_values_keep_their_spaces_while_untouched() {
+    let found = paste::read(r#"{"mcpServers":{"x":{"command":"x","env":{"TOKEN":"  spaced  "}}}}"#).unwrap();
+    let (_, values) = &found[0];
+    let shown = values.iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join("\n");
+    assert_eq!(preserved_values(Some(&found[0]), &shown).unwrap(), *values);
+    assert_eq!(preserved_values(Some(&found[0]), "TOKEN = spaced").unwrap(), [("TOKEN".to_owned(), "spaced".to_owned())]);
 }

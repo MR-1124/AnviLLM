@@ -9,7 +9,9 @@ use super::server::{Listed, Server};
 use super::{running, Mcp};
 
 pub struct Asked {
-    name: String,
+    pub(super) name: String,
+    /// The configuration that was asked. A result of another one is not used.
+    config: Server,
     answer: Receiver<Result<Vec<Listed>, String>>,
     cancel: Arc<AtomicBool>,
 }
@@ -30,7 +32,7 @@ impl Mcp {
         let (send, answer) = channel();
         let cancel = Arc::<AtomicBool>::default();
         self.asked.retain(|asked| asked.name != server.name);
-        self.asked.push(Asked { name: server.name.clone(), answer, cancel: cancel.clone() });
+        self.asked.push(Asked { name: server.name.clone(), config: server.clone(), answer, cancel: cancel.clone() });
         std::thread::spawn(move || {
             let _ = send.send(list(&server, &cancel));
             ready();
@@ -48,19 +50,24 @@ impl Mcp {
             Err(TryRecvError::Empty) => true,
             Err(TryRecvError::Disconnected) => false,
             Ok(answer) => {
-                arrived.push((asked.name.clone(), answer));
+                arrived.push((asked.name.clone(), asked.config.clone(), answer));
                 false
             }
         });
         let some = !arrived.is_empty();
-        for (name, answer) in arrived {
+        for (name, config, answer) in arrived {
+            let current = self.servers.iter().position(|server| server.name == name && server.starts_like(&config));
             match answer {
                 Ok(tools) => {
-                    if let Some(server) = self.servers.iter_mut().find(|server| server.name == name) {
-                        server.tools = tools;
+                    if let Some(at) = current {
+                        self.servers[at].tools = tools;
                     }
                 }
-                Err(problem) => drop(self.problems.insert(name, problem)),
+                Err(problem) => {
+                    if current.is_some() {
+                        drop(self.problems.insert(name, problem));
+                    }
+                }
             }
         }
         some

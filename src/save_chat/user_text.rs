@@ -38,24 +38,87 @@ pub fn as_markdown(text: &str) -> String {
 /// One line that is not code.
 pub fn plain(line: &str) -> String {
     let start = line.trim_start();
-    let underline = |sign: char| !start.is_empty() && start.trim_end().chars().all(|letter| letter == sign);
     let mut out = line[..line.len() - start.len()].to_owned();
-    if start.starts_with('#') || underline('-') || underline('=') {
-        out.push('\\');
-    }
-    // Every second piece is between backticks.
-    for (at, piece) in start.split('`').enumerate() {
-        if at > 0 {
-            out.push('`');
-        }
-        let mut letters = piece.chars().peekable();
-        while let Some(letter) = letters.next() {
-            let tag = letters.peek().is_some_and(|next| next.is_ascii_alphabetic() || "/!?".contains(*next));
-            if letter == '<' && tag && at % 2 == 0 {
-                out.push('\\');
+    let chars: Vec<char> = start.chars().collect();
+    let underline = |sign: char| !start.trim().is_empty() && start.trim().chars().all(|letter| letter == sign);
+    let digits = chars.iter().take_while(|letter| letter.is_ascii_digit()).count();
+    let ordered = digits > 0 && matches!(chars.get(digits), Some('.' | ')')) && gap(&chars, digits + 1);
+    let mut at = 0;
+    while at < chars.len() {
+        if chars[at] == '`' {
+            let mut run = at + 1;
+            while chars.get(run) == Some(&'`') {
+                run += 1;
             }
-            out.push(letter);
+            if let Some(close) = closing_run(&chars, run, run - at) {
+                out.extend(chars[at..close].iter().copied());
+                at = close;
+                continue;
+            }
+            // One backtick that closes nothing is only a letter, so it must not begin a code span later.
+            for _ in at..run {
+                out.push_str("\\`");
+            }
+            at = run;
+            continue;
         }
+        let letter = chars[at];
+        let marker = (at == 0
+            && (start.starts_with('#')
+                || start.starts_with('>')
+                || underline('-')
+                || underline('=')
+                || (matches!(letter, '-' | '+') && gap(&chars, 1))))
+            || (ordered && at == digits);
+        let escape = marker
+            || matches!(letter, '\\' | '*' | '_')
+            || (letter == '<' && chars.get(at + 1).is_some_and(|next| next.is_ascii_alphabetic() || "/!?".contains(*next)))
+            || (letter == '&' && entity(&chars, at));
+        if escape {
+            out.push('\\');
+        }
+        out.push(letter);
+        at += 1;
     }
     out
+}
+
+fn gap(chars: &[char], at: usize) -> bool {
+    chars.get(at).is_none_or(|letter| *letter == ' ' || *letter == '\t')
+}
+
+/// The end of the next run of exactly `length` backticks.
+fn closing_run(chars: &[char], from: usize, length: usize) -> Option<usize> {
+    let mut at = from;
+    while at < chars.len() {
+        if chars[at] == '`' {
+            let mut end = at + 1;
+            while chars.get(end) == Some(&'`') {
+                end += 1;
+            }
+            if end - at == length {
+                return Some(end);
+            }
+            at = end;
+        } else {
+            at += 1;
+        }
+    }
+    None
+}
+
+/// Whether `&` at `at` begins a character or numeric entity, such as `&lt;` or `&#38;`.
+fn entity(chars: &[char], at: usize) -> bool {
+    let mut end = at + 1;
+    if chars.get(end) == Some(&'#') {
+        end += 1;
+        if chars.get(end).is_some_and(|letter| matches!(letter, 'x' | 'X')) {
+            end += 1;
+        }
+    }
+    let start = end;
+    while chars.get(end).is_some_and(|letter| letter.is_ascii_alphanumeric()) {
+        end += 1;
+    }
+    end > start && chars.get(end) == Some(&';')
 }

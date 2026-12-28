@@ -38,7 +38,7 @@ pub fn read(bytes: Vec<u8>) -> Result<Document, String> {
     let mut reader = Reader::new(until);
     let (mut text, mut more) = (String::new(), false);
     for (at, page) in pages.iter().enumerate() {
-        if Instant::now() > until || text.len() > MOST_TEXT {
+        if Instant::now() > until || text.len() > MOST_TEXT || reader.stopped || reader.cut {
             more = true;
             break;
         }
@@ -57,5 +57,5 @@ pub fn read(bytes: Vec<u8>) -> Result<Document, String> {
     }
     text.truncate(text.trim_end().len());
     text.push('\n');
-    Ok(Document { text, pages: Some(pages.len()), more: more || reader.stopped })
+    Ok(Document { text, pages: Some(pages.len()), more: more || reader.stopped || reader.cut })
 }
