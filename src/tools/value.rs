@@ -1,16 +1,42 @@
 //! Where the value of a parameter stops. File contents may contain the same tags, even a whole
 //! example of a call, so an end only counts when the call goes on properly after it.
 
-use super::parse::{starts_bare_call, CLOSE, FUNCTION, FUNCTION_END, OPEN, PARAMETER, PARAMETER_END};
+use super::parse::{read_call, starts_bare_call, CLOSE, FUNCTION, FUNCTION_END, OPEN, PARAMETER, PARAMETER_END};
 
 pub(super) fn value_end(value: &str, bare: bool) -> Option<usize> {
     let mut ends = value.match_indices(PARAMETER_END).map(|(at, _)| at).filter(|&at| goes_on(&value[at + PARAMETER_END.len()..], bare));
     let first = ends.next()?;
-    if !inside_example(&value[..first]) {
+    if !inside_example(&value[..first]) || ends_call(&value[first + PARAMETER_END.len()..], bare) {
         return Some(first);
     }
     // An example that never ends is only a few tags, and then the first end is the right one.
     Some(ends.find(|&at| !inside_example(&value[..at])).unwrap_or(first))
+}
+
+/// This end closes the call itself, and a new call or nothing comes after it.
+fn ends_call(after: &str, bare: bool) -> bool {
+    let Some(after) = after.trim_start().strip_prefix(FUNCTION_END) else { return false };
+    let after = after.trim_start();
+    let rest = match bare {
+        true => after.strip_prefix(CLOSE).unwrap_or(after),
+        false => match after.strip_prefix(CLOSE) {
+            Some(rest) => rest,
+            None => return false,
+        },
+    };
+    let next = rest.trim_start();
+    if !next.starts_with(OPEN) {
+        return next.is_empty() || starts_bare_call(next);
+    }
+    let mut after = next;
+    while let Some(body) = after.strip_prefix(OPEN) {
+        let (call, end) = read_call(body, false);
+        if call.is_none() {
+            return false;
+        }
+        after = body[end..].trim_start();
+    }
+    ![PARAMETER_END, FUNCTION_END, CLOSE].iter().any(|tag| after.contains(tag))
 }
 
 fn goes_on(after: &str, bare: bool) -> bool {
@@ -57,5 +83,12 @@ mod tests {
         for text in ["<tool_call>\n<function=read_file>", "a <tool_call> b", "</tool_call>\n</parameter>", "<tool_call>\n<tool_call>\n<function="] {
             assert_eq!(contents(&format!("{}\n{}", write(text), write("b"))), [text, "b"]);
         }
+    }
+
+    #[test]
+    fn an_unfinished_example_does_not_take_the_next_call() {
+        let next = write("b</tool_call>");
+        let both = format!("{}\n{}", write("<tool_call>\n<function=read_file>"), next);
+        assert_eq!(contents(&both), ["<tool_call>\n<function=read_file>", "b</tool_call>"]);
     }
 }

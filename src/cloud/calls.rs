@@ -153,8 +153,10 @@ fn write_value(out: &mut String, key: &str, value: &Value) {
         Value::String(text) => text.clone(),
         other => other.to_string(),
     };
+    // A text that looks like JSON must be sent as a JSON text, so its type stays a text.
+    let ambiguous = serde_json::from_str::<Value>(&text).is_ok();
     // A text with the same tags inside can't end the value early when it is written as JSON.
-    if text.contains("</parameter>") || text.ends_with('\r') {
+    if text.contains("</parameter>") || text.ends_with('\r') || ambiguous {
         let json = Value::from(text).to_string().replace('<', "\\u003c");
         *out += &format!("<parameter={key}{JSON_VALUE}>\n{json}\n</parameter>\n");
     } else {

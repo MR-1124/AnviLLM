@@ -29,18 +29,19 @@ mod tests;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::{Map, Value};
 
 use crate::context::LETTERS_IN_TOKEN;
 use crate::tools::hidden::is_hidden;
 use crate::tools::{Call, Change, Line};
-use offer::{Route, Routes};
+use offer::Routes;
 
 pub use running::{is_running, stop_all};
 pub use saved::FILE;
 pub use server::{clean_name, Listed, Server};
+pub use offer::Route;
 
 /// Which server a call goes to. The calls run far from the window, so it lies here.
 #[cfg(not(test))]
@@ -67,13 +68,19 @@ pub struct Mcp {
     problems: HashMap<String, String>,
     /// `None` when nothing is saved.
     folder: Option<PathBuf>,
+    /// A file that could not be read, so that nothing is written over it.
+    unreadable: Option<String>,
 }
 
 impl Mcp {
     /// Before the model is loaded, because it reads the list of its tools then. Starts nothing.
     pub fn open(folder: Option<PathBuf>) -> Self {
-        let saved = folder.as_deref().map(saved::load).unwrap_or_default();
-        let mcp = Self { on: saved.on, servers: saved.servers, folder, ..Self::default() };
+        let (saved, unreadable) = match folder.as_deref().map(saved::load) {
+            Some(Ok(saved)) => (saved, None),
+            Some(Err(problem)) => (saved::Saved::default(), Some(problem)),
+            None => (saved::Saved::default(), None),
+        };
+        let mcp = Self { on: saved.on, servers: saved.servers, folder, unreadable, ..Self::default() };
         if mcp.on {
             mcp.publish();
         }
@@ -87,13 +94,21 @@ impl Mcp {
             running::stop(&server.name);
         }
         let Some(folder) = &self.folder else { return Ok(()) };
+        if let Some(problem) = &self.unreadable {
+            return Err(format!("Not saved: {problem}"));
+        }
         let saved = saved::Saved { on: self.on, servers: self.servers.clone() };
         saved::save(folder, &saved).map_err(|error| format!("Not saved: {error}"))
     }
 
     fn publish(&self) {
         let new = offer::publish(self.servers.iter().filter(|_| self.on));
-        routes(|routes| *routes = new);
+        routes(|routes| {
+            for old in routes.values() {
+                old.alive.store(false, Ordering::SeqCst);
+            }
+            *routes = new;
+        });
     }
 
     /// Put a server in its place, or behind the others. Another command has other tools.
@@ -108,13 +123,12 @@ impl Mcp {
         }
     }
 
-    pub fn remove(&mut self, at: usize) {
+    /// Takes a server out, without touching its saved values. The caller forgets them when the list is saved.
+    pub fn take(&mut self, at: usize) -> Server {
         let server = self.servers.remove(at);
         running::stop(&server.name);
         self.problems.remove(&server.name);
-        for name in &server.values {
-            secrets::forget(&server.name, name);
-        }
+        server
     }
 
     /// Tokens that this server's tools take in every chat, about.
@@ -138,18 +152,51 @@ pub struct Job {
     arguments: Map<String, Value>,
 }
 
+impl Route {
+    /// The same server configuration and the same tool, not only the same offered name.
+    fn same_target(&self, other: &Route) -> bool {
+        self.tool == other.tool && self.server.name == other.server.name && self.server.starts_like(&other.server)
+    }
+}
+
+fn current(name: &str) -> Option<Route> {
+    routes(|routes| routes.get(name).cloned())
+}
+
+fn still_live(route: &Route) -> Result<(), String> {
+    match route.alive.load(Ordering::SeqCst) {
+        true => Ok(()),
+        false => Err("The user has switched this tool off, or changed its server. Do not use it again.".to_owned()),
+    }
+}
+
+/// The route the model is about to use, for the approval that is shown for it.
+pub fn route(call: &Call) -> Result<Route, String> {
+    current(call.tool.name).ok_or_else(|| "The user has switched this tool off. Do not use it again.".to_owned())
+}
+
+/// A call on the route the user was asked about.
+pub fn job_on(call: &Call, approved: Route) -> Result<Job, String> {
+    let route = match current(call.tool.name) {
+        Some(now) if now.same_target(&approved) => now,
+        _ => return Err("The MCP server or its tool changed while waiting for permission. Send the call again.".to_owned()),
+    };
+    Ok(Job { route, arguments: call.values() })
+}
+
 /// An error is for the model.
 pub fn job(call: &Call) -> Result<Job, String> {
-    let route = routes(|routes| routes.get(call.tool.name).cloned());
-    let route = route.ok_or("The user has switched this tool off. Do not use it again.")?;
+    let route = route(call)?;
     Ok(Job { route, arguments: call.values() })
 }
 
 impl Job {
     /// Takes as long as the server does, so never on the window's thread.
     pub fn run(self, cancel: &AtomicBool) -> Result<String, String> {
-        let Route { server, tool } = &self.route;
-        let answer = running::with(server, cancel, |session| session.call(tool, &self.arguments, cancel))?;
+        let Route { server, tool, .. } = &self.route;
+        let answer = running::with_checked(server, cancel, || still_live(&self.route), |session| {
+            session.call(tool, &self.arguments, cancel)
+        })?;
         let values = secrets::Values::of(server)?;
         let clean = |text| values.take_out_of(text);
         answer::read(&answer).map(clean).map_err(clean)

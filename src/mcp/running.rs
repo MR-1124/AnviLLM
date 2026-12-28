@@ -1,7 +1,7 @@
 //! The servers that run now. One starts with the first call that needs it, and goes on until it is
 //! switched off or AnviLLM closes, because some keep a browser or a scene open between calls.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -20,6 +20,10 @@ struct Entry {
     /// The same program. It can be ended while a call is waiting for it.
     program: Mutex<Option<Arc<Program>>>,
     ended: AtomicBool,
+    /// A chat has used it, so it stays until it is switched off or the window closes.
+    kept: AtomicBool,
+    /// Listings that are using it right now. A temporary one stops when the last one ends.
+    listings: AtomicUsize,
 }
 
 static RUNNING: Mutex<Vec<(String, Arc<Entry>)>> = Mutex::new(Vec::new());
@@ -30,21 +34,97 @@ fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
     what.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Do something with a server, which is started first if it doesn't run.
-pub fn with<T>(server: &Server, cancel: &AtomicBool, work: impl FnOnce(&mut Session) -> Result<T, Trouble>) -> Result<T, String> {
-    let values = Values::of(server)?;
-    let entry = {
-        let mut running = lock(&RUNNING);
-        match running.iter().find(|(name, _)| *name == server.name) {
-            Some((_, entry)) => entry.clone(),
-            None => {
-                let entry = Arc::<Entry>::default();
-                running.push((server.name.clone(), entry.clone()));
-                entry
-            }
+/// Finds the entry, or makes it, and notes who uses it.
+fn claim(name: &str, keep: bool) -> Arc<Entry> {
+    let mut running = lock(&RUNNING);
+    let entry = match running.iter().find(|(known, _)| known == name) {
+        Some((_, entry)) => entry.clone(),
+        None => {
+            let entry = Arc::<Entry>::default();
+            running.push((name.to_owned(), entry.clone()));
+            entry
         }
     };
+    if keep {
+        entry.kept.store(true, Ordering::SeqCst);
+    } else {
+        entry.listings.fetch_add(1, Ordering::SeqCst);
+    }
+    entry
+}
+
+/// A listing's temporary claim, released however it ends.
+struct Listing {
+    name: String,
+}
+
+impl Listing {
+    fn new(name: &str) -> (Self, Arc<Entry>) {
+        (Self { name: name.to_owned() }, claim(name, false))
+    }
+}
+
+impl Drop for Listing {
+    fn drop(&mut self) {
+        let mut running = lock(&RUNNING);
+        let Some(at) = running.iter().position(|(known, _)| *known == self.name) else { return };
+        let entry = &running[at].1;
+        let left = entry.listings.fetch_sub(1, Ordering::SeqCst).saturating_sub(1);
+        if left != 0 || entry.kept.load(Ordering::SeqCst) {
+            return;
+        }
+        let (_, entry) = running.swap_remove(at);
+        entry.ended.store(true, Ordering::SeqCst);
+        let program = lock(&entry.program).take();
+        drop(running);
+        if let Some(program) = program {
+            std::thread::spawn(move || program.end(Instant::now() + POLITE));
+        }
+    }
+}
+
+/// Do something with a server, which is started first if it doesn't run.
+#[cfg(test)]
+pub fn with<T>(server: &Server, cancel: &AtomicBool, work: impl FnOnce(&mut Session) -> Result<T, Trouble>) -> Result<T, String> {
+    with_checked(server, cancel, || Ok(()), work)
+}
+
+/// The same, but only while `check` agrees at the moment the session is taken.
+pub fn with_checked<T>(
+    server: &Server,
+    cancel: &AtomicBool,
+    check: impl FnOnce() -> Result<(), String>,
+    work: impl FnOnce(&mut Session) -> Result<T, Trouble>,
+) -> Result<T, String> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err(format!("{} was stopped.", server.name));
+    }
+    let entry = claim(&server.name, true);
+    use_entry(entry, server, cancel, check, work)
+}
+
+/// The same for a listing: the server only stays while it was kept by a chat or another listing.
+pub fn with_listed<T>(server: &Server, cancel: &AtomicBool, work: impl FnOnce(&mut Session) -> Result<T, Trouble>) -> Result<T, String> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err(format!("{} was stopped.", server.name));
+    }
+    let (_listing, entry) = Listing::new(&server.name);
+    use_entry(entry, server, cancel, || Ok(()), work)
+}
+
+fn use_entry<T>(
+    entry: Arc<Entry>,
+    server: &Server,
+    cancel: &AtomicBool,
+    check: impl FnOnce() -> Result<(), String>,
+    work: impl FnOnce(&mut Session) -> Result<T, Trouble>,
+) -> Result<T, String> {
+    let values = Values::of(server)?;
     let mut place = lock(&entry.session);
+    if entry.ended.load(Ordering::SeqCst) || CLOSED.load(Ordering::SeqCst) || cancel.load(Ordering::Relaxed) {
+        return Err(format!("{} was stopped.", server.name));
+    }
+    check()?;
     if place.as_ref().is_none_or(|session| session.program.is_gone()) {
         *place = None;
         let began = begin(server, &values, &entry, cancel);
@@ -77,10 +157,13 @@ type Began = Result<Session, (Failed, Option<Arc<Program>>)>;
 fn begin(server: &Server, values: &Values, entry: &Entry, cancel: &AtomicBool) -> Began {
     let mut old_way = false;
     loop {
+        if cancel.load(Ordering::Relaxed) || entry.ended.load(Ordering::SeqCst) || CLOSED.load(Ordering::SeqCst) {
+            return Err((Failed::With(Trouble::Stopped), None));
+        }
         let program = Program::start(server, values).map_err(|problem| (Failed::NotStarted(problem), None))?;
         *lock(&entry.program) = Some(program.clone());
         // Looked at after it can be found, so that one of the two always ends it.
-        if entry.ended.load(Ordering::SeqCst) || CLOSED.load(Ordering::SeqCst) {
+        if entry.ended.load(Ordering::SeqCst) || CLOSED.load(Ordering::SeqCst) || cancel.load(Ordering::Relaxed) {
             program.end(Instant::now());
             return Err((Failed::With(Trouble::Stopped), None));
         }

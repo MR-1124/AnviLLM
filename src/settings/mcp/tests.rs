@@ -1,5 +1,6 @@
-use super::form::read_values;
+use super::form::{keep_values, read_values};
 use super::total;
+use crate::mcp::{secrets, Listed, Server};
 
 #[test]
 fn values_are_read_line_by_line() {
@@ -18,4 +19,26 @@ fn much_is_only_said_when_it_is_much() {
     assert!(total(&[600, 400], Some(32_768)).contains("1000 tokens"));
     assert!(!total(&[600, 400], Some(32_768)).contains('%') && !total(&[9000, 1], None).contains('%'));
     assert!(total(&[6000], Some(32_768)).contains("18% of the context"));
+}
+
+#[test]
+fn cached_tools_stay_only_while_the_command_stays() {
+    let mut old = Server::new("srv", "npx", vec!["a".to_owned()]);
+    let tool = Listed { name: "t".to_owned(), description: String::new(), schema: serde_json::json!({}) };
+    old.tools = vec![tool];
+    let values = Vec::new();
+    assert!(keep_values(Server::new("srv", "npx", vec!["b".to_owned()]), &values, Some(&old)).unwrap().server.tools.is_empty());
+    assert_eq!(keep_values(Server::new("srv", "npx", vec!["a".to_owned()]), &values, Some(&old)).unwrap().server.tools.len(), 1);
+}
+
+#[test]
+fn a_bad_value_leaves_every_other_one_as_it_was() {
+    let mut old = Server::new("form-test", "x", Vec::new());
+    old.values = vec!["TOKEN".to_owned()];
+    secrets::save("form-test", "TOKEN", "first value").unwrap();
+    let values = vec![("TOKEN".to_owned(), "second value".to_owned()), ("SECOND".to_owned(), "two\nlines".to_owned())];
+    let why = keep_values(Server::new("form-test", "x", Vec::new()), &values, Some(&old)).unwrap_err();
+    assert!(why.contains("SECOND"), "{why}");
+    assert_eq!(secrets::load("form-test", "TOKEN").as_deref(), Some("first value"));
+    secrets::forget("form-test", "TOKEN");
 }

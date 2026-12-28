@@ -2,11 +2,13 @@
 //! fit it are added to the message.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use slint::ComponentHandle;
 
 use crate::app::{App, Shared};
+use crate::documents::{self, NEVER};
 use crate::files::File;
 use crate::projects::own_folder;
 use crate::storage::Storage;
@@ -16,7 +18,7 @@ mod library;
 #[cfg(test)]
 mod tests;
 
-use library::Library;
+use library::{Library, Waiting};
 
 const MOST_PIECES: usize = 4;
 
@@ -24,21 +26,50 @@ pub struct Notes {
     pub on: bool,
     pub folder: PathBuf,
     library: Arc<Mutex<Library>>,
+    /// One reading at a time, so questions don't start another copy.
+    reading: Arc<AtomicBool>,
 }
 
 impl Default for Notes {
     fn default() -> Self {
-        Self { on: false, folder: own_folder("notes"), library: Arc::default() }
+        Self { on: false, folder: own_folder("notes"), library: Arc::default(), reading: Arc::default() }
     }
 }
 
 impl Notes {
     /// On a thread of its own. `done` gets the number of files and chats.
     fn read(&self, storage: Option<Storage>, done: impl FnOnce(usize) + Send + 'static) {
-        let (library, folder) = (self.library.clone(), self.folder.clone());
+        if self.reading.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let (library, folder, reading) = (self.library.clone(), self.folder.clone(), self.reading.clone());
         std::thread::spawn(move || {
+            struct Over(Arc<AtomicBool>);
+            impl Drop for Over {
+                fn drop(&mut self) {
+                    self.0.store(false, Ordering::SeqCst);
+                }
+            }
+            let _over = Over(reading);
+            // The lock is only held while the notes are read into memory, not while a document is opened.
+            let waiting = match library.lock() {
+                Ok(mut library) => {
+                    let chats = storage.as_ref().map(Storage::chat_files).unwrap_or_default();
+                    library.awaiting(&folder, &chats, |path| storage.as_ref()?.title_and_text(path))
+                }
+                Err(_) => return,
+            };
+            let read: Vec<(Waiting, Option<String>)> = waiting
+                .into_iter()
+                .map(|waiting| {
+                    let text = documents::read(&waiting.path, &NEVER).ok().map(|document| document.text);
+                    (waiting, text)
+                })
+                .collect();
             if let Ok(mut library) = library.lock() {
-                refresh(&mut library, &folder, storage.as_ref(), true);
+                for (waiting, text) in read {
+                    library.store_document(waiting, text);
+                }
                 done(library.count());
             }
         });

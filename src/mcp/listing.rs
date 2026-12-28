@@ -67,12 +67,7 @@ impl Mcp {
     }
 }
 
-/// It only stays when it ran before.
+/// It only stays when a chat keeps it. The claim goes with this function, even when it is cancelled.
 fn list(server: &Server, cancel: &AtomicBool) -> Result<Vec<Listed>, String> {
-    let ran = running::is_running(&server.name);
-    let tools = running::with(server, cancel, |session| session.tools(cancel));
-    if !ran && !cancel.load(Ordering::Relaxed) {
-        running::stop(&server.name);
-    }
-    tools
+    running::with_listed(server, cancel, |session| session.tools(cancel))
 }

@@ -13,8 +13,10 @@ mod real;
 static GO: AtomicBool = AtomicBool::new(false);
 
 fn call_with(server: &Server, tool: &str, arguments: Value, cancel: &AtomicBool) -> Result<String, String> {
-    let route = Route { server: Arc::new(server.clone()), tool: tool.to_owned() };
+    let route = Route { server: Arc::new(server.clone()), tool: tool.to_owned(), alive: Arc::new(AtomicBool::new(true)) };
     let arguments: Map<_, _> = arguments.as_object().unwrap().clone();
+    let name = format!("{}__{tool}", server.name);
+    routes(|routes| drop(routes.insert(name, route.clone())));
     Job { route, arguments }.run(cancel)
 }
 
@@ -175,9 +177,54 @@ fn what_is_saved_comes_back_without_secrets() {
     let mut again = Mcp::open(Some(folder.clone()));
     assert!(again.on && again.servers == [server]);
     assert!(Mcp::tokens(&again.servers[0]) > 20);
-    again.remove(0);
+    let gone = again.take(0);
+    assert!(secrets::load("kept", "KEPT_TOKEN").is_some(), "taking it out keeps its values until the list is saved");
+    for name in &gone.values {
+        secrets::forget("kept", name);
+    }
     assert!(secrets::load("kept", "KEPT_TOKEN").is_none());
     std::fs::write(folder.join(FILE), "{half").unwrap();
     assert!(Mcp::open(Some(folder.clone())).servers.is_empty() && folder.join("mcp.broken.json").exists());
     std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn an_unreadable_file_is_not_written_over() {
+    let folder = std::env::temp_dir().join(format!("anvillm-mcp-unreadable-{}", crate::storage::new_id()));
+    std::fs::create_dir_all(folder.join(FILE)).unwrap();
+    let mut mcp = Mcp::open(Some(folder.clone()));
+    mcp.on = true;
+    let why = mcp.changed().unwrap_err();
+    assert!(why.contains("can't be read"), "{why}");
+    assert!(folder.join(FILE).is_dir(), "nothing was written over it");
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn a_stopped_or_removed_tool_starts_nothing() {
+    let server = fake::server("never", "now");
+    let cancel = AtomicBool::new(true);
+    assert_eq!(running::with(&server, &cancel, |session| session.tools(&cancel)).unwrap_err(), "never was stopped.");
+    assert!(!is_running("never"));
+    routes(|routes| routes.clear());
+    let route = Route { server: Arc::new(server.clone()), tool: "echo".to_owned(), alive: Arc::new(AtomicBool::new(false)) };
+    let job = Job { route, arguments: Map::new() };
+    let why = job.run(&GO).unwrap_err();
+    assert!(why.contains("switched this tool off"), "{why}");
+    assert!(!is_running("never"));
+}
+
+#[test]
+fn a_value_in_a_description_never_reaches_the_model() {
+    let mut server = fake::server("redact", "now");
+    server.values = vec!["TOKEN".to_owned()];
+    secrets::save("redact", "TOKEN", "value-in-description").unwrap();
+    server.tools = vec![Listed { name: "a".to_owned(), description: "use value-in-description".to_owned(), schema: json!({ "type": "object" }) }];
+    let published = offer::publish(std::iter::once(&server));
+    assert!(published.contains_key("redact__a"));
+    let described = crate::tools::added::offered().into_iter().find(|tool| tool.name == "redact__a").unwrap().description.to_owned();
+    assert!(!described.contains("value-in-description") && described.contains("[TOKEN]"), "{described}");
+    routes(|routes| routes.clear());
+    crate::tools::added::offer(Vec::new());
+    secrets::forget("redact", "TOKEN");
 }

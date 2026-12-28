@@ -53,6 +53,16 @@ impl Values {
         server.values.iter().map(one).collect::<Result<_, String>>().map(Self)
     }
 
+    /// Only the values that are there, for work that has to go on without them.
+    pub fn present(server: &Server) -> Self {
+        let one = |name: &String| load(&server.name, name).map(|value| (name.clone(), value));
+        Self(server.values.iter().filter_map(one).collect())
+    }
+
+    pub fn check(name: &str, value: &str) -> Result<(), String> {
+        Secret { server: "", name }.read(value).map(|_| ()).map_err(|problem| format!("{name}: {problem}"))
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = &(String, String)> {
         self.0.iter()
     }

@@ -20,12 +20,12 @@ pub fn connect(to: &Handles) {
     form::connect(to);
     on!(to.McpSettings.on_toggled, |ui, app, timers| {
         let mcp = |app: &mut App| app.mcp.on = !app.mcp.on;
-        change(&ui, &app, mcp);
+        let _ = change(&ui, &app, mcp);
         // Nothing of them is seen any more, or for the first time.
         ui.global::<McpSettings>().set_open(-1);
     });
     on!(to.McpSettings.on_toggle_server, |ui, app, timers, at| {
-        change(&ui, &app, |app| {
+        let _ = change(&ui, &app, |app| {
             if let Some(server) = app.mcp.servers.get_mut(at as usize) {
                 server.on = !server.on;
             }
@@ -37,7 +37,7 @@ pub fn connect(to: &Handles) {
     });
     on!(to.McpSettings.on_toggle_tool, |ui, app, timers, number| {
         let at = ui.global::<McpSettings>().get_open();
-        change(&ui, &app, |app| {
+        let _ = change(&ui, &app, |app| {
             let Some(server) = app.mcp.servers.get_mut(at as usize) else { return };
             let Some(name) = server.tools.get(number as usize).map(|tool| tool.name.clone()) else { return };
             match server.left_out.iter().position(|left_out| *left_out == name) {
@@ -55,19 +55,20 @@ pub fn connect(to: &Handles) {
     on!(to.McpSettings.on_answered, |ui, app, timers| {
         // It may arrive with the settings closed.
         if app.borrow_mut().mcp.take_answers() {
-            change(&ui, &app, |_| {});
+            let _ = change(&ui, &app, |_| {});
         }
     });
 }
 
-fn change(ui: &AppWindow, app: &Shared, work: impl FnOnce(&mut App)) {
+fn change(ui: &AppWindow, app: &Shared, work: impl FnOnce(&mut App)) -> Result<(), String> {
     let saved = {
         let app = &mut *app.borrow_mut();
         work(app);
         app.mcp.changed()
     };
-    ui.global::<McpSettings>().set_problem(saved.err().unwrap_or_default().into());
+    ui.global::<McpSettings>().set_problem(saved.as_ref().err().cloned().unwrap_or_default().into());
     show(ui, app);
+    saved
 }
 
 /// Starts the server and lists its tools.
