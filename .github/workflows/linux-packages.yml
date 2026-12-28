@@ -1,0 +1,134 @@
+# Builds the .deb and the .tar.xz of AnviLLM and puts them into the release of that version. Only when somebody starts it:
+# Actions > Linux packages > Run workflow. docs/LINUX-RELEASE.md says how, and what to do when it fails.
+name: Linux packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag or branch to build, for example v0.44.1
+        required: true
+        type: string
+
+# Nothing by itself. Each job below takes what it needs.
+permissions: {}
+
+concurrency:
+  group: linux-packages
+  cancel-in-progress: false
+
+env:
+  # From an input to a variable, so that a strange name can't become a command.
+  REF: ${{ inputs.ref }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  # Runs code of many libraries, so it can only read.
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+      commit: ${{ steps.source.outputs.commit }}
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          path: source
+          persist-credentials: false
+      # The check from the branch that has this file, because older versions don't have it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: check
+          sparse-checkout: linux
+          persist-credentials: false
+
+      - name: Which version is it?
+        id: source
+        working-directory: source
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          case $version in
+            '' | *[!0-9.]*) echo "::error::Cargo.toml has no plain version"; exit 1 ;;
+          esac
+          case $REF in
+            v[0-9]*) [ "$REF" = "v$version" ] || { echo "::error::The tag is $REF, but Cargo.toml says $version"; exit 1; } ;;
+          esac
+          { echo "version=$version"; echo "commit=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+
+      - name: Get what it is built with
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang pkg-config libfontconfig-dev python3-pip
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+
+      - name: Build and pack
+        run: sh source/linux/package.sh packages
+
+      - name: Look for private details and missing files
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+        run: |
+          python3 -I check/linux/check-package.py packages "$VERSION"
+          cd packages && sha256sum -- * > SHA256SUMS-linux.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-packages
+          path: packages
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 5
+
+  # May write to releases, so it runs nothing from the source.
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+      COMMIT: ${{ needs.build.outputs.commit }}
+    steps:
+      - name: Get the packages
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name linux-packages --dir packages
+          cd packages && sha256sum --check SHA256SUMS-linux.txt
+
+      - name: Put them into the release
+        run: |
+          tag=v$VERSION
+          # A version that is out already may only get packages of the same source.
+          tagged=$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha 2>/dev/null) || tagged=
+          if [ -n "$tagged" ] && [ "$tagged" != "$COMMIT" ]; then
+            echo "::error::$tag is another commit than the one that was built ($COMMIT). Start it again with $tag."
+            exit 1
+          fi
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" --draft --target "$COMMIT" --title "AnviLLM $VERSION" \
+              --notes "Draft with the Linux packages, built from $COMMIT. The release text comes here."
+          fi
+          # Without --clobber it stops when a file is there already, so nothing that is out is replaced.
+          gh release upload "$tag" packages/*
+
+      - name: Say what was made
+        run: |
+          {
+            echo "## Linux packages of AnviLLM $VERSION"
+            echo
+            echo "Built from \`$COMMIT\`."
+            echo
+            echo "| File | Bytes | SHA-256 |"
+            echo "|---|---|---|"
+            cd packages
+            while read -r sum file; do
+              echo "| $file | $(stat -c %s "$file") | \`$sum\` |"
+            done < SHA256SUMS-linux.txt
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -70,6 +70,9 @@ administrator rights. Both have the finished code for GTX 10, GTX 16 and RTX 20,
 The code for the cards is made with the NVRTC of CUDA 12.9, which is packed too, for other cards and other types of K/V. Code
 from CUDA 13 needs a driver from 580 on, and Debian 13 has 550 (`engine-strata/src/nvrtc_beside.rs`).
 
+GitHub can do it too, and puts both packages into the release: `docs/LINUX-RELEASE.md`. The workflow is
+`.github/workflows/linux-packages.yml`, and `linux/check-package.py` looks for private details in the finished packages.
+
 `linux/try-https.sh` tries HTTPS against two servers on this computer. The test of the keyring says in
 `src/cloud/key/keyring.rs` how to run it. Compared to Windows, these files do it on Linux:
 
