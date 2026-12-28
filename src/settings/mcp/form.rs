@@ -241,7 +241,8 @@ fn save(ui: &AppWindow, app: &Shared) -> Result<(), String> {
             }
         }
         for name in ask_names {
-            if let Some(at) = app.borrow().mcp.servers.iter().position(|server| server.name == name) { ask(ui, app, at); }
+            let at = app.borrow().mcp.servers.iter().position(|server| server.name == name);
+            if let Some(at) = at { ask(ui, app, at); }
         }
     } else {
         for one in &kept {
