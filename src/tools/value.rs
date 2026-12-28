@@ -4,13 +4,42 @@
 use super::parse::{read_call, starts_bare_call, CLOSE, FUNCTION, FUNCTION_END, OPEN, PARAMETER, PARAMETER_END};
 
 pub(super) fn value_end(value: &str, bare: bool, deep: bool) -> Option<usize> {
+    let balance = Balance::new(value);
     let mut ends = value.match_indices(PARAMETER_END).map(|(at, _)| at).filter(|&at| goes_on(&value[at + PARAMETER_END.len()..], bare));
     let first = ends.next()?;
-    if !inside_example(&value[..first]) || (deep && ends_call(&value[first + PARAMETER_END.len()..], bare)) {
+    if !balance.inside(first) || (deep && ends_call(&value[first + PARAMETER_END.len()..], bare)) {
         return Some(first);
     }
     // An example that never ends is only a few tags, and then the first end is the right one.
-    Some(ends.find(|&at| !inside_example(&value[..at])).unwrap_or(first))
+    Some(ends.find(|&at| !balance.inside(at)).unwrap_or(first))
+}
+
+/// How many examples are open before each place, counted once for the whole value.
+struct Balance {
+    marks: Vec<(usize, i32)>,
+    sums: Vec<i32>,
+}
+
+impl Balance {
+    fn new(text: &str) -> Self {
+        let mut marks: Vec<(usize, i32)> = text
+            .match_indices(OPEN)
+            .filter(|&(at, _)| text[at + OPEN.len()..].trim_start().starts_with(FUNCTION))
+            .map(|(at, _)| (at, 1))
+            .collect();
+        marks.extend(text.match_indices(CLOSE).map(|(at, _)| (at, -1)));
+        marks.sort_unstable_by_key(|&(at, _)| at);
+        let (mut sum, mut sums) = (0, vec![0]);
+        for &(_, delta) in &marks {
+            sum += delta;
+            sums.push(sum);
+        }
+        Self { marks, sums }
+    }
+
+    fn inside(&self, at: usize) -> bool {
+        self.sums[self.marks.partition_point(|&(pos, _)| pos < at)] > 0
+    }
 }
 
 /// This end closes the call itself, and what comes after it is no example's closing tags.
@@ -75,12 +104,6 @@ fn goes_on(after: &str, bare: bool) -> bool {
         })
 }
 
-/// More calls have begun in this text than ended.
-fn inside_example(text: &str) -> bool {
-    let begun = |&(at, _): &(usize, &str)| text[at + OPEN.len()..].trim_start().starts_with(FUNCTION);
-    text.match_indices(OPEN).filter(begun).count() > text.matches(CLOSE).count()
-}
-
 #[cfg(test)]
 mod tests {
     use crate::tools::parse;
@@ -128,5 +151,14 @@ mod tests {
     fn a_malformed_opening_does_not_prove_the_end() {
         let content = format!("{}\n<tool_call>\nnot a call", write("x"));
         assert_eq!(contents(&write(&content)), [content.as_str()]);
+    }
+
+    #[test]
+    fn many_calls_with_unfinished_examples_stay_quick() {
+        let one = write("<tool_call>\n<function=read_file>");
+        let source = (0..256).map(|_| one.as_str()).collect::<Vec<_>>().join("\n");
+        let started = std::time::Instant::now();
+        assert_eq!(contents(&source).len(), 256);
+        assert!(started.elapsed().as_secs() < 5, "took {:?}", started.elapsed());
     }
 }

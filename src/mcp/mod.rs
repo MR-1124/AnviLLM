@@ -109,10 +109,18 @@ impl Mcp {
     }
 
     fn publish(&self) {
-        let new = offer::publish(self.servers.iter().filter(|_| self.on));
+        let mut new = offer::publish(self.servers.iter().filter(|_| self.on));
         routes(|routes| {
-            for old in routes.values() {
-                old.alive.store(false, Ordering::SeqCst);
+            for (name, old) in routes.iter() {
+                let kept = new.get(name).is_some_and(|fresh| old.same_target(fresh));
+                if !kept {
+                    old.alive.store(false, Ordering::SeqCst);
+                }
+            }
+            for (name, fresh) in new.iter_mut() {
+                if let Some(old) = routes.get(name).filter(|old| old.same_target(fresh)) {
+                    fresh.alive = old.alive.clone();
+                }
             }
             *routes = new;
         });
@@ -159,13 +167,27 @@ impl Mcp {
     }
 
     /// Tokens that this server's tools take in every chat, about.
+    #[cfg(test)]
     pub fn tokens(server: &Server) -> usize {
-        let used = server.tools.iter().filter(|tool| server.uses(tool));
-        used.filter_map(|tool| offer::letters(server, tool)).sum::<usize>().div_ceil(LETTERS_IN_TOKEN + 1)
+        Self::tokens_with(server, &Self::values(server))
     }
 
+    pub fn values(server: &Server) -> secrets::Values {
+        secrets::Values::present(server)
+    }
+
+    pub fn tokens_with(server: &Server, values: &secrets::Values) -> usize {
+        let used = server.tools.iter().filter(|tool| server.uses(tool));
+        used.filter_map(|tool| offer::letters_with(server, tool, values)).sum::<usize>().div_ceil(LETTERS_IN_TOKEN + 1)
+    }
+
+    #[cfg(test)]
     pub fn can_be_used(server: &Server, tool: &Listed) -> bool {
         offer::letters(server, tool).is_some()
+    }
+
+    pub fn can_be_used_with(server: &Server, tool: &Listed, values: &secrets::Values) -> bool {
+        offer::letters_with(server, tool, values).is_some()
     }
 
     pub fn problem(&self, name: &str) -> &str {

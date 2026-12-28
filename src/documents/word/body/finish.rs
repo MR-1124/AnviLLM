@@ -39,10 +39,12 @@ impl Body<'_> {
 
     /// Ends the open containers at an abrupt stop, so the text read so far is kept.
     pub(super) fn finish(&mut self) {
-        while !self.paragraphs.is_empty() {
-            self.end_paragraph();
-        }
-        while let Some(kind) = self.open.pop() {
+        loop {
+            let depth = self.frames.len().saturating_sub(1);
+            while self.paragraphs.last().is_some_and(|paragraph| paragraph.frame == depth) {
+                self.end_paragraph();
+            }
+            let Some(kind) = self.open.pop() else { break };
             match kind {
                 't' => {
                     let (lines, cut) = self.tables.pop().map(Table::lines).unwrap_or_default();

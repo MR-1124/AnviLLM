@@ -82,6 +82,7 @@ fn the_users_words_stay_as_they_were() {
     assert_eq!(plain("a &lt; b"), "a \\&lt; b");
     assert_eq!(plain("`` `<b>` ``"), "`` `<b>` ``", "a valid code span is untouched");
     assert_eq!(plain("` <b>hello</b>"), "\\` \\<b>hello\\</b>", "a lone backtick doesn't hide markup");
+    assert_eq!(markdown("    some_name = 1\n    C:\\Users\\a"), "    some_name = 1\n    C:\\Users\\a", "indented code stays as written");
 }
 
 #[test]

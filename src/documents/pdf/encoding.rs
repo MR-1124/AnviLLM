@@ -39,12 +39,14 @@ fn symbols(font: &str) -> bool {
 }
 
 const SYMBOL_LATIN: &str = " !∀#∃%&∋()∗+,−./0123456789:;<=>?≅ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ[∴]⊥_‾αβχδεφγηιϕκλμνοπθρστυϖωξψζ{|}∼";
-const SYMBOL_MORE: &str = "€ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…│─↵ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓◊⟨®©™";
+const SYMBOL_MORE: &str = "€ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…│─↵ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓◊⟨®©™∑";
+const SYMBOL_TOP: &str = "\u{F8EB}\u{F8EC}\u{F8ED}\u{F8EE}\u{F8EF}\u{F8F0}\u{F8F1}\u{F8F2}\u{F8F3}\u{F8F4}\u{FFFD}\u{232A}\u{222B}\u{2320}\u{F8F5}\u{2321}\u{F8F6}\u{F8F7}\u{F8F8}\u{F8F9}\u{F8FA}\u{F8FB}\u{F8FC}\u{F8FD}\u{F8FE}";
 
 fn symbol(code: u8) -> Option<char> {
     match code {
         0x20..=0x7E => SYMBOL_LATIN.chars().nth(usize::from(code) - 0x20),
-        0xA0..=0xE4 => SYMBOL_MORE.chars().nth(usize::from(code) - 0xA0),
+        0xA0..=0xE5 => SYMBOL_MORE.chars().nth(usize::from(code) - 0xA0),
+        0xE6..=0xFE => SYMBOL_TOP.chars().nth(usize::from(code) - 0xE6).filter(|letter| *letter != '\u{FFFD}'),
         _ => None,
     }
 }
@@ -92,7 +94,8 @@ mod tests {
         assert_eq!((windows(0x80), windows(0xE5), windows(0x81)), (Some('€'), Some('å'), None));
         let named = ["adieresis", "f_i", "A.swash", "uni20AC", "g123", ".notdef", "ffi"].map(letter);
         assert_eq!(named, ["ä", "fi", "A", "€", "", "", "ﬃ"].map(|text| Some(text.to_owned()).filter(|text| !text.is_empty())));
-        assert_eq!((SYMBOL_LATIN.chars().count(), SYMBOL_MORE.chars().count()), (95, 69));
+        assert_eq!((SYMBOL_LATIN.chars().count(), SYMBOL_MORE.chars().count(), SYMBOL_TOP.chars().count()), (95, 70, 25));
         assert_eq!((symbol(0x20), symbol(0x61), symbol(0x62)), (Some(' '), Some('α'), Some('β')));
+        assert_eq!((symbol(0xE5), symbol(0xF2), symbol(0xF0)), (Some('∑'), Some('∫'), None));
     }
 }

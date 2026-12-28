@@ -22,6 +22,8 @@ struct Paragraph {
     heading: Option<usize>,
     list: Option<String>,
     level: Option<usize>,
+    /// The frame it belongs to.
+    frame: usize,
 }
 
 /// The document, a cell of a table or a box with text.
@@ -126,7 +128,7 @@ impl<'a> Body<'a> {
         match name {
             "p" => {
                 self.letters += 1;
-                self.paragraphs.push(Paragraph::default());
+                self.paragraphs.push(Paragraph { frame: self.frames.len().saturating_sub(1), ..Paragraph::default() });
             }
             "r" => (self.in_run, self.hidden) = (true, false),
             "t" => self.in_text = true,
@@ -244,18 +246,23 @@ impl<'a> Body<'a> {
     }
 }
 
-/// The footnotes with their ids.
-pub fn notes(text: &str, styles: &Styles) -> Vec<(String, String)> {
+/// The footnotes with their ids, and whether all of them were read whole.
+pub fn notes(text: &str, styles: &Styles) -> (Vec<(String, String)>, bool) {
     let mut notes = Vec::new();
     let mut open: Option<(String, Body)> = None;
-    for event in Reader::new(text) {
+    let mut complete = true;
+    let mut reader = Reader::new(text);
+    while let Some(event) = reader.next() {
         match event {
             Event::Open { name: "footnote" | "endnote", attributes, empty: false } => {
                 let id = attribute(attributes, "id").unwrap_or_default().into_owned();
                 open = Some((id, Body::new(styles, Numbers::default())));
             }
             Event::Close("footnote" | "endnote") => {
-                notes.extend(open.take().map(|(id, body)| (id, body.end().split_whitespace().collect::<Vec<_>>().join(" "))));
+                if let Some((id, body)) = open.take() {
+                    complete &= !body.full;
+                    notes.push((id, body.end().split_whitespace().collect::<Vec<_>>().join(" ")));
+                }
             }
             event => {
                 if let Some((_, body)) = &mut open {
@@ -264,6 +271,10 @@ pub fn notes(text: &str, styles: &Styles) -> Vec<(String, String)> {
             }
         }
     }
+    if let Some((_, body)) = open {
+        complete &= !body.full;
+    }
+    complete &= !reader.broken();
     notes.retain(|(_, text)| !text.is_empty());
-    notes
+    (notes, complete)
 }

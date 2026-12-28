@@ -39,12 +39,9 @@ impl Table {
         if columns < 2 {
             'rows: for row in filled {
                 for cell in row.into_iter().filter(|cell| !cell.is_empty()) {
-                    if written + cell.len() > MOST_WRITTEN {
-                        cut = true;
+                    if !bounded(&mut lines, &mut written, cell, &mut cut) {
                         break 'rows;
                     }
-                    written += cell.len();
-                    lines.push(cell);
                 }
             }
             return (lines, cut);
@@ -55,22 +52,36 @@ impl Table {
                 let cell = row.get(at).map_or("", String::as_str);
                 line.push_str(&format!(" {} |", cell.replace('|', "\\|").replace('\n', "<br>")));
             }
-            if written + line.len() > MOST_WRITTEN {
-                cut = true;
+            if !bounded(&mut lines, &mut written, line, &mut cut) {
                 break;
             }
-            written += line.len();
-            lines.push(line);
             if lines.len() == 1 {
                 let rule = format!("|{}", "---|".repeat(columns));
-                if written + rule.len() > MOST_WRITTEN {
-                    cut = true;
+                if !bounded(&mut lines, &mut written, rule, &mut cut) {
                     break;
                 }
-                written += rule.len();
-                lines.push(rule);
             }
         }
         (lines, cut)
     }
+}
+
+/// Adds a line if it fits, or a UTF-8-safe prefix that does.
+fn bounded(lines: &mut Vec<String>, written: &mut usize, text: String, cut: &mut bool) -> bool {
+    let room = MOST_WRITTEN.saturating_sub(*written);
+    if text.len() <= room {
+        *written += text.len();
+        lines.push(text);
+        return true;
+    }
+    let mut end = room;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    if end > 0 {
+        *written += end;
+        lines.push(text[..end].to_owned());
+    }
+    *cut = true;
+    false
 }

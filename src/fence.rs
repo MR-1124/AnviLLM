@@ -33,6 +33,11 @@ impl Fence {
         let line = line.trim();
         line.len() >= self.length && line.chars().all(|letter| letter == self.sign)
     }
+
+    /// Four spaces or a tab at the start make a line an indented block of code.
+    pub fn indented(line: &str) -> bool {
+        too_indented(line)
+    }
 }
 
 /// A fence may stand at most three spaces in; more makes it an indented block of code.

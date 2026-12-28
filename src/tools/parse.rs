@@ -25,6 +25,9 @@ use super::value::value_end;
 use super::Call;
 use crate::fence::Fence;
 
+mod cache;
+pub(super) use cache::read_call;
+
 pub(super) const OPEN: &str = "<tool_call>";
 pub(super) const CLOSE: &str = "</tool_call>";
 pub(super) const FUNCTION: &str = "<function=";
@@ -50,6 +53,7 @@ pub struct Broken(pub String);
 
 /// `complete` is false while the reply is still being written.
 pub fn parse(source: &str, complete: bool) -> Reply {
+    cache::clear();
     let mut reply = Reply::default();
     let mut rest = source;
     while let Some((at, bare)) = find_open(rest, complete) {
@@ -102,7 +106,7 @@ fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
             if fence.closes(line) {
                 code = None;
             }
-        } else if let Some((fence, _)) = Fence::opens(line) {
+        } else if Fence::indented(line) { paragraph = at + line.len(); at = paragraph; continue; } else if let Some((fence, _)) = Fence::opens(line) {
             code = Some((fence, at + line.len()));
         } else {
             if let Some(found) = line.find(OPEN) {
@@ -187,7 +191,7 @@ fn started_tag(text: &str) -> usize {
 /// The call, or `None` while its end is missing, and where the text goes on. `recovered` says that
 /// the end came from a broken opening and not from the call's own tags. `deep` finds the ends of
 /// parameter values again, which one lookahead must not do.
-pub(super) fn read_call(body: &str, bare: bool, deep: bool) -> (Option<Result<Call, Broken>>, usize, bool) {
+pub(super) fn read_call_now(body: &str, bare: bool, deep: bool) -> (Option<Result<Call, Broken>>, usize, bool) {
     let broken = |message: &str, end: usize, recovered: bool| (Some(Err(Broken(message.to_owned()))), end, recovered);
     let start = body.trim_start();
     let Some(function) = start.strip_prefix(FUNCTION) else {
@@ -235,15 +239,14 @@ pub(super) fn read_call(body: &str, bare: bool, deep: bool) -> (Option<Result<Ca
             twice = Some(name.to_owned());
         }
         let text = without_frame(&value[..end]);
-        let decoded = json
-            .then(|| serde_json::from_str::<serde_json::Value>(text).ok())
-            .flatten()
-            .and_then(|value| match value {
-                serde_json::Value::String(text) => Some(text),
-                _ => None,
-            });
-        quoted.push(decoded.is_some());
-        arguments.push((name.to_owned(), decoded.unwrap_or_else(|| text.to_owned())));
+        let parsed = json.then(|| serde_json::from_str::<serde_json::Value>(text).ok()).flatten();
+        let (stored, was_string) = match parsed {
+            Some(serde_json::Value::String(text)) => (text, true),
+            Some(other) => (other.to_string(), false),
+            None => (text.to_owned(), false),
+        };
+        quoted.push(was_string);
+        arguments.push((name.to_owned(), stored));
         rest = &value[end + PARAMETER_END.len()..];
     }
 }

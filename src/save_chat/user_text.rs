@@ -18,14 +18,18 @@ pub fn as_markdown(text: &str) -> String {
             }
             None => {
                 open = Fence::opens(line).map(|(fence, _)| fence);
-                match open {
-                    Some(_) => out.push_str(line),
-                    None => out.push_str(&plain(line)),
-                }
-                // Two spaces keep the next line on a line of its own.
-                let goes_on = lines.peek().is_some_and(|next| !next.trim().is_empty() && Fence::opens(next).is_none());
-                if open.is_none() && goes_on && !line.trim().is_empty() {
-                    out.push_str("  ");
+                if Fence::indented(line) {
+                    out.push_str(line);
+                } else {
+                    match open {
+                        Some(_) => out.push_str(line),
+                        None => out.push_str(&plain(line)),
+                    }
+                    // Two spaces keep the next line on a line of its own.
+                    let goes_on = lines.peek().is_some_and(|next| !next.trim().is_empty() && Fence::opens(next).is_none());
+                    if open.is_none() && goes_on && !line.trim().is_empty() {
+                        out.push_str("  ");
+                    }
                 }
             }
         }

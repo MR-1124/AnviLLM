@@ -2,7 +2,7 @@
 
 use slint::{ComponentHandle, SharedString};
 
-use super::{ask, change};
+use super::{ask, change, show};
 use crate::app::Shared;
 use crate::connecting::{on, Handles};
 use crate::mcp::{clean_name, command_line, paste, secrets, Server};
@@ -41,6 +41,7 @@ pub fn connect(to: &Handles) {
                 ui.global::<McpSettings>().set_open(-1);
             } else {
                 app.borrow_mut().mcp.restore(before);
+                show(&ui, &app);
             }
         }
         close(&ui);
@@ -211,17 +212,26 @@ fn save(ui: &AppWindow, app: &Shared) -> Result<(), String> {
             && old.starts_like(&kept[0].server)
             && !read_values(&ui.global::<McpForm>().get_values()).is_ok_and(|values| values.iter().any(|(_, value)| value != SAVED))
     });
-    let first = at.unwrap_or(app.borrow().mcp.servers.len());
-    let count = kept.len();
     if !same {
         let servers: Vec<Server> = kept.iter().map(|one| one.server.clone()).collect();
+        let ask_names: Vec<String> = servers.iter().filter(|server| server.on).map(|server| server.name.clone()).collect();
         let before = app.borrow().mcp.snapshot();
-        if let Err(problem) = change(ui, app, |app| servers.into_iter().for_each(|server| app.mcp.put(at, server))) {
-            // The list is as it was, so its values stay as they were too; the form keeps what was typed.
-            app.borrow_mut().mcp.restore(before);
+        let changed = change(ui, app, move |app| {
+            let mut servers = servers.into_iter();
+            if let Some(first) = servers.next() {
+                app.mcp.put(at, first);
+                for server in servers {
+                    app.mcp.put(None, server);
+                }
+            }
+        });
+        if let Err(problem) = changed {
+            // The old values go back before the routes are published again, and the form keeps what was typed.
             for one in &kept {
                 put_back(&one.server.name, &one.before);
             }
+            app.borrow_mut().mcp.restore(before);
+            show(ui, app);
             return Err(problem);
         }
         // Only after the list is saved are the old values forgotten.
@@ -230,10 +240,8 @@ fn save(ui: &AppWindow, app: &Shared) -> Result<(), String> {
                 secrets::forget(server, name);
             }
         }
-        for at in first..first + count {
-            if app.borrow().mcp.servers[at].on {
-                ask(ui, app, at);
-            }
+        for name in ask_names {
+            if let Some(at) = app.borrow().mcp.servers.iter().position(|server| server.name == name) { ask(ui, app, at); }
         }
     } else {
         for one in &kept {

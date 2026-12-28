@@ -65,7 +65,7 @@ pub fn parse(source: &str, writing: bool) -> Vec<Parsed> {
     while let Some(line) = lines.next() {
         let trimmed = line.trim();
         let last = writing && lines.clone().next().is_none();
-        if let Some((fence, language)) = crate::fence::Fence::opens(trimmed) {
+        if let Some((fence, language)) = crate::fence::Fence::opens(line) {
             flush(&mut paragraph, &mut blocks, false);
             let mut code = String::new();
             for line in lines.by_ref() {

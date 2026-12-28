@@ -63,18 +63,25 @@ pub fn part(skill: &Path, file: Option<&str>, from: &str) -> Result<String, Stri
             return Err(format!("Line {number} has only {} letters.", letters.len()));
         }
         let rest = &letters[col..];
-        if !out.is_empty() && used + rest.len() > MOST_LETTERS {
+        let room = MOST_LETTERS.saturating_sub(used);
+        if rest.len() + 1 > room {
+            if out.is_empty() {
+                let take = rest.len().min(room);
+                out.extend(rest[..take].iter());
+                last = number;
+                if take < rest.len() {
+                    next = Some((number, col + take + 1));
+                } else if number < lines.len() {
+                    next = Some((number + 1, 1));
+                }
+                break;
+            }
             next = Some((number, 1));
             break;
         }
-        let take = rest.len().min(MOST_LETTERS - used);
-        out.extend(rest[..take].iter());
-        used += take;
+        out.extend(rest.iter());
+        used += rest.len() + 1;
         last = number;
-        if take < rest.len() {
-            next = Some((number, col + take + 1));
-            break;
-        }
         out.push('\n');
         number += 1;
         col = 0;

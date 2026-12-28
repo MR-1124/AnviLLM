@@ -91,7 +91,7 @@ mod tests {
         let crossing = format!("{}SECRETVALUE{}", "x".repeat(HEAD - 4), "y".repeat(TAIL + 100));
         let body = json!({ "content": [{ "type": "text", "text": crossing }] });
         let redacted = read(&body, |text| text.replace("SECRETVALUE", "[TOKEN]")).unwrap();
-        assert!(!redacted.contains("SECRET") && !redacted.contains("VALUE"), "{redacted}");
+        assert!(!redacted.contains("SECR") && !redacted.contains("VALU"), "{redacted}");
     }
 
     #[test]

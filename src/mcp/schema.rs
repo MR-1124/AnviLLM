@@ -61,6 +61,15 @@ fn redact(value: &mut Value, values: &Values) -> bool {
                     return false;
                 }
                 let Some(item) = map.get_mut(&key) else { continue };
+                if key == "properties" || key == "patternProperties" {
+                    let Value::Object(children) = item else { return false };
+                    for (name, child) in children.iter_mut() {
+                        if values.appears_in(name) || !redact(child, values) {
+                            return false;
+                        }
+                    }
+                    continue;
+                }
                 match key.as_str() {
                     "enum" | "const" => {
                         if leaks(item, values) {

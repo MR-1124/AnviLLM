@@ -126,6 +126,13 @@ fn a_call_that_was_cut_off_is_not_carried_out() {
 }
 
 #[test]
+fn a_command_with_the_parameter_tag_stays_readable() {
+    let sent = slowly("run_command", &json!({ "argv": ["rustc", "--cfg", "tag=\"</parameter>\"", "a.rs"] }).to_string());
+    let call = tools::parse(&sent, true).calls.remove(0).ok().unwrap();
+    assert_eq!(call.command().unwrap(), ["rustc", "--cfg", "tag=\"</parameter>\"", "a.rs"]);
+}
+
+#[test]
 fn a_text_that_looks_like_json_stays_a_text() {
     use crate::tools::added::{self, Offer, Wanted};
     added::offer(vec![Offer {

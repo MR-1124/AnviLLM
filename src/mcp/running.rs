@@ -22,6 +22,8 @@ struct Entry {
     ended: AtomicBool,
     /// A chat has used it, so it stays until it is switched off or the window closes.
     kept: AtomicBool,
+    /// Chat calls that claimed it but have not been accepted yet.
+    pending: AtomicUsize,
     /// Listings that are using it right now. A temporary one stops when the last one ends.
     listings: AtomicUsize,
 }
@@ -46,7 +48,7 @@ fn claim(name: &str, keep: bool) -> Arc<Entry> {
         }
     };
     if keep {
-        entry.kept.store(true, Ordering::SeqCst);
+        entry.pending.fetch_add(1, Ordering::SeqCst);
     } else {
         entry.listings.fetch_add(1, Ordering::SeqCst);
     }
@@ -72,7 +74,7 @@ impl Drop for Listing {
         let Some(at) = running.iter().position(|(known, entry)| *known == self.name && Arc::ptr_eq(entry, &self.entry)) else { return };
         let entry = &running[at].1;
         let left = entry.listings.fetch_sub(1, Ordering::SeqCst).saturating_sub(1);
-        if left != 0 || entry.kept.load(Ordering::SeqCst) {
+        if left != 0 || entry.kept.load(Ordering::SeqCst) || entry.pending.load(Ordering::SeqCst) != 0 {
             return;
         }
         let (_, entry) = running.swap_remove(at);
@@ -102,7 +104,28 @@ pub fn with_checked<T>(
         return Err(format!("{} was stopped.", server.name));
     }
     let entry = claim(&server.name, true);
-    use_entry(entry, server, cancel, check, work)
+    let result = use_entry(&entry, server, cancel, true, check, work);
+    release_pending(&server.name, &entry);
+    result
+}
+
+/// A chat call that never ran does not keep a temporary server running.
+fn release_pending(name: &str, entry: &Arc<Entry>) {
+    let program = {
+        let mut running = lock(&RUNNING);
+        let left = entry.pending.fetch_sub(1, Ordering::SeqCst).saturating_sub(1);
+        if left != 0 || entry.kept.load(Ordering::SeqCst) || entry.listings.load(Ordering::SeqCst) != 0 {
+            return;
+        }
+        let Some(at) = running.iter().position(|(known, held)| *known == name && Arc::ptr_eq(held, entry)) else { return };
+        let (_, entry) = running.swap_remove(at);
+        entry.ended.store(true, Ordering::SeqCst);
+        let program = lock(&entry.program).take();
+        program
+    };
+    if let Some(program) = program {
+        std::thread::spawn(move || program.end(Instant::now() + POLITE));
+    }
 }
 
 /// The same for a listing: the server only stays while it was kept by a chat or another listing.
@@ -111,13 +134,14 @@ pub fn with_listed<T>(server: &Server, cancel: &AtomicBool, work: impl FnOnce(&m
         return Err(format!("{} was stopped.", server.name));
     }
     let (_listing, entry) = Listing::new(&server.name);
-    use_entry(entry, server, cancel, || Ok(()), work)
+    use_entry(&entry, server, cancel, false, || Ok(()), work)
 }
 
 fn use_entry<T>(
-    entry: Arc<Entry>,
+    entry: &Arc<Entry>,
     server: &Server,
     cancel: &AtomicBool,
+    keep: bool,
     check: impl FnOnce() -> Result<(), String>,
     work: impl FnOnce(&mut Session) -> Result<T, Trouble>,
 ) -> Result<T, String> {
@@ -129,7 +153,7 @@ fn use_entry<T>(
     check()?;
     if place.as_ref().is_none_or(|session| session.program.is_gone()) {
         *place = None;
-        let began = begin(server, &values, &entry, cancel);
+        let began = begin(server, &values, entry, cancel);
         *place = Some(began.map_err(|(trouble, program)| {
             let reason = explain(&server.name, trouble, program.as_deref(), &values);
             // The next try begins from nothing.
@@ -139,6 +163,9 @@ fn use_entry<T>(
         })?);
     }
     let session = place.as_mut().ok_or("It did not start.")?;
+    if keep {
+        entry.kept.store(true, Ordering::SeqCst);
+    }
     let program = session.program.clone();
     let result = work(session);
     if matches!(result, Err(Trouble::Slow(_) | Trouble::Gone)) {

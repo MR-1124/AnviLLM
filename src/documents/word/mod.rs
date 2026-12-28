@@ -34,13 +34,17 @@ pub fn read(bytes: &[u8]) -> Result<Document, String> {
     let styles = Styles::read(&part("styles.xml"));
     let numbers = Numbers::read(&part("numbering.xml"));
     let mut notes = Vec::new();
+    let mut notes_whole = true;
     for (name, letter) in [("footnotes.xml", ""), ("endnotes.xml", "e")] {
-        notes.extend(body::notes(&part(name), &styles).into_iter().map(|(id, text)| (format!("{letter}{id}"), text)));
+        let (found, whole) = body::notes(&part(name), &styles);
+        notes_whole &= whole;
+        notes.extend(found.into_iter().map(|(id, text)| (format!("{letter}{id}"), text)));
     }
     let notes: HashMap<String, String> = notes.into_iter().collect();
     let text = zip.text(&main).ok_or("it is damaged, or too large to read")?;
     let mut body = Body::new(&styles, numbers);
-    let whole = body.read(&text);
+    let body_whole = body.read(&text);
+    let whole = body_whole && notes_whole;
     let used = body.notes_used();
     let mut text = body.end();
     for id in used {

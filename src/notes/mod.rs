@@ -57,7 +57,7 @@ impl Notes {
                     self.0.store(false, Ordering::SeqCst);
                 }
             }
-            let _over = Over(reading.clone());
+            let over = Over(reading);
             // The lock is only held while the notes are read into memory, not while a document is opened.
             let waiting = match library.lock() {
                 Ok(mut library) => {
@@ -86,7 +86,7 @@ impl Notes {
             };
             let queued = {
                 let mut waiting = queue.lock().unwrap_or_else(|poison| poison.into_inner());
-                reading.store(false, Ordering::SeqCst);
+                drop(over);
                 std::mem::take(&mut *waiting)
             };
             done(count);

@@ -247,8 +247,8 @@ fn cut(text: &str, break_at: impl Fn(&str) -> bool) -> (Vec<Piece>, HashMap<Stri
     while start < lines.len() {
         let mut end = start;
         let mut length = 0;
-        let limit = (start + 1..lines.len()).find(|&at| break_at(lines[at].1)).unwrap_or(lines.len());
-        while end < limit && (end == start || length + lines[end].1.len() < PIECE) {
+        while end < lines.len() && (end == start || length + lines[end].1.len() < PIECE) {
+            if end > start && break_at(lines[end].1) { break; }
             length += lines[end].1.len() + 1;
             end += 1;
             if length > PIECE / 2 && lines.get(end).is_some_and(|(_, line)| line.trim().is_empty()) {

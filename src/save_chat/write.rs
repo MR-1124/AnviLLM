@@ -10,28 +10,30 @@ use crate::storage::new_id;
 /// beside it is a new one, so nothing of the user's is hit.
 pub fn whole(file: &Path, bytes: &[u8]) -> io::Result<()> {
     let beside = file.with_file_name(format!("anvillm-{}.tmp", new_id()));
-    let done = write_then_swap(file, &beside, bytes);
-    if done.is_err() {
+    let mut made = false;
+    let done = write_then_swap(file, &beside, bytes, &mut made);
+    if done.is_err() && made {
         let _ = fs::remove_file(&beside);
     }
     done
 }
 
-fn write_then_swap(file: &Path, beside: &Path, bytes: &[u8]) -> io::Result<()> {
+fn write_then_swap(file: &Path, beside: &Path, bytes: &[u8], made: &mut bool) -> io::Result<()> {
     // A saved chat is private from the moment the bytes are written.
     let keep = fs::metadata(file).ok();
     let mut out = create_private(beside)?;
+    *made = true;
     out.write_all(bytes)?;
     out.sync_all()?;
     drop(out);
     if let Some(info) = keep.as_ref() {
-        preserve(beside, info)?;
+        preserve(file, beside, info)?;
     }
     fs::rename(beside, file)
 }
 
 /// What the replaced file had, when another group can't be given the same access.
-fn preserve(path: &Path, info: &fs::Metadata) -> io::Result<()> {
+fn preserve(_file: &Path, path: &Path, info: &fs::Metadata) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -39,12 +41,65 @@ fn preserve(path: &Path, info: &fs::Metadata) -> io::Result<()> {
         let group = fs::metadata(path)?.gid();
         if mode & 0o070 != 0 && info.gid() != group {
             return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "The file replaced belongs to another group, so its access could not be kept",
+                io::ErrorKind::Other,
+                "the file replaced belongs to another group. Save under a new name instead",
             ));
         }
     }
+    #[cfg(target_os = "linux")]
+    {
+        if copy_acl(_file, path)? {
+            return Ok(());
+        }
+    }
     fs::set_permissions(path, info.permissions())
+}
+
+/// On Linux the whole access policy, including a named-user ACL, goes from the old file to the new.
+#[cfg(target_os = "linux")]
+fn copy_acl(source: &Path, target: &Path) -> io::Result<bool> {
+    use std::ffi::CString;
+    use std::os::raw::{c_char, c_int, c_void};
+    use std::os::unix::ffi::OsStrExt;
+    unsafe extern "C" {
+        fn getxattr(path: *const c_char, name: *const c_char, value: *mut c_void, size: usize) -> isize;
+        fn setxattr(path: *const c_char, name: *const c_char, value: *const c_void, size: usize, flags: c_int) -> c_int;
+        fn removexattr(path: *const c_char, name: *const c_char) -> c_int;
+    }
+    let attr = CString::new("system.posix_acl_access").unwrap();
+    let invalid = |_| io::Error::new(io::ErrorKind::InvalidInput, "path");
+    let old = CString::new(source.as_os_str().as_bytes()).map_err(invalid)?;
+    let new = CString::new(target.as_os_str().as_bytes()).map_err(invalid)?;
+    // SAFETY: the paths and names end with zero and are valid during the call.
+    let length = unsafe { getxattr(old.as_ptr(), attr.as_ptr(), std::ptr::null_mut(), 0) };
+    if length >= 0 {
+        let mut buffer = vec![0_u8; length as usize];
+        let read = unsafe { getxattr(old.as_ptr(), attr.as_ptr(), buffer.as_mut_ptr().cast(), buffer.len()) };
+        if read != length {
+            return Err(io::Error::last_os_error());
+        }
+        let wrote = unsafe { setxattr(new.as_ptr(), attr.as_ptr(), buffer.as_ptr().cast(), buffer.len(), 0) };
+        return match wrote {
+            0 => Ok(true),
+            _ => Err(io::Error::last_os_error()),
+        };
+    }
+    let error = io::Error::last_os_error();
+    match error.raw_os_error() {
+        Some(61) => {
+            // No ACL on the old file: the temporary file must not keep one that the folder gave it.
+            let removed = unsafe { removexattr(new.as_ptr(), attr.as_ptr()) };
+            if removed != 0 {
+                let error = io::Error::last_os_error();
+                if !matches!(error.raw_os_error(), Some(61) | Some(95)) {
+                    return Err(error);
+                }
+            }
+            Ok(false)
+        }
+        Some(95) => Ok(false),
+        _ => Err(error),
+    }
 }
 
 /// New files are only for their owner. Windows has no such bits.

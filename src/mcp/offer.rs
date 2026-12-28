@@ -1,6 +1,6 @@
 //! Tells the model which tools there are, and keeps which server each of them belongs to.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
@@ -43,18 +43,46 @@ fn plain_name(server: &Server, tool: &Listed) -> String {
 
 /// A unique name for each tool of the server, even when two original names become alike.
 fn exposed_name(server: &Server, tool: &Listed) -> Option<String> {
-    if tool.name.is_empty() || server.tools.iter().filter(|other| other.name == tool.name).count() > 1 {
-        return None;
+    let names = exposed_names(server);
+    let at = server.tools.iter().position(|other| std::ptr::eq(other, tool)).or_else(|| server.tools.iter().position(|other| other == tool));
+    match at {
+        Some(at) => names[at].clone(),
+        None => {
+            let base = plain_name(server, tool);
+            (!tool.name.is_empty() && !server.tools.iter().any(|other| plain_name(server, other) == base)).then_some(base)
+        }
     }
-    let base = plain_name(server, tool);
-    let clashes = server.tools.iter().filter(|other| plain_name(server, other) == base).count() > 1;
-    if !clashes {
-        return Some(base);
+}
+
+fn exposed_names(server: &Server) -> Vec<Option<String>> {
+    let plain: Vec<String> = server.tools.iter().map(|tool| plain_name(server, tool)).collect();
+    let mut names = vec![None; server.tools.len()];
+    let mut used = HashSet::new();
+    for (at, tool) in server.tools.iter().enumerate() {
+        let alone = !tool.name.is_empty() && server.tools.iter().filter(|other| other.name == tool.name).count() == 1;
+        if alone && plain.iter().filter(|base| **base == plain[at]).count() == 1 && used.insert(plain[at].clone()) {
+            names[at] = Some(plain[at].clone());
+        }
     }
-    let tag = tag_of(&format!("{}\0{}", server.name, tool.name));
-    let suffix = format!("_{tag:08x}");
-    let head: String = base.chars().take(LONGEST_NAME - suffix.len()).collect();
-    Some(format!("{head}{suffix}"))
+    for (at, tool) in server.tools.iter().enumerate() {
+        if names[at].is_some() || tool.name.is_empty() || server.tools.iter().filter(|other| other.name == tool.name).count() > 1 {
+            continue;
+        }
+        for attempt in 0..100_u32 {
+            let seed = match attempt {
+                0 => format!("{}\0{}", server.name, tool.name),
+                number => format!("{}\0{}\0{number}", server.name, tool.name),
+            };
+            let suffix = format!("_{:08x}", tag_of(&seed));
+            let head: String = plain[at].chars().take(LONGEST_NAME - suffix.len()).collect();
+            let candidate = format!("{head}{suffix}");
+            if used.insert(candidate.clone()) {
+                names[at] = Some(candidate);
+                break;
+            }
+        }
+    }
+    names
 }
 
 /// FNV-1a, to tell apart two names that differ before normalization.
@@ -63,8 +91,13 @@ fn tag_of(text: &str) -> u32 {
 }
 
 /// Letters that the model reads for this tool in every chat, or `None` when it can't be used.
+#[cfg(test)]
 pub fn letters(server: &Server, tool: &Listed) -> Option<usize> {
-    offer(server, tool, &Values::present(server)).map(|offer| offer.letters())
+    letters_with(server, tool, &Values::present(server))
+}
+
+pub fn letters_with(server: &Server, tool: &Listed, values: &Values) -> Option<usize> {
+    offer(server, tool, values).map(|offer| offer.letters())
 }
 
 /// Tools of servers that are on. The model hears of these and no others.

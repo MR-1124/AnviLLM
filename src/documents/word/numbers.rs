@@ -58,11 +58,7 @@ impl Numbers {
                     numbers.lists.insert(id.clone(), List::default());
                     (pattern, list, at) = (None, Some(id), 0);
                 }
-                "lvl" | "lvlOverride" => {
-                    if let Some(level) = attribute(attributes, "ilvl").and_then(|level| level.parse().ok()) {
-                        at = level;
-                    }
-                }
+                "lvl" | "lvlOverride" => at = attribute(attributes, "ilvl").and_then(|level| level.parse().ok()).unwrap_or(LEVELS),
                 "abstractNumId" | "startOverride" => {
                     let Some(list) = list.as_ref().and_then(|id| numbers.lists.get_mut(id)) else { continue };
                     if name == "abstractNumId" {
@@ -79,6 +75,9 @@ impl Numbers {
                     } else if let Some(id) = list.clone() {
                         let base = numbers.lists.get(&id).and_then(|list| numbers.patterns.get(&list.pattern)).and_then(|levels| levels.get(at)).cloned();
                         if let Some(list) = numbers.lists.get_mut(&id) {
+                            if name == "start" {
+                                list.own = true;
+                            }
                             let level = list.levels.entry(at).or_insert_with(|| base.unwrap_or_default());
                             set(level, name, &text);
                         }
@@ -121,7 +120,7 @@ impl Numbers {
         }
         let mut text = text.to_owned();
         for at in 0..=level {
-            let sign = if at == level { format } else { &levels[at].format };
+            let sign = list.levels.get(&at).map(|one| one.format.as_str()).filter(|format| !format.is_empty()).unwrap_or(&levels[at].format);
             text = text.replace(&format!("%{}", at + 1), &written(counts[at].unwrap_or(start(at)), sign));
         }
         Some(text.trim().to_owned()).filter(|text| !text.is_empty())

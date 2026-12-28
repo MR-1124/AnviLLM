@@ -9,6 +9,7 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 use crate::app::{App, Shared};
 use crate::connecting::{on, Handles};
 use crate::mcp::{is_running, Mcp, Server};
+use crate::mcp::secrets::Values;
 use crate::{AppWindow, McpLine, McpSettings, McpTool};
 
 pub use form::close as close_form;
@@ -85,10 +86,11 @@ pub fn show(ui: &AppWindow, app: &Shared) {
     let app = app.borrow();
     let mcp = &app.mcp;
     settings.set_on(mcp.on);
-    settings.set_servers(rows(mcp.servers.iter().map(|server| line(mcp, server))));
-    let open = mcp.servers.get(settings.get_open() as usize);
-    settings.set_tools(rows(open.into_iter().flat_map(tools)));
-    let used: Vec<usize> = mcp.servers.iter().filter(|server| server.on).map(Mcp::tokens).collect();
+    let loaded: Vec<Values> = mcp.servers.iter().map(Mcp::values).collect();
+    settings.set_servers(rows(mcp.servers.iter().zip(&loaded).map(|(server, values)| line(mcp, server, values))));
+    let open = settings.get_open() as usize;
+    settings.set_tools(rows(mcp.servers.get(open).zip(loaded.get(open)).into_iter().flat_map(|(server, values)| tools(server, values))));
+    let used: Vec<usize> = mcp.servers.iter().zip(&loaded).filter(|(server, _)| server.on).map(|(server, values)| Mcp::tokens_with(server, values)).collect();
     settings.set_total(total(&used, app.model.info().map(|info| info.context_tokens)).into());
 }
 
@@ -96,13 +98,13 @@ fn rows<T: Clone + 'static>(all: impl Iterator<Item = T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(all.collect::<Vec<_>>()))
 }
 
-fn line(mcp: &Mcp, server: &Server) -> McpLine {
+fn line(mcp: &Mcp, server: &Server, values: &Values) -> McpLine {
     let asking = mcp.is_asked(&server.name);
-    let used = server.tools.iter().filter(|tool| server.uses(tool) && Mcp::can_be_used(server, tool)).count();
+    let used = server.tools.iter().filter(|tool| server.uses(tool) && Mcp::can_be_used_with(server, tool, values)).count();
     let about = match (asking, server.tools.len()) {
         (true, _) => "Starting the server to get its list of tools. The first time, it may have to be downloaded.".to_owned(),
         (_, 0) => "No tools yet.".to_owned(),
-        (_, all) => format!("{used} of {all} tools, about {} tokens in every chat.", Mcp::tokens(server)),
+        (_, all) => format!("{used} of {all} tools, about {} tokens in every chat.", Mcp::tokens_with(server, values)),
     };
     McpLine {
         name: server.name.as_str().into(),
@@ -114,9 +116,9 @@ fn line(mcp: &Mcp, server: &Server) -> McpLine {
     }
 }
 
-fn tools(server: &Server) -> impl Iterator<Item = McpTool> + '_ {
-    server.tools.iter().map(|tool| {
-        let usable = Mcp::can_be_used(server, tool);
+fn tools<'a>(server: &'a Server, values: &'a Values) -> impl Iterator<Item = McpTool> + 'a {
+    server.tools.iter().map(move |tool| {
+        let usable = Mcp::can_be_used_with(server, tool, values);
         let about = tool.description.trim().lines().next().unwrap_or_default();
         McpTool {
             name: tool.name.as_str().into(),
