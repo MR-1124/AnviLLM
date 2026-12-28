@@ -195,7 +195,7 @@ Your folder should now contain:
 
 ## Install
 
-1. Download the installer, `AnviLLM-0.44.0.msi` (83.8 MB), from the [Releases page](https://github.com/r00tw00t/AnviLLM/releases).
+1. Download the installer, `AnviLLM-0.44.1.msi` (83.7 MB), from the [Releases page](https://github.com/r00tw00t/AnviLLM/releases).
 2. Double-click it. The installer isn't code-signed, so Windows may show a warning. In a blue SmartScreen window, click **More info**, then **Run anyway**.
 3. The first page shows the folder AnviLLM goes into, normally `%LOCALAPPDATA%\Programs\AnviLLM`. Click **Change...** for another folder or drive, or leave it as it is. Take away the tick at **Put an icon on the desktop** if you don't want one. Then click **Install**. AnviLLM is installed for your Windows account only and needs no administrator rights, so folders such as `C:\Program Files` don't work.
 4. The last page says **AnviLLM is installed**. Click **Finish**, and AnviLLM opens.
@@ -205,11 +205,11 @@ To update, close AnviLLM and run the newer installer. It keeps the folder, your 
 
 To remove it, open **Uninstall AnviLLM** in the Start menu. You choose whether chats, settings and models downloaded by Auto tune are deleted too. Removing it under **Settings > Apps > Installed apps** in Windows deletes only the program. *(The uninstaller hasn't been tried on Windows yet.)*
 
-**Linux (test version):** On Debian 13 or Ubuntu 24.04, download `anvillm_0.44.0_amd64.deb` from the [Releases page](https://github.com/r00tw00t/AnviLLM/releases) and open it with a double-click, or run `sudo apt install ./anvillm_0.44.0_amd64.deb`. On other systems with glibc 2.39 or newer, unpack `anvillm-0.44.0-linux-x64.tar.xz` and run `./install.sh`. [linux/README.md](linux/README.md) has the details. *(Not tried with a real graphics card yet.)*
+**Linux (test version):** On Debian 13 or Ubuntu 24.04, download `anvillm_0.44.1_amd64.deb` from the [Releases page](https://github.com/r00tw00t/AnviLLM/releases) and open it with a double-click, or run `sudo apt install ./anvillm_0.44.1_amd64.deb`. On other systems with glibc 2.39 or newer, unpack `anvillm-0.44.1-linux-x64.tar.xz` and run `./install.sh`. [linux/README.md](linux/README.md) has the details. *(Not tried with a real graphics card yet.)*
 
 The installer contains the program without a model. You download the model separately, see [Download the model](#download-the-model).
 
-SHA-256 of the installer: `2ccd7bcb34d984292da5f2776dfa11d190895ed4b2cf63429a5c49cf90834dd9`
+SHA-256 of the installer: `f88cdaa99a712310a5ed5ce69c926301370fcb5bd664779666d16810f8a1803d`
 
 You can also build AnviLLM yourself, see [docs/CODE.md](docs/CODE.md#build-it).
 
