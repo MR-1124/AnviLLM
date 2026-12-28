@@ -114,6 +114,17 @@ fn unpacking_stops_at_the_limit() {
 }
 
 #[test]
+fn a_referenced_clipped_empty_note_is_reported() {
+    let cell = "<w:tc><w:p/></w:tc>";
+    let row = format!("<w:tbl><w:tr>{}</w:tr></w:tbl>", cell.repeat(201));
+    let notes = format!(r#"<w:footnotes><w:footnote w:id="4">{row}</w:footnote></w:footnotes>"#);
+    let body = format!("<?xml version=\"1.0\"?><w:document><w:body>{}</w:body></w:document>", p("", "Text") + r#"<w:p><w:r><w:footnoteReference w:id="4"/></w:r></w:p>"#);
+    let document = read(&zipped(&[("word/document.xml", &body), ("word/styles.xml", STYLES), ("word/numbering.xml", NUMBERS), ("word/footnotes.xml", &notes)])).unwrap();
+    assert!(document.more, "the clipped note is reported");
+    assert!(document.text.contains("[^4]") && !document.text.contains("[^4]:"), "an empty definition is not shown: {}", document.text);
+}
+
+#[test]
 fn a_table_in_an_open_text_box_stays_whole() {
     let cell = |text: &str| format!("<w:tc>{}</w:tc>", p("", text));
     let row = |left: &str, right: &str| format!("<w:tr>{}{}</w:tr>", cell(left), cell(right));

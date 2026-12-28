@@ -58,7 +58,7 @@ pub fn read(bytes: &[u8]) -> Result<Document, String> {
     let whole = body_whole && notes_whole;
     let mut text = body.end();
     for id in used {
-        if let Some(note) = notes.get(&id) {
+        if let Some(note) = notes.get(&id).filter(|note| !note.is_empty()) {
             super::tidy::wrap(&format!("[^{id}]: {note}"), "  ", &mut text);
         }
     }

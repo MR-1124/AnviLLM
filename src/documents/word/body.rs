@@ -271,6 +271,5 @@ pub fn notes(text: &str, styles: &Styles) -> (Vec<(String, String, bool)>, bool)
         }
     }
     let whole = !reader.broken() && open.is_none();
-    notes.retain(|(_, text, _)| !text.is_empty());
     (notes, whole)
 }
