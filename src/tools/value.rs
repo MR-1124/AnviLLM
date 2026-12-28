@@ -7,7 +7,7 @@ pub(super) fn value_end(value: &str, bare: bool, deep: bool) -> Option<usize> {
     let balance = Balance::new(value);
     let mut ends = value.match_indices(PARAMETER_END).map(|(at, _)| at).filter(|&at| goes_on(&value[at + PARAMETER_END.len()..], bare));
     let first = ends.next()?;
-    if !balance.inside(first) || (deep && ends_call(&value[first + PARAMETER_END.len()..], bare)) {
+    if !balance.inside(first) || (deep && !balance.owns_inner(first) && ends_call(&value[first + PARAMETER_END.len()..], bare)) {
         return Some(first);
     }
     // An example that never ends is only a few tags, and then the first end is the right one.
@@ -18,27 +18,52 @@ pub(super) fn value_end(value: &str, bare: bool, deep: bool) -> Option<usize> {
 struct Balance {
     marks: Vec<(usize, i32)>,
     sums: Vec<i32>,
+    /// Ends that close a parameter opened inside an example.
+    inner: Vec<usize>,
 }
 
 impl Balance {
     fn new(text: &str) -> Self {
-        let mut marks: Vec<(usize, i32)> = text
+        let mut events: Vec<(usize, i32)> = text
             .match_indices(OPEN)
             .filter(|&(at, _)| text[at + OPEN.len()..].trim_start().starts_with(FUNCTION))
             .map(|(at, _)| (at, 1))
             .collect();
-        marks.extend(text.match_indices(CLOSE).map(|(at, _)| (at, -1)));
-        marks.sort_unstable_by_key(|&(at, _)| at);
-        let (mut sum, mut sums) = (0, vec![0]);
-        for &(_, delta) in &marks {
-            sum += delta;
-            sums.push(sum);
+        events.extend(text.match_indices(CLOSE).map(|(at, _)| (at, -1)));
+        events.extend(text.match_indices(PARAMETER).map(|(at, _)| (at, 2)));
+        events.extend(text.match_indices(PARAMETER_END).map(|(at, _)| (at, -2)));
+        events.sort_unstable_by_key(|&(at, _)| at);
+        let (mut marks, mut sums, mut sum) = (Vec::new(), vec![0], 0);
+        let (mut examples, mut parameters, mut inner) = (Vec::new(), Vec::new(), Vec::new());
+        for (at, kind) in events {
+            match kind {
+                1 | -1 => {
+                    sum += kind;
+                    marks.push((at, kind));
+                    sums.push(sum);
+                    if kind > 0 {
+                        examples.push(at);
+                    } else {
+                        examples.pop();
+                    }
+                }
+                2 => parameters.push(at),
+                _ => {
+                    if parameters.pop().is_some_and(|start| examples.last().is_some_and(|&example| start > example)) {
+                        inner.push(at);
+                    }
+                }
+            }
         }
-        Self { marks, sums }
+        Self { marks, sums, inner }
     }
 
     fn inside(&self, at: usize) -> bool {
         self.sums[self.marks.partition_point(|&(pos, _)| pos < at)] > 0
+    }
+
+    fn owns_inner(&self, at: usize) -> bool {
+        self.inner.binary_search(&at).is_ok()
     }
 }
 
@@ -151,6 +176,19 @@ mod tests {
     fn a_malformed_opening_does_not_prove_the_end() {
         let content = format!("{}\n<tool_call>\nnot a call", write("x"));
         assert_eq!(contents(&write(&content)), [content.as_str()]);
+    }
+
+    #[test]
+    fn a_later_example_does_not_borrow_the_enclosing_terminators() {
+        let text = "<tool_call>\n<function=read_file>\n<parameter=path>\na\n</parameter>\n</function>\n</tool_call>\n<tool_call>\n<function=write_file>\n<parameter=path>\nb.md\n</parameter>\n<parameter=content>\n</tool_call>";
+        assert_eq!(contents(&write(text)), [text]);
+    }
+
+    #[test]
+    fn a_real_next_call_keeps_its_own_literal_close() {
+        let example = write("x");
+        let next = write("b</tool_call>");
+        assert_eq!(contents(&format!("{}\n{}", write(&example), next)), [example.as_str(), "b</tool_call>"]);
     }
 
     #[test]
