@@ -41,7 +41,7 @@ use offer::Routes;
 pub use running::{is_running, stop_all};
 pub use saved::FILE;
 pub use server::{clean_name, Listed, Server};
-pub use offer::Route;
+pub use offer::{Names, Route};
 
 /// Which server a call goes to. The calls run far from the window, so it lies here.
 #[cfg(not(test))]
@@ -169,16 +169,16 @@ impl Mcp {
     /// Tokens that this server's tools take in every chat, about.
     #[cfg(test)]
     pub fn tokens(server: &Server) -> usize {
-        Self::tokens_with(server, &Self::values(server))
+        Self::tokens_with(server, &Self::values(server), &Names::new(server))
     }
 
     pub fn values(server: &Server) -> secrets::Values {
         secrets::Values::present(server)
     }
 
-    pub fn tokens_with(server: &Server, values: &secrets::Values) -> usize {
+    pub fn tokens_with(server: &Server, values: &secrets::Values, names: &Names) -> usize {
         let used = server.tools.iter().filter(|tool| server.uses(tool));
-        used.filter_map(|tool| offer::letters_with(server, tool, values)).sum::<usize>().div_ceil(LETTERS_IN_TOKEN + 1)
+        used.filter_map(|tool| offer::letters_with(server, tool, values, names)).sum::<usize>().div_ceil(LETTERS_IN_TOKEN + 1)
     }
 
     #[cfg(test)]
@@ -186,8 +186,8 @@ impl Mcp {
         offer::letters(server, tool).is_some()
     }
 
-    pub fn can_be_used_with(server: &Server, tool: &Listed, values: &secrets::Values) -> bool {
-        offer::letters_with(server, tool, values).is_some()
+    pub fn can_be_used_with(server: &Server, tool: &Listed, values: &secrets::Values, names: &Names) -> bool {
+        offer::letters_with(server, tool, values, names).is_some()
     }
 
     pub fn problem(&self, name: &str) -> &str {

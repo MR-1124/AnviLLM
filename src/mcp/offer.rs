@@ -27,9 +27,18 @@ pub struct Route {
 
 pub type Routes = HashMap<String, Route>;
 
+/// The exposed names of a server's tools, built once for all checks of that server.
+pub struct Names(Vec<Option<String>>);
+
+impl Names {
+    pub fn new(server: &Server) -> Self {
+        Self(exposed_names(server))
+    }
+}
+
 /// `None` for a tool that can't be used.
-fn offer(server: &Server, tool: &Listed, values: &Values) -> Option<Offer> {
-    let name = exposed_name(server, tool)?;
+fn offer(server: &Server, tool: &Listed, values: &Values, names: &Names) -> Option<Offer> {
+    let name = exposed_name(server, tool, names)?;
     // A value that the server has configured never reaches the model through a description.
     let about: String = values.take_out_of(tool.description.trim().to_owned()).chars().take(LONGEST_ABOUT).collect();
     let offer = Offer { name, description: harmless(&about), parameters: parameters(&tool.schema, values)? };
@@ -42,11 +51,10 @@ fn plain_name(server: &Server, tool: &Listed) -> String {
 }
 
 /// A unique name for each tool of the server, even when two original names become alike.
-fn exposed_name(server: &Server, tool: &Listed) -> Option<String> {
-    let names = exposed_names(server);
+fn exposed_name(server: &Server, tool: &Listed, names: &Names) -> Option<String> {
     let at = server.tools.iter().position(|other| std::ptr::eq(other, tool)).or_else(|| server.tools.iter().position(|other| other == tool));
     match at {
-        Some(at) => names[at].clone(),
+        Some(at) => names.0.get(at)?.clone(),
         None => {
             let base = plain_name(server, tool);
             (!tool.name.is_empty() && !server.tools.iter().any(|other| plain_name(server, other) == base)).then_some(base)
@@ -93,11 +101,11 @@ fn tag_of(text: &str) -> u32 {
 /// Letters that the model reads for this tool in every chat, or `None` when it can't be used.
 #[cfg(test)]
 pub fn letters(server: &Server, tool: &Listed) -> Option<usize> {
-    letters_with(server, tool, &Values::present(server))
+    letters_with(server, tool, &Values::present(server), &Names::new(server))
 }
 
-pub fn letters_with(server: &Server, tool: &Listed, values: &Values) -> Option<usize> {
-    offer(server, tool, values).map(|offer| offer.letters())
+pub fn letters_with(server: &Server, tool: &Listed, values: &Values, names: &Names) -> Option<usize> {
+    offer(server, tool, values, names).map(|offer| offer.letters())
 }
 
 /// Tools of servers that are on. The model hears of these and no others.
@@ -107,8 +115,9 @@ pub fn publish<'a>(servers: impl Iterator<Item = &'a Server>) -> Routes {
     for server in servers.filter(|server| server.on) {
         let shared = Arc::new(Server { tools: Vec::new(), left_out: Vec::new(), ..server.clone() });
         let values = Values::present(server);
+        let names = Names::new(server);
         for tool in server.tools.iter().filter(|tool| server.uses(tool)) {
-            let Some(offer) = offer(server, tool, &values).filter(|offer| !routes.contains_key(&offer.name)) else { continue };
+            let Some(offer) = offer(server, tool, &values, &names).filter(|offer| !routes.contains_key(&offer.name)) else { continue };
             routes.insert(offer.name.clone(), Route { server: shared.clone(), tool: tool.name.clone(), alive: Arc::new(AtomicBool::new(true)) });
             offers.push(offer);
         }
