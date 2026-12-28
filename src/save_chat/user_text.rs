@@ -7,6 +7,7 @@ use crate::fence::Fence;
 pub fn as_markdown(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 16);
     let mut open: Option<Fence> = None;
+    let mut span: Option<usize> = None;
     let mut lines = text.trim_end().lines().peekable();
     while let Some(line) = lines.next() {
         match &open {
@@ -23,7 +24,21 @@ pub fn as_markdown(text: &str) -> String {
                 } else {
                     match open {
                         Some(_) => out.push_str(line),
-                        None => out.push_str(&plain(line)),
+                        None => {
+                            let mut ahead = String::new();
+                            if span.is_some() || line.contains('`') {
+                                for next in lines.clone() {
+                                    if next.trim().is_empty() || Fence::indented(next) || Fence::opens(next).is_some() {
+                                        break;
+                                    }
+                                    if !ahead.is_empty() {
+                                        ahead.push('\n');
+                                    }
+                                    ahead.push_str(next);
+                                }
+                            }
+                            out.push_str(&plain_among(line, &ahead, &mut span));
+                        }
                     }
                     // Two spaces keep the next line on a line of its own.
                     let goes_on = lines.peek().is_some_and(|next| !next.trim().is_empty() && Fence::opens(next).is_none());
@@ -41,6 +56,10 @@ pub fn as_markdown(text: &str) -> String {
 
 /// One line that is not code.
 pub fn plain(line: &str) -> String {
+    plain_among(line, "", &mut None)
+}
+
+fn plain_among(line: &str, ahead: &str, open: &mut Option<usize>) -> String {
     let start = line.trim_start();
     let mut out = line[..line.len() - start.len()].to_owned();
     let chars: Vec<char> = start.chars().collect();
@@ -54,9 +73,24 @@ pub fn plain(line: &str) -> String {
             while chars.get(run) == Some(&'`') {
                 run += 1;
             }
-            if let Some(close) = closing_run(&chars, run, run - at) {
+            let length = run - at;
+            if let Some(needed) = *open {
+                out.extend(chars[at..run].iter().copied());
+                at = run;
+                if length == needed {
+                    *open = None;
+                }
+                continue;
+            }
+            if let Some(close) = closing_run(&chars, run, length) {
                 out.extend(chars[at..close].iter().copied());
                 at = close;
+                continue;
+            }
+            if closes_on_later_line(ahead, length) {
+                out.extend(chars[at..run].iter().copied());
+                at = run;
+                *open = Some(length);
                 continue;
             }
             // One backtick that closes nothing is only a letter, so it must not begin a code span later.
@@ -64,6 +98,11 @@ pub fn plain(line: &str) -> String {
                 out.push_str("\\`");
             }
             at = run;
+            continue;
+        }
+        if open.is_some() {
+            out.push(chars[at]);
+            at += 1;
             continue;
         }
         let letter = chars[at];
@@ -89,6 +128,12 @@ pub fn plain(line: &str) -> String {
 
 fn gap(chars: &[char], at: usize) -> bool {
     chars.get(at).is_none_or(|letter| *letter == ' ' || *letter == '\t')
+}
+
+/// Whether a later line of this paragraph closes a run of `length` backticks.
+fn closes_on_later_line(ahead: &str, length: usize) -> bool {
+    let chars: Vec<char> = ahead.chars().collect();
+    closing_run(&chars, 0, length).is_some()
 }
 
 /// The end of the next run of exactly `length` backticks.
