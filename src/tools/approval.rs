@@ -49,8 +49,8 @@ impl Mode {
 #[derive(Default)]
 pub struct Approvals {
     pub mode: Mode,
-    /// The chat holds something from outside, such as a file. Text in it could try to
-    /// steer the model, so only YOLO runs tools without asking.
+    /// The chat holds something from outside, such as a file or the answer of an MCP server. Text in it
+    /// could try to steer the model, so only YOLO runs tools without asking.
     pub untrusted: bool,
     allowed: HashSet<String>,
 }

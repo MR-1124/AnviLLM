@@ -150,13 +150,14 @@ fn added_files_and_what_was_tidied_come_back() {
     let folder = Folder::new();
     let (storage, _) = folder.open();
     let file = File { name: "a.md".to_owned(), text: "Hi".to_owned(), cut: true, ..File::default() };
-    let asked = Message { files: vec![file.clone()], ..Message::user("") };
+    let asked = Message { files: vec![file.clone()], programs: vec!["blender".to_owned()], ..Message::user("") };
     let hidden = Hidden { results: true, thoughts: false };
     let reply = Message { hidden, tidied: "Made room.".to_owned(), ..Message::default() };
     storage.save_chat(line("c1"), &[asked, reply]).unwrap();
     let messages = storage.load_chat("c1").unwrap();
     assert_eq!(storage.texts(), [("c1".to_owned(), "a.md\n\n".to_owned())]);
     assert_eq!(messages[0].files, [file]);
+    assert_eq!(messages[0].programs, ["blender"]);
     assert_eq!((messages[1].hidden, messages[1].tidied.as_str()), (hidden, "Made room."));
 }
 

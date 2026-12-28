@@ -129,6 +129,8 @@ pub struct SavedMessage {
     check: Option<Check>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     undone: Vec<Told>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    programs: Vec<String>,
     #[serde(skip_serializing_if = "String::is_empty")]
     note: String,
     #[serde(skip_serializing_if = "is_false")]
@@ -176,6 +178,7 @@ impl From<&Message> for SavedMessage {
             tools: message.tools.iter().map(SavedCall::from).collect(),
             check: message.check.clone(),
             undone: message.undone.clone(),
+            programs: message.programs.clone(),
             note: message.note.clone(),
             paused: message.paused,
             results_hidden: message.hidden.results,
@@ -225,6 +228,7 @@ impl SavedMessage {
             tools: saved.tools.into_iter().map(Activity::from).collect(),
             check: saved.check.map(page_check::ended),
             undone: saved.undone,
+            programs: saved.programs,
             draft: None,
             note: saved.note,
             paused: saved.paused,

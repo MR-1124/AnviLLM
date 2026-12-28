@@ -47,6 +47,7 @@ mod measure;
 mod memory;
 mod menus;
 mod message_bar;
+mod new_tools;
 mod notes;
 mod notify;
 mod only_one;

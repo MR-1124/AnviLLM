@@ -132,7 +132,7 @@ impl Chat {
 
     fn work(&mut self, calls: &mut [Activity], reply: Answer, seen: &mut Seen) {
         loop {
-            match tools::advance(calls, &self.approvals, Some(&self.folder), &mut self.runner) {
+            match tools::advance(calls, &mut self.approvals, Some(&self.folder), &mut self.runner) {
                 Progress::Working => sleep(Duration::from_millis(5)),
                 Progress::Asking => {
                     let asking = calls.iter().find(|call| call.state == State::Asking).unwrap();

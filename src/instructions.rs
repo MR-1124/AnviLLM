@@ -7,6 +7,7 @@
 use crate::app::App;
 use crate::context::LETTERS_IN_TOKEN;
 use crate::files::File;
+use crate::new_tools;
 use crate::transcript::Message;
 use crate::undoing;
 
@@ -25,6 +26,7 @@ impl App {
     pub fn chat_for_model(&self) -> Vec<Message> {
         let mut messages = with_instructions(&self.chats[self.current].messages, &self.instructions);
         undoing::add_told(&mut messages);
+        new_tools::add_new(&mut messages);
         messages
     }
 }

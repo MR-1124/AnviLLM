@@ -96,7 +96,7 @@ pub fn work(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
         let tooling = &mut app.tooling;
         let progress = tools::advance(
             &mut message.tools,
-            &tooling.approvals,
+            &mut tooling.approvals,
             folder.as_deref(),
             tooling.runner.as_mut(),
         );

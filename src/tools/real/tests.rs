@@ -174,21 +174,21 @@ fn the_user_sees_what_will_happen_or_is_not_asked() {
 
     // A call that can't work is sent back without a question.
     let mut calls = [Activity::new(Ok(edit("missing"))), Activity::new(Ok(edit("one")))];
-    let progress = advance(&mut calls, &approvals, Some(&folder), &mut project.runner);
+    let progress = advance(&mut calls, &mut approvals, Some(&folder), &mut project.runner);
     assert_eq!((progress, calls[0].state), (Progress::Asking, State::Failed));
     assert_eq!(calls[1].changes.len(), 2);
 
     // Someone changes the file while the question is open.
     std::fs::write(folder.join("a.txt"), "one\nmore\n").unwrap();
     answer(&mut calls, Answer::Allow, &mut approvals, Some(&folder), &mut project.runner);
-    while advance(&mut calls, &approvals, Some(&folder), &mut project.runner) == Progress::Working {}
+    while advance(&mut calls, &mut approvals, Some(&folder), &mut project.runner) == Progress::Working {}
     assert_eq!(calls[1].state, State::Failed);
     assert!(calls[1].result.contains("changed while"));
     assert_eq!(project.read("a.txt"), "one\nmore\n");
 
     approvals.mode = Mode::Yolo;
     let mut calls = [Activity::new(Ok(edit("one")))];
-    while advance(&mut calls, &approvals, Some(&folder), &mut project.runner) == Progress::Working {}
+    while advance(&mut calls, &mut approvals, Some(&folder), &mut project.runner) == Progress::Working {}
     assert_eq!(project.read("a.txt"), "two\nmore\n");
 }
 

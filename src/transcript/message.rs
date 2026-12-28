@@ -33,6 +33,8 @@ pub struct Message {
     pub hidden: Hidden,
     /// What the model hears with it about undone changes.
     pub undone: Vec<Told>,
+    /// Other programs whose tools were there for this question.
+    pub programs: Vec<String>,
     /// Line below the message about what was hidden to make room.
     pub tidied: String,
     /// When it was sent or finished. Older chats don't know.

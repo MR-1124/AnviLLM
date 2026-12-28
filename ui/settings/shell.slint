@@ -41,6 +41,9 @@ export component SettingsLayer inherits Dialog {
     // Keys that no field takes must not reach the message box below.
     keys := FocusScope { width: 0px; height: 0px; key-pressed(event) => { accept } }
     init => { keys.focus(); }
+    // A form lies above it. When that goes, its field takes the focus with it, and no key would arrive any more.
+    in property <bool> covered;
+    changed covered => { if (!root.covered) { keys.focus(); } }
     box := Rectangle {
         Text {
             x: 20px;

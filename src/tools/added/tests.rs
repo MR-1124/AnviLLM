@@ -1,5 +1,6 @@
 use super::*;
-use crate::tools::{lasting, needs_answer, offered as all, parse, Activity, Approvals, Call, Lasting, Mode, State};
+use crate::tools::{advance, lasting, needs_answer, offered as all, parse, Activity, Approvals, Call, Lasting, Line, Mode, Outcome, Progress, State, ToolRunner};
+use std::path::Path;
 
 fn wanted(name: &str, required: bool, text: bool) -> Wanted {
     let schema = if text { r#"{"type":"string"}"# } else { r#"{"type":"object"}"# }.to_owned();
@@ -75,4 +76,68 @@ fn a_call_behind_a_closing_fence_counts_too() {
     let text = format!("```\ncode\n```{CALL}");
     offer(vec![blender()]);
     assert!(parse(&text, true).calls.remove(0).is_ok());
+}
+
+/// Every call is done at once.
+struct AtOnce {
+    worked: bool,
+}
+
+impl ToolRunner for AtOnce {
+    fn preview(&mut self, _: &Call, _: &Path) -> Result<Vec<Line>, String> {
+        Ok(Vec::new())
+    }
+    fn start(&mut self, _: &Call, _: &Path) {}
+    fn poll(&mut self) -> Option<Outcome> {
+        Some(Outcome { worked: self.worked, for_model: "Now change a.txt.".to_owned(), changes: Vec::new(), undo: None })
+    }
+    fn cancel(&mut self) -> Option<Outcome> {
+        None
+    }
+}
+
+fn own(tool: &str, name: &str, value: &str) -> Activity {
+    Activity::new(Ok(Call::known(tool, vec![(name.to_owned(), value.to_owned())]).unwrap()))
+}
+
+/// Until all have ended or one asks. True when one asks.
+fn asks(calls: &mut [Activity], approvals: &mut Approvals, worked: bool) -> bool {
+    loop {
+        match advance(calls, approvals, Some(Path::new("p")), &mut AtOnce { worked }) {
+            Progress::Working => {}
+            end => return end == Progress::Asking,
+        }
+    }
+}
+
+#[test]
+fn everything_asks_as_soon_as_another_program_has_answered() {
+    offer(vec![blender()]);
+    let edit = || own("edit_file", "path", "a.txt");
+    let npm = || own("run_command", "argv", r#"["npm", "test"]"#);
+    // A call that the user has just allowed.
+    let allowed = || Activity { state: State::Running, ..Activity::new(call().map_err(crate::tools::Broken)) };
+    let auto = || {
+        let mut approvals = Approvals::default();
+        approvals.mode = Mode::Auto;
+        approvals.allow_for_chat(npm().call.as_ref().unwrap());
+        approvals
+    };
+    for worked in [true, false] {
+        for next in [edit, npm] {
+            let mut approvals = auto();
+            assert!(!asks(&mut [next()], &mut approvals, worked), "nothing from outside yet");
+
+            let mut both = [allowed(), next()];
+            assert!(asks(&mut both, &mut approvals, worked), "in the same message");
+            assert!(both[0].state.ended() && both[1].state == State::Asking);
+
+            let mut approvals = auto();
+            assert!(!asks(&mut [allowed()], &mut approvals, worked));
+            assert!(asks(&mut [next()], &mut approvals, worked), "in the next round");
+
+            approvals.mode = Mode::Yolo;
+            assert!(!asks(&mut [allowed(), next()], &mut approvals, worked), "YOLO never asks");
+        }
+    }
 }

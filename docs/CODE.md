@@ -169,6 +169,7 @@ that AnviLLM's process also holds the model.
 | `src/skills/`, `data/skills/` | Skills: `find.rs` looks through the folder, `front.rs` reads the head of a `SKILL.md`, `read.rs` its text, `offer.rs` tells the model, `example.rs` brings the one that comes along |
 | `src/tools/skill.rs` | `read_skill`, whose description holds the list of skills |
 | `src/settings/skills.rs`, `ui/settings/skills.slint`, `src/menus/skills.rs` | The section Skills in the settings, and `/skill` |
+| `src/new_tools.rs` | Tells the model about tools that came while a chat was open |
 | `src/settings/mcp/`, `ui/settings/mcp.slint`, `ui/mcp_form.slint` | The lines under Advanced, and the form for one server |
 | `src/program_family.rs`, `src/windows_job.rs` | Ends a program together with everything it has started |
 | `src/cloud/`, `ui/cloud_settings.slint` | Cloud models: address and key, the request, the streamed answer, tool calls in both formats, and their settings |

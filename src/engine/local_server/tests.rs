@@ -86,7 +86,7 @@ fn ask(model: &mut Connection, folder: &Path, question: &str) -> Vec<Message> {
     for _ in 0..6 {
         chat.push(write(model));
         let reply = chat.last_mut().unwrap();
-        while tools::advance(&mut reply.tools, &approvals, Some(folder), &mut runner) == Progress::Working {
+        while tools::advance(&mut reply.tools, &mut approvals, Some(folder), &mut runner) == Progress::Working {
             std::thread::sleep(Duration::from_millis(20));
         }
         if !tools::needs_answer(&reply.tools, &reply.text) {

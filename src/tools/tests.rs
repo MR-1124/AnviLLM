@@ -14,7 +14,7 @@ fn activity(name: &str, arguments: &[(&str, &str)]) -> Activity {
 }
 
 /// Run until every call has ended or one asks.
-fn run(calls: &mut [Activity], approvals: &Approvals, runner: &mut SimulatedRunner) -> Progress {
+fn run(calls: &mut [Activity], approvals: &mut Approvals, runner: &mut SimulatedRunner) -> Progress {
     loop {
         match advance(calls, approvals, Some(Path::new("p")), runner) {
             Progress::Working => std::thread::sleep(std::time::Duration::from_millis(20)),
@@ -86,7 +86,7 @@ fn calls_without_their_outer_tag_count_at_the_end() {
     }
     // They ask like any other call.
     let mut calls: Vec<_> = parse(&source, true).calls.into_iter().map(Activity::new).collect();
-    let progress = run(&mut calls, &Approvals::default(), &mut SimulatedRunner::new());
+    let progress = run(&mut calls, &mut Approvals::default(), &mut SimulatedRunner::new());
     assert!(progress == Progress::Asking);
 }
 
@@ -198,7 +198,7 @@ fn permission_for_the_chat_never_covers_changes_or_cargo() {
     }
     approvals.forget();
     let mut calls = [activity("list_dir", &[("path", ".")])];
-    assert_eq!(advance(&mut calls, &approvals, Some(Path::new("p")), &mut SimulatedRunner::new()), Progress::Asking);
+    assert_eq!(advance(&mut calls, &mut approvals, Some(Path::new("p")), &mut SimulatedRunner::new()), Progress::Asking);
 }
 
 #[test]
@@ -206,15 +206,15 @@ fn denied_and_stopped_calls_change_nothing() {
     let edit = [("path", "README.md"), ("old_string", "tokens"), ("new_string", "words")];
     let (mut approvals, mut runner) = (Approvals::default(), SimulatedRunner::new());
     let mut calls = [activity("edit_file", &edit), activity("list_dir", &[("path", ".")])];
-    run(&mut calls, &approvals, &mut runner);
+    run(&mut calls, &mut approvals, &mut runner);
     assert!(!calls[0].changes.is_empty(), "the question shows the change");
     answer(&mut calls, Answer::Deny, &mut approvals, Some(Path::new("p")), &mut runner);
-    assert_eq!(run(&mut calls, &approvals, &mut runner), Progress::Asking);
+    assert_eq!(run(&mut calls, &mut approvals, &mut runner), Progress::Asking);
     stop(&mut calls, &mut runner);
     assert_eq!([calls[0].state, calls[1].state], [State::Denied, State::Stopped]);
     approvals.mode = Mode::Yolo;
     let mut read = [activity("read_file", &[("path", "README.md")])];
-    run(&mut read, &approvals, &mut runner);
+    run(&mut read, &mut approvals, &mut runner);
     assert!(read[0].result.contains("tokens per second"));
 }
 
@@ -270,10 +270,10 @@ fn nothing_runs_outside_the_folder_or_without_one() {
     approvals.mode = Mode::Yolo;
     let mut runner = SimulatedRunner::new();
     let mut calls = [activity("read_file", &[("path", "../secret.txt")])];
-    assert_eq!(run(&mut calls, &approvals, &mut runner), Progress::Finished);
+    assert_eq!(run(&mut calls, &mut approvals, &mut runner), Progress::Finished);
     assert_eq!(calls[0].state, State::Failed);
     let mut calls = [activity("read_file", &[("path", "README.md")])];
-    assert_eq!(advance(&mut calls, &approvals, None, &mut runner), Progress::Finished);
+    assert_eq!(advance(&mut calls, &mut approvals, None, &mut runner), Progress::Finished);
     assert!(calls[0].result.contains("no folder"));
 }
 

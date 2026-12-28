@@ -86,6 +86,7 @@ pub fn begin(ui: &AppWindow, app: &Shared, timers: &Rc<Timers>) {
         app.note_who_reads();
         app.leave_out_foreign_thoughts();
         app.tell_undone();
+        app.note_programs();
         app.save_chat();
         let pictures = app.picture_folder();
         app.instructions = app.project_instructions().to_owned();

@@ -110,10 +110,11 @@ impl Activity {
 }
 
 /// Take the calls one step further, in order and one at a time. Never waits. Without a folder,
-/// no tool can run.
+/// no tool can run. An answer from another program makes the chat untrusted at once: for the next call of
+/// the same message, and for all that follows.
 pub fn advance(
     calls: &mut [Activity],
-    approvals: &Approvals,
+    approvals: &mut Approvals,
     folder: Option<&Path>,
     runner: &mut dyn ToolRunner,
 ) -> Progress {
@@ -121,7 +122,10 @@ pub fn advance(
         match activity.state {
             State::Asking => return Progress::Asking,
             State::Running => match runner.poll() {
-                Some(outcome) => activity.finish(outcome),
+                Some(outcome) => {
+                    activity.finish(outcome);
+                    approvals.untrusted |= activity.from_outside();
+                }
                 None => return Progress::Working,
             },
             State::Waiting => {}

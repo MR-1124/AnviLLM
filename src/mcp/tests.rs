@@ -135,8 +135,8 @@ fn a_call_of_the_model_asks_shows_everything_and_runs() {
     let (mut approvals, mut runner) = (Approvals::default(), RealRunner::default());
     approvals.mode = Mode::Auto;
     let folder = std::env::temp_dir();
-    let mut step = |calls: &mut [Activity], approvals: &Approvals| advance(calls, approvals, Some(&folder), &mut runner);
-    assert_eq!(step(&mut calls, &approvals), Progress::Asking);
+    let mut step = |calls: &mut [Activity], approvals: &mut Approvals| advance(calls, approvals, Some(&folder), &mut runner);
+    assert_eq!(step(&mut calls, &mut approvals), Progress::Asking);
     assert_eq!(calls[0].label(), "AnviLLM wants to use whole: other_things");
     let shown: Vec<_> = calls[0].changes.iter().map(|line| line.text.as_str()).collect();
     assert_eq!(shown, ["text:", "line 1", "line\\u{202e} 2"]);
@@ -144,7 +144,7 @@ fn a_call_of_the_model_asks_shows_everything_and_runs() {
     let mut other = RealRunner::default();
     answer(&mut calls, Answer::Deny, &mut approvals, Some(&folder), &mut other);
     let until = Instant::now() + Duration::from_secs(20);
-    while step(&mut calls, &approvals) != Progress::Finished {
+    while step(&mut calls, &mut approvals) != Progress::Finished {
         assert!(Instant::now() < until);
         std::thread::sleep(Duration::from_millis(5));
     }

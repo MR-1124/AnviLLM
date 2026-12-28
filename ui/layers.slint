@@ -30,7 +30,7 @@ export component Layers inherits Rectangle {
     in property <image> logo;
     in property <string> version;
     if ProjectSettings.shown: ProjectSettingsLayer { }
-    if SettingsPage.shown: SettingsLayer { }
+    if SettingsPage.shown: SettingsLayer { covered: CloudSettings.shown || McpForm.shown; }
     if CloudSettings.shown: CloudSettingsLayer { }
     if McpForm.shown: McpFormLayer { }
     if About.shown: AboutLayer { logo: root.logo; version: root.version; }
