@@ -25,20 +25,20 @@ fn write_then_swap(file: &Path, beside: &Path, bytes: &[u8], made: &mut bool) ->
     *made = true;
     out.write_all(bytes)?;
     out.sync_all()?;
-    drop(out);
     if let Some(info) = keep.as_ref() {
-        preserve(file, beside, info)?;
+        preserve(file, &out, info)?;
     }
+    drop(out);
     fs::rename(beside, file)
 }
 
 /// What the replaced file had, when another group can't be given the same access.
-fn preserve(_file: &Path, path: &Path, info: &fs::Metadata) -> io::Result<()> {
+fn preserve(_file: &Path, staged: &File, info: &fs::Metadata) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
         let mode = info.permissions().mode();
-        let group = fs::metadata(path)?.gid();
+        let group = staged.metadata()?.gid();
         if mode & 0o070 != 0 && info.gid() != group {
             return Err(io::Error::new(
                 io::ErrorKind::Other,
@@ -48,28 +48,29 @@ fn preserve(_file: &Path, path: &Path, info: &fs::Metadata) -> io::Result<()> {
     }
     #[cfg(target_os = "linux")]
     {
-        if copy_acl(_file, path)? {
+        if copy_acl(_file, staged)? {
             return Ok(());
         }
     }
-    fs::set_permissions(path, info.permissions())
+    staged.set_permissions(info.permissions())
 }
 
 /// On Linux the whole access policy, including a named-user ACL, goes from the old file to the new.
 #[cfg(target_os = "linux")]
-fn copy_acl(source: &Path, target: &Path) -> io::Result<bool> {
+fn copy_acl(source: &Path, target: &File) -> io::Result<bool> {
     use std::ffi::CString;
     use std::os::raw::{c_char, c_int, c_void};
     use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::io::AsRawFd;
     unsafe extern "C" {
         fn getxattr(path: *const c_char, name: *const c_char, value: *mut c_void, size: usize) -> isize;
-        fn setxattr(path: *const c_char, name: *const c_char, value: *const c_void, size: usize, flags: c_int) -> c_int;
-        fn removexattr(path: *const c_char, name: *const c_char) -> c_int;
+        fn fsetxattr(fd: c_int, name: *const c_char, value: *const c_void, size: usize, flags: c_int) -> c_int;
+        fn fremovexattr(fd: c_int, name: *const c_char) -> c_int;
     }
     let attr = CString::new("system.posix_acl_access").unwrap();
     let invalid = |_| io::Error::new(io::ErrorKind::InvalidInput, "path");
     let old = CString::new(source.as_os_str().as_bytes()).map_err(invalid)?;
-    let new = CString::new(target.as_os_str().as_bytes()).map_err(invalid)?;
+    let fd = target.as_raw_fd();
     // SAFETY: the paths and names end with zero and are valid during the call.
     let length = unsafe { getxattr(old.as_ptr(), attr.as_ptr(), std::ptr::null_mut(), 0) };
     if length >= 0 {
@@ -78,7 +79,7 @@ fn copy_acl(source: &Path, target: &Path) -> io::Result<bool> {
         if read != length {
             return Err(io::Error::last_os_error());
         }
-        let wrote = unsafe { setxattr(new.as_ptr(), attr.as_ptr(), buffer.as_ptr().cast(), buffer.len(), 0) };
+        let wrote = unsafe { fsetxattr(fd, attr.as_ptr(), buffer.as_ptr().cast(), buffer.len(), 0) };
         return match wrote {
             0 => Ok(true),
             _ => Err(io::Error::last_os_error()),
@@ -88,7 +89,7 @@ fn copy_acl(source: &Path, target: &Path) -> io::Result<bool> {
     match error.raw_os_error() {
         Some(61) => {
             // No ACL on the old file: the temporary file must not keep one that the folder gave it.
-            let removed = unsafe { removexattr(new.as_ptr(), attr.as_ptr()) };
+            let removed = unsafe { fremovexattr(fd, attr.as_ptr()) };
             if removed != 0 {
                 let error = io::Error::last_os_error();
                 if !matches!(error.raw_os_error(), Some(61) | Some(95)) {

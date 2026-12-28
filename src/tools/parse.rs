@@ -106,7 +106,7 @@ fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
             if fence.closes(line) {
                 code = None;
             }
-        } else if Fence::indented(line) { paragraph = at + line.len(); at = paragraph; continue; } else if let Some((fence, _)) = Fence::opens(line) {
+        } else if Fence::indented(line) { at += line.len(); if line.trim().is_empty() { paragraph = at; } continue; } else if let Some((fence, _)) = Fence::opens(line) {
             code = Some((fence, at + line.len()));
         } else {
             if let Some(found) = line.find(OPEN) {

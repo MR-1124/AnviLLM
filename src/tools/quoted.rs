@@ -85,6 +85,7 @@ mod tests {
             format!("Like `{EDIT}`"),
             format!("Like ` {EDIT} ` here."),
             format!("Like `\n{EDIT}\n`"),
+            format!("Like `\n    example\n{EDIT}\n`"),
             format!("Like `so: {EDIT}\n{EDIT}`."),
             format!("I use `x`, then `call: {EDIT}`"),
             format!("``` {one_line}```"),

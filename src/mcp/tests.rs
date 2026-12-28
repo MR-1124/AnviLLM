@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
@@ -241,6 +241,27 @@ fn a_failed_save_can_restore_what_was_in_memory() {
     assert!(routes(|routes| routes.contains_key("snap__echo")));
     mcp.restore(before);
     assert!(mcp.servers.is_empty() && routes(|routes| routes.is_empty()) && !crate::tools::added::is_offered());
+}
+
+#[test]
+fn a_route_switched_off_during_startup_sends_nothing() {
+    let server = fake::server("flipped", "now");
+    let checks = AtomicUsize::new(0);
+    let worked = AtomicBool::new(false);
+    let check = || {
+        if checks.fetch_add(1, Ordering::SeqCst) == 0 {
+            return Ok(());
+        }
+        assert!(is_running("flipped"), "the server was already started");
+        Err("The user has switched this tool off, or changed its server. Do not use it again.".to_owned())
+    };
+    let result = running::with_checked(&server, &GO, check, |session| {
+        worked.store(true, Ordering::SeqCst);
+        session.call("echo", &Map::new(), &GO)
+    });
+    assert!(result.unwrap_err().contains("switched this tool off"));
+    assert!(!worked.load(Ordering::SeqCst), "the call was not sent");
+    assert_eq!(checks.load(Ordering::SeqCst), 2);
 }
 
 #[test]

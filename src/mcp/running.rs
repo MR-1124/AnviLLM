@@ -97,7 +97,7 @@ pub fn with<T>(server: &Server, cancel: &AtomicBool, work: impl FnOnce(&mut Sess
 pub fn with_checked<T>(
     server: &Server,
     cancel: &AtomicBool,
-    check: impl FnOnce() -> Result<(), String>,
+    check: impl Fn() -> Result<(), String>,
     work: impl FnOnce(&mut Session) -> Result<T, Trouble>,
 ) -> Result<T, String> {
     if cancel.load(Ordering::Relaxed) {
@@ -142,7 +142,7 @@ fn use_entry<T>(
     server: &Server,
     cancel: &AtomicBool,
     keep: bool,
-    check: impl FnOnce() -> Result<(), String>,
+    check: impl Fn() -> Result<(), String>,
     work: impl FnOnce(&mut Session) -> Result<T, Trouble>,
 ) -> Result<T, String> {
     let values = Values::of(server)?;
@@ -163,6 +163,8 @@ fn use_entry<T>(
         })?);
     }
     let session = place.as_mut().ok_or("It did not start.")?;
+    // Startup can take long, so the route may have been switched off meanwhile.
+    check()?;
     if keep {
         entry.kept.store(true, Ordering::SeqCst);
     }
