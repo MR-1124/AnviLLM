@@ -228,3 +228,17 @@ fn a_value_in_a_description_never_reaches_the_model() {
     crate::tools::added::offer(Vec::new());
     secrets::forget("redact", "TOKEN");
 }
+
+#[test]
+fn a_failed_save_can_restore_what_was_in_memory() {
+    routes(|routes| routes.clear());
+    let mut mcp = Mcp { on: true, servers: Vec::new(), ..Mcp::default() };
+    let before = mcp.snapshot();
+    let mut server = Server::new("snap", "x", Vec::new());
+    server.tools = vec![Listed { name: "echo".to_owned(), description: String::new(), schema: json!({ "type": "object" }) }];
+    mcp.put(None, server);
+    mcp.changed().unwrap();
+    assert!(routes(|routes| routes.contains_key("snap__echo")));
+    mcp.restore(before);
+    assert!(mcp.servers.is_empty() && routes(|routes| routes.is_empty()) && !crate::tools::added::is_offered());
+}

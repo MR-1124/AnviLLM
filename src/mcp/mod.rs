@@ -58,6 +58,12 @@ fn routes<T>(work: impl FnOnce(&mut Routes) -> T) -> T {
     ROUTES.with_borrow_mut(work)
 }
 
+/// The servers and the switch of the list, before a change.
+pub struct Snapshot {
+    on: bool,
+    servers: Vec<Server>,
+}
+
 #[derive(Default)]
 pub struct Mcp {
     pub on: bool,
@@ -109,6 +115,26 @@ impl Mcp {
             }
             *routes = new;
         });
+    }
+
+    /// What is in memory now, to put back when the list can't be saved.
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot { on: self.on, servers: self.servers.clone() }
+    }
+
+    pub fn restore(&mut self, snapshot: Snapshot) {
+        let was_on = |server: &Server, on: bool| on && server.on;
+        for server in self.servers.iter().filter(|server| was_on(server, self.on)) {
+            let kept = snapshot.servers.iter().any(|one| one.name == server.name && was_on(one, snapshot.on));
+            if !kept {
+                running::stop(&server.name);
+            }
+        }
+        (self.on, self.servers) = (snapshot.on, snapshot.servers);
+        self.publish();
+        for server in self.servers.iter().filter(|server| !was_on(server, self.on)) {
+            running::stop(&server.name);
+        }
     }
 
     /// Put a server in its place, or behind the others. Another command has other tools.

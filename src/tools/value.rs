@@ -3,17 +3,17 @@
 
 use super::parse::{read_call, starts_bare_call, CLOSE, FUNCTION, FUNCTION_END, OPEN, PARAMETER, PARAMETER_END};
 
-pub(super) fn value_end(value: &str, bare: bool) -> Option<usize> {
+pub(super) fn value_end(value: &str, bare: bool, deep: bool) -> Option<usize> {
     let mut ends = value.match_indices(PARAMETER_END).map(|(at, _)| at).filter(|&at| goes_on(&value[at + PARAMETER_END.len()..], bare));
     let first = ends.next()?;
-    if !inside_example(&value[..first]) || ends_call(&value[first + PARAMETER_END.len()..], bare) {
+    if !inside_example(&value[..first]) || (deep && ends_call(&value[first + PARAMETER_END.len()..], bare)) {
         return Some(first);
     }
     // An example that never ends is only a few tags, and then the first end is the right one.
     Some(ends.find(|&at| !inside_example(&value[..at])).unwrap_or(first))
 }
 
-/// This end closes the call itself, and a new call or nothing comes after it.
+/// This end closes the call itself, and what comes after it is no example's closing tags.
 fn ends_call(after: &str, bare: bool) -> bool {
     let Some(after) = after.trim_start().strip_prefix(FUNCTION_END) else { return false };
     let after = after.trim_start();
@@ -26,16 +26,41 @@ fn ends_call(after: &str, bare: bool) -> bool {
     };
     let next = rest.trim_start();
     if !next.starts_with(OPEN) {
-        return next.is_empty() || starts_bare_call(next);
+        if next.is_empty() {
+            return true;
+        }
+        if !starts_bare_call(next) {
+            return false;
+        }
+        let mut after = next;
+        while starts_bare_call(after) {
+            let (call, end, recovered) = read_call(after, true, false);
+            if call.is_none() || (recovered && after[end..].trim().is_empty()) {
+                return false;
+            }
+            after = after[end..].trim_start();
+        }
+        return clean_tail(after);
     }
     let mut after = next;
     while let Some(body) = after.strip_prefix(OPEN) {
-        let (call, end) = read_call(body, false);
-        if call.is_none() {
+        let (call, end, recovered) = read_call(body, false, false);
+        // A broken opening may have eaten a real call that stands after it.
+        if recovered {
+            if let Some(at) = body.find(OPEN) {
+                after = &body[at..];
+                continue;
+            }
+        }
+        if call.is_none() || (recovered && body[end..].trim().is_empty()) {
             return false;
         }
         after = body[end..].trim_start();
     }
+    clean_tail(after)
+}
+
+fn clean_tail(after: &str) -> bool {
     ![PARAMETER_END, FUNCTION_END, CLOSE].iter().any(|tag| after.contains(tag))
 }
 
@@ -90,5 +115,18 @@ mod tests {
         let next = write("b</tool_call>");
         let both = format!("{}\n{}", write("<tool_call>\n<function=read_file>"), next);
         assert_eq!(contents(&both), ["<tool_call>\n<function=read_file>", "b</tool_call>"]);
+    }
+
+    #[test]
+    fn a_wrapped_example_and_a_bare_example_stay_whole() {
+        let bare = "<function=read_file>\n<parameter=path>\nb\n</parameter>\n</function>";
+        let content = format!("{}\n{bare}", write("x"));
+        assert_eq!(contents(&write(&content)), [content.as_str()]);
+    }
+
+    #[test]
+    fn a_malformed_opening_does_not_prove_the_end() {
+        let content = format!("{}\n<tool_call>\nnot a call", write("x"));
+        assert_eq!(contents(&write(&content)), [content.as_str()]);
     }
 }

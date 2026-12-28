@@ -62,7 +62,7 @@ pub fn parse(source: &str, complete: bool) -> Reply {
             return reply;
         }
         let body = &rest[at + OPEN.len()..];
-        let (call, end) = read_call(body, false);
+        let (call, end, _) = read_call(body, false, true);
         match call {
             Some(call) => reply.calls.push(call),
             None if complete => reply.calls.push(Err(Broken(
@@ -133,8 +133,8 @@ fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
 /// Whole calls and nothing else.
 fn only_calls(mut text: &str) -> bool {
     while let Some(body) = text.trim_start().strip_prefix(OPEN) {
-        match read_call(body, false) {
-            (Some(Ok(_)), end) => text = &body[end..],
+        match read_call(body, false, true) {
+            (Some(Ok(_)), end, _) => text = &body[end..],
             _ => return false,
         }
     }
@@ -154,9 +154,9 @@ fn ends_with_calls(mut text: &str, complete: bool) -> bool {
             let begun = || CLOSE.starts_with(text) || started_tag(text) == text.len();
             return text.is_empty() || (!complete && begun());
         }
-        match read_call(text, true) {
-            (Some(_), end) => text = &text[end..],
-            (None, _) => return !complete,
+        match read_call(text, true, true) {
+            (Some(_), end, _) => text = &text[end..],
+            (None, _, _) => return !complete,
         }
     }
 }
@@ -164,7 +164,7 @@ fn ends_with_calls(mut text: &str, complete: bool) -> bool {
 /// All calls of a text that has nothing else in it.
 fn bare_calls(mut text: &str) -> Vec<Result<Call, Broken>> {
     let mut calls = Vec::new();
-    while let (Some(call), end) = read_call(text, true) {
+    while let (Some(call), end, _) = read_call(text, true, true) {
         calls.push(call);
         text = text[end..].trim_start();
         if text.is_empty() {
@@ -184,21 +184,20 @@ fn started_tag(text: &str) -> usize {
     (1..OPEN.len()).rev().find(|&length| text.ends_with(&OPEN[..length])).unwrap_or(0)
 }
 
-/// The call, or `None` while its end is missing, and where the text goes on.
-pub(super) fn read_call(body: &str, bare: bool) -> (Option<Result<Call, Broken>>, usize) {
-    let broken = |message: &str, end: usize| (Some(Err(Broken(message.to_owned()))), end);
+/// The call, or `None` while its end is missing, and where the text goes on. `recovered` says that
+/// the end came from a broken opening and not from the call's own tags. `deep` finds the ends of
+/// parameter values again, which one lookahead must not do.
+pub(super) fn read_call(body: &str, bare: bool, deep: bool) -> (Option<Result<Call, Broken>>, usize, bool) {
+    let broken = |message: &str, end: usize, recovered: bool| (Some(Err(Broken(message.to_owned()))), end, recovered);
     let start = body.trim_start();
     let Some(function) = start.strip_prefix(FUNCTION) else {
         return match body.find(CLOSE) {
-            Some(end) => broken(
-                "The call has no <function=name>. Use the format from the tool instructions.",
-                end + CLOSE.len(),
-            ),
-            None => (None, body.len()),
+            Some(end) => broken("The call has no <function=name>. Use the format from the tool instructions.", end + CLOSE.len(), true),
+            None => (None, body.len(), false),
         };
     };
     let Some((name, mut rest)) = function.split_once('>') else {
-        return (None, body.len());
+        return (None, body.len(), false);
     };
     let position = |rest: &str| body.len() - rest.len();
     let mut arguments: Vec<(String, String)> = Vec::new();
@@ -215,7 +214,7 @@ pub(super) fn read_call(body: &str, bare: bool) -> (Option<Result<Call, Broken>>
                 Some(key) => Err(Broken(format!("{name} has two values for {key}. Send one."))),
                 None => check(name.trim(), arguments, quoted),
             };
-            return (Some(call), position(after));
+            return (Some(call), position(after), false);
         }
         let Some((key, value)) = rest.strip_prefix(PARAMETER).and_then(|p| p.split_once('>'))
         else {
@@ -223,12 +222,13 @@ pub(super) fn read_call(body: &str, bare: bool) -> (Option<Result<Call, Broken>>
                 Some(end) => broken(
                     &format!("{name} has text outside its parameters. Send the call again."),
                     position(&rest[end + CLOSE.len()..]),
+                    true,
                 ),
-                None => (None, body.len()),
+                None => (None, body.len(), false),
             };
         };
-        let Some(end) = value_end(value, bare) else {
-            return (None, body.len());
+        let Some(end) = value_end(value, bare, deep) else {
+            return (None, body.len(), false);
         };
         let (name, json) = key.trim().strip_suffix(JSON_VALUE).map_or((key.trim(), false), |name| (name, true));
         if arguments.iter().any(|(known, _)| known == name) {

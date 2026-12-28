@@ -21,7 +21,7 @@ pub(super) fn end_of_example(text: &str, paragraph: usize, at: usize, complete: 
     }
     let mut rest = &text[at..];
     while let Some(body) = rest.trim_start().strip_prefix(OPEN) {
-        let (call, end) = read_call(body, false);
+        let (call, end, _) = read_call(body, false, true);
         if call.is_none() {
             // Until its end is there, it can be either.
             return (!complete).then_some(text.len());

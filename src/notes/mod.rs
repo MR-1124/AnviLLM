@@ -18,7 +18,7 @@ mod library;
 #[cfg(test)]
 mod tests;
 
-use library::{Library, Waiting};
+use library::Library;
 
 const MOST_PIECES: usize = 4;
 
@@ -28,21 +28,28 @@ pub struct Notes {
     library: Arc<Mutex<Library>>,
     /// One reading at a time, so questions don't start another copy.
     reading: Arc<AtomicBool>,
+    /// Callbacks of reads asked for while one is running.
+    waiting: Arc<Mutex<Vec<Box<dyn FnOnce(usize) + Send>>>>,
 }
 
 impl Default for Notes {
     fn default() -> Self {
-        Self { on: false, folder: own_folder("notes"), library: Arc::default(), reading: Arc::default() }
+        Self { on: false, folder: own_folder("notes"), library: Arc::default(), reading: Arc::default(), waiting: Arc::default() }
     }
 }
 
 impl Notes {
     /// On a thread of its own. `done` gets the number of files and chats.
     fn read(&self, storage: Option<Storage>, done: impl FnOnce(usize) + Send + 'static) {
-        if self.reading.swap(true, Ordering::SeqCst) {
-            return;
+        {
+            let mut waiting = self.waiting.lock().unwrap_or_else(|poison| poison.into_inner());
+            if self.reading.load(Ordering::SeqCst) {
+                waiting.push(Box::new(done));
+                return;
+            }
+            self.reading.store(true, Ordering::SeqCst);
         }
-        let (library, folder, reading) = (self.library.clone(), self.folder.clone(), self.reading.clone());
+        let (library, folder, reading, queue) = (self.library.clone(), self.folder.clone(), self.reading.clone(), self.waiting.clone());
         std::thread::spawn(move || {
             struct Over(Arc<AtomicBool>);
             impl Drop for Over {
@@ -50,7 +57,7 @@ impl Notes {
                     self.0.store(false, Ordering::SeqCst);
                 }
             }
-            let _over = Over(reading);
+            let _over = Over(reading.clone());
             // The lock is only held while the notes are read into memory, not while a document is opened.
             let waiting = match library.lock() {
                 Ok(mut library) => {
@@ -59,18 +66,32 @@ impl Notes {
                 }
                 Err(_) => return,
             };
-            let read: Vec<(Waiting, Option<String>)> = waiting
-                .into_iter()
-                .map(|waiting| {
-                    let text = documents::read(&waiting.path, &NEVER).ok().map(|document| document.text);
-                    (waiting, text)
-                })
-                .collect();
-            if let Ok(mut library) = library.lock() {
-                for (waiting, text) in read {
-                    library.store_document(waiting, text);
+            let mut count = None;
+            for one in waiting {
+                let text = documents::read(&one.path, &NEVER).ok().map(|document| document.text);
+                match library.lock() {
+                    Ok(mut library) => {
+                        library.store_document(one, text);
+                        count = Some(library.count());
+                    }
+                    Err(_) => return,
                 }
-                done(library.count());
+            }
+            let count = match count {
+                Some(count) => count,
+                None => match library.lock() {
+                    Ok(library) => library.count(),
+                    Err(_) => return,
+                },
+            };
+            let queued = {
+                let mut waiting = queue.lock().unwrap_or_else(|poison| poison.into_inner());
+                reading.store(false, Ordering::SeqCst);
+                std::mem::take(&mut *waiting)
+            };
+            done(count);
+            for call in queued {
+                call(count);
             }
         });
     }

@@ -39,6 +39,9 @@ pub fn forget(server: &str, name: &str) {
     key::forget(&Secret { server, name });
 }
 
+/// Shorter ones, such as a port, are also parts of other words.
+const SHORTEST: usize = 8;
+
 /// Name and value of each.
 #[derive(Clone, Default)]
 pub struct Values(Vec<(String, String)>);
@@ -59,6 +62,11 @@ impl Values {
         Self(server.values.iter().filter_map(one).collect())
     }
 
+    #[cfg(test)]
+    pub(super) fn made(pairs: &[(&str, &str)]) -> Self {
+        Self(pairs.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect())
+    }
+
     pub fn check(name: &str, value: &str) -> Result<(), String> {
         Secret { server: "", name }.read(value).map(|_| ()).map_err(|problem| format!("{name}: {problem}"))
     }
@@ -67,10 +75,13 @@ impl Values {
         self.0.iter()
     }
 
+    /// Whether a value is in this text, as it would be in something that must not change.
+    pub fn appears_in(&self, text: &str) -> bool {
+        self.0.iter().any(|(_, value)| value.len() >= SHORTEST && text.contains(value.as_str()))
+    }
+
     /// A server may repeat a value in what it says. Neither the chat nor an error shows it.
     pub fn take_out_of(&self, text: String) -> String {
-        /// Shorter ones, such as a port, are also parts of other words.
-        const SHORTEST: usize = 8;
         let long = self.0.iter().filter(|(_, value)| value.len() >= SHORTEST);
         long.fold(text, |text, (name, value)| if text.contains(value) { text.replace(value, &format!("[{name}]")) } else { text })
     }

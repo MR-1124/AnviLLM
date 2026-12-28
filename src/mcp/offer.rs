@@ -39,7 +39,7 @@ fn offer(server: &Server, tool: &Listed, values: &Values) -> Option<Offer> {
 
 /// Letters that the model reads for this tool in every chat, or `None` when it can't be used.
 pub fn letters(server: &Server, tool: &Listed) -> Option<usize> {
-    offer(server, tool, &Values::default()).map(|offer| offer.letters())
+    offer(server, tool, &Values::present(server)).map(|offer| offer.letters())
 }
 
 /// Tools of servers that are on. The model hears of these and no others.

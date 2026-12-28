@@ -142,6 +142,9 @@ fn a_text_that_looks_like_json_stays_a_text() {
     let sent = slowly("mix__take", &json!({ "value": "123" }).to_string());
     let call = tools::parse(&sent, true).calls.remove(0).ok().unwrap();
     assert_eq!(serde_json::Value::from(call.values()), json!({ "value": "123" }));
+    let sent = slowly("mix__take", &json!({ "value": 42 }).to_string());
+    let call = tools::parse(&sent, true).calls.remove(0).ok().unwrap();
+    assert_eq!(serde_json::Value::from(call.values()), json!({ "value": 42 }), "a number stays a number");
     let raw = "<tool_call>\n<function=mix__take>\n<parameter=value>\n42\n</parameter>\n</function>\n</tool_call>";
     let call = tools::parse(raw, true).calls.remove(0).ok().unwrap();
     assert_eq!(serde_json::Value::from(call.values()), json!({ "value": 42 }));

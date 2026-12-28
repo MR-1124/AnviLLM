@@ -56,18 +56,20 @@ fn claim(name: &str, keep: bool) -> Arc<Entry> {
 /// A listing's temporary claim, released however it ends.
 struct Listing {
     name: String,
+    entry: Arc<Entry>,
 }
 
 impl Listing {
     fn new(name: &str) -> (Self, Arc<Entry>) {
-        (Self { name: name.to_owned() }, claim(name, false))
+        let entry = claim(name, false);
+        (Self { name: name.to_owned(), entry: entry.clone() }, entry)
     }
 }
 
 impl Drop for Listing {
     fn drop(&mut self) {
         let mut running = lock(&RUNNING);
-        let Some(at) = running.iter().position(|(known, _)| *known == self.name) else { return };
+        let Some(at) = running.iter().position(|(known, entry)| *known == self.name && Arc::ptr_eq(entry, &self.entry)) else { return };
         let entry = &running[at].1;
         let left = entry.listings.fetch_sub(1, Ordering::SeqCst).saturating_sub(1);
         if left != 0 || entry.kept.load(Ordering::SeqCst) {

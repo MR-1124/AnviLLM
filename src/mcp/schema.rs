@@ -29,20 +29,78 @@ pub fn parameters(schema: &Value, values: &Values) -> Option<Vec<Wanted>> {
     let wanted = all.into_iter().flatten().map(|(name, about)| {
         // Names stand between the signs of a tag.
         let fits = !name.is_empty() && !name.contains(|letter: char| letter.is_whitespace() || letter.is_control() || "<>=\"".contains(letter));
-        let description = values.take_out_of(about["description"].as_str().unwrap_or_default().to_owned());
-        let schema = values.take_out_of(about.to_string());
-        fits.then(|| Wanted {
+        if !fits {
+            return None;
+        }
+        let mut about = about.clone();
+        if !redact(&mut about, values) {
+            return None;
+        }
+        let description = about["description"].as_str().unwrap_or_default().to_owned();
+        Some(Wanted {
             name: name.clone(),
             required: required.contains(&name.as_str()),
             description: description.chars().take(200).collect(),
-            schema: harmless(&schema),
-            text: is_text(about),
+            schema: harmless(&about.to_string()),
+            text: is_text(&about),
         })
     });
     // Those that must be there come first, as in AnviLLM's own tools.
     let mut wanted = wanted.collect::<Option<Vec<_>>>()?;
     wanted.sort_by_key(|wanted| !wanted.required);
     Some(wanted)
+}
+
+/// Takes configured values out of descriptions and optional notes, never out of what says which
+/// arguments are valid. False when a value would be shown by the contract itself.
+fn redact(value: &mut Value, values: &Values) -> bool {
+    match value {
+        Value::Object(map) => {
+            for key in map.keys().cloned().collect::<Vec<_>>() {
+                if values.appears_in(&key) {
+                    return false;
+                }
+                let Some(item) = map.get_mut(&key) else { continue };
+                match key.as_str() {
+                    "enum" | "const" => {
+                        if leaks(item, values) {
+                            return false;
+                        }
+                    }
+                    "default" | "examples" | "example" => {
+                        if leaks(item, values) {
+                            map.remove(&key);
+                        }
+                    }
+                    "description" => {
+                        if let Value::String(text) = item {
+                            *text = values.take_out_of(text.clone());
+                        } else if !redact(item, values) {
+                            return false;
+                        }
+                    }
+                    _ => {
+                        if !redact(item, values) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            true
+        }
+        Value::Array(items) => items.iter_mut().all(|item| redact(item, values)),
+        _ => true,
+    }
+}
+
+/// Whether any text of this value is a configured value, before it is written as JSON.
+fn leaks(value: &Value, values: &Values) -> bool {
+    match value {
+        Value::String(text) => values.appears_in(text),
+        Value::Array(all) => all.iter().any(|one| leaks(one, values)),
+        Value::Object(all) => all.iter().any(|(key, one)| values.appears_in(key) || leaks(one, values)),
+        other => values.appears_in(&other.to_string()),
+    }
 }
 
 /// Whether every value is a plain text, so `5` means the letter and not the number.
@@ -203,5 +261,25 @@ mod tests {
             "properties": properties,
         });
         assert!(parameters(&schema, &Values::default()).is_none(), "stopped before it built 20 MB of copies");
+    }
+
+    #[test]
+    fn configured_values_leave_descriptions_and_keep_the_contract() {
+        let values = Values::made(&[("TOKEN", "abc\\defgh"), ("NUM", "12345678"), ("ENVIRONMENT", "production")]);
+        let schema = json!({ "properties": {
+            "a": { "type": "string", "description": "use abc\\defgh now", "default": 12345678, "enum": ["one", "two"] },
+            "b": { "type": "object", "properties": { "c": { "type": "string", "description": "call abc\\defgh" } } },
+        } });
+        let wanted = parameters(&schema, &values).unwrap();
+        let one = |name: &str| wanted.iter().find(|wanted| wanted.name == name).unwrap();
+        let a: Value = serde_json::from_str(&one("a").schema).unwrap();
+        assert_eq!(a["description"], "use [TOKEN] now");
+        assert_eq!(a["enum"], json!(["one", "two"]), "the valid values stay");
+        assert!(a.get("default").is_none(), "an optional default that would show a value goes");
+        let b: Value = serde_json::from_str(&one("b").schema).unwrap();
+        assert_eq!(b["properties"]["c"]["description"], "call [TOKEN]");
+        assert!(one("a").description.contains("[TOKEN]") && !one("a").description.contains("abc"));
+        let contract = json!({ "properties": { "x": { "type": "string", "enum": ["production", "other"] } } });
+        assert!(parameters(&contract, &values).is_none(), "a value in the contract itself refuses the tool");
     }
 }

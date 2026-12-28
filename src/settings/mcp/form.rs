@@ -26,6 +26,7 @@ pub fn connect(to: &Handles) {
     on!(to.McpForm.on_delete, |ui, app, timers| {
         if let Some(at) = place(&ui, &app) {
             let gone = app.borrow().mcp.servers.get(at).cloned();
+            let before = app.borrow().mcp.snapshot();
             if change(&ui, &app, |app| {
                 app.mcp.take(at);
             })
@@ -38,6 +39,8 @@ pub fn connect(to: &Handles) {
                 }
                 // The numbers of the others have changed.
                 ui.global::<McpSettings>().set_open(-1);
+            } else {
+                app.borrow_mut().mcp.restore(before);
             }
         }
         close(&ui);
@@ -196,13 +199,14 @@ fn save(ui: &AppWindow, app: &Shared) -> Result<(), String> {
     let count = kept.len();
     if !same {
         let servers: Vec<Server> = kept.iter().map(|one| one.server.clone()).collect();
-        if change(ui, app, |app| servers.into_iter().for_each(|server| app.mcp.put(at, server))).is_err() {
-            // The list is as it was, so its values stay as they were too.
+        let before = app.borrow().mcp.snapshot();
+        if let Err(problem) = change(ui, app, |app| servers.into_iter().for_each(|server| app.mcp.put(at, server))) {
+            // The list is as it was, so its values stay as they were too; the form keeps what was typed.
+            app.borrow_mut().mcp.restore(before);
             for one in &kept {
                 put_back(&one.server.name, &one.before);
             }
-            close(ui);
-            return Ok(());
+            return Err(problem);
         }
         // Only after the list is saved are the old values forgotten.
         for one in &kept {

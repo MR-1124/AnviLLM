@@ -10,19 +10,41 @@ use crate::storage::new_id;
 /// beside it is a new one, so nothing of the user's is hit.
 pub fn whole(file: &Path, bytes: &[u8]) -> io::Result<()> {
     let beside = file.with_file_name(format!("anvillm-{}.tmp", new_id()));
-    // A saved chat is private from the moment the bytes are written.
-    let keep = fs::metadata(file).ok().map(|info| info.permissions());
-    let mut out = create_private(&beside)?;
-    if let Some(permissions) = keep {
-        fs::set_permissions(&beside, permissions)?;
-    }
-    let written = out.write_all(bytes).and_then(|()| out.sync_all());
-    drop(out);
-    let done = written.and_then(|()| fs::rename(&beside, file));
+    let done = write_then_swap(file, &beside, bytes);
     if done.is_err() {
         let _ = fs::remove_file(&beside);
     }
     done
+}
+
+fn write_then_swap(file: &Path, beside: &Path, bytes: &[u8]) -> io::Result<()> {
+    // A saved chat is private from the moment the bytes are written.
+    let keep = fs::metadata(file).ok();
+    let mut out = create_private(beside)?;
+    out.write_all(bytes)?;
+    out.sync_all()?;
+    drop(out);
+    if let Some(info) = keep.as_ref() {
+        preserve(beside, info)?;
+    }
+    fs::rename(beside, file)
+}
+
+/// What the replaced file had, when another group can't be given the same access.
+fn preserve(path: &Path, info: &fs::Metadata) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let mode = info.permissions().mode();
+        let group = fs::metadata(path)?.gid();
+        if mode & 0o070 != 0 && info.gid() != group {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "The file replaced belongs to another group, so its access could not be kept",
+            ));
+        }
+    }
+    fs::set_permissions(path, info.permissions())
 }
 
 /// New files are only for their owner. Windows has no such bits.
@@ -49,7 +71,7 @@ mod tests {
         fs::create_dir_all(&folder).unwrap();
         let file = folder.join("chat.md");
         whole(&file, b"one").unwrap();
-        assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o077, 0, "no group or others may read it");
         fs::set_permissions(&file, fs::Permissions::from_mode(0o640)).unwrap();
         whole(&file, b"two").unwrap();
         assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o640, "keeps the file's mode");

@@ -23,7 +23,7 @@ fn is_meant(fence: &Fence, mut text: &str) -> bool {
         if !start.starts_with(FUNCTION) && !FUNCTION.starts_with(start) {
             return false;
         }
-        let (call, end) = read_call(body, false);
+        let (call, end, _) = read_call(body, false, true);
         text = &body[end..];
         if call.is_none() {
             return true;
