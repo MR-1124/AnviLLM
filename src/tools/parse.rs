@@ -15,17 +15,15 @@
 //!
 //! A call that can't be used becomes a [`Broken`], which tells the model what to change.
 
-use super::behind_fence::call_behind;
 use super::call::words;
 use super::catalog::{self, Kind, REACT, RUN_COMMAND};
 use super::opening::offered;
-use super::quoted::end_of_example;
 use super::unreadable::unreadable;
 use super::value::value_end;
 use super::Call;
-use crate::fence::Fence;
 
 mod cache;
+mod find;
 pub(super) use cache::read_call;
 
 pub(super) const OPEN: &str = "<tool_call>";
@@ -56,7 +54,7 @@ pub fn parse(source: &str, complete: bool) -> Reply {
     cache::clear();
     let mut reply = Reply::default();
     let mut rest = source;
-    while let Some((at, bare)) = find_open(rest, complete) {
+    while let Some((at, bare)) = find::find_open(rest, complete) {
         reply.text.push_str(rest[..at].trim_end());
         if bare {
             match complete {
@@ -89,60 +87,6 @@ pub fn parse(source: &str, complete: bool) -> Reply {
         }
     }
     reply
-}
-
-/// The next call that is not an example inside a code block, and whether it is a bare one.
-fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
-    let mut at = 0;
-    // The block of code that is open, and where its text begins.
-    let mut code: Option<(Fence, usize)> = None;
-    let mut paragraph = 0;
-    while let Some(line) = text[at..].split_inclusive('\n').next() {
-        let in_block = code.is_some();
-        if let Some((fence, _)) = &code {
-            if let Some(found) = call_behind(fence, line, &text[at..]) {
-                return Some((at + found, false));
-            }
-            if fence.closes(line) {
-                code = None;
-            }
-        } else if Fence::indented(line) { at += line.len(); if line.trim().is_empty() { paragraph = at; } continue; } else if let Some((fence, _)) = Fence::opens(line) {
-            code = Some((fence, at + line.len()));
-        } else {
-            if let Some(found) = line.find(OPEN) {
-                if let Some(end) = end_of_example(text, paragraph, at + found, complete) {
-                    (at, paragraph) = (end, end);
-                    continue;
-                }
-                // `<tool_call>` in backticks is only talk about calls.
-                if !line[..found].ends_with('`') {
-                    return Some((at + found, false));
-                }
-            } else if starts_bare_call(line) && ends_with_calls(&text[at..], complete) {
-                return Some((at, true));
-            }
-        }
-        at += line.len();
-        if in_block || code.is_some() || line.trim().is_empty() {
-            paragraph = at;
-        }
-    }
-    // Models forget to end a block of code. Calls at the very end of the reply are still meant.
-    let (_, from) = code.filter(|_| complete)?;
-    let found = text[from..].match_indices(OPEN).map(|(at, _)| from + at);
-    let mut found = found.filter(|&at| text[..at].ends_with('\n') && only_calls(&text[at..]));
-    found.next().map(|at| (at, false))
-}
-
-/// Whole calls and nothing else.
-fn only_calls(mut text: &str) -> bool {
-    while let Some(body) = text.trim_start().strip_prefix(OPEN) {
-        match read_call(body, false, true) {
-            (Some(Ok(_)), end, _) => text = &body[end..],
-            _ => return false,
-        }
-    }
-    text.trim().is_empty()
 }
 
 pub(super) fn starts_bare_call(line: &str) -> bool {

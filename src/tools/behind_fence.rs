@@ -7,17 +7,20 @@
 //! Markdown doesn't end the block there, but the call is meant.
 
 use super::parse::{read_call, FUNCTION, OPEN};
-use crate::fence::Fence;
+use crate::fence::{unindented, Fence};
 
 /// Where the call begins on this line, when `fence` is open and ends right before it. `text` is
 /// everything from the line on.
-pub(super) fn call_behind(fence: &Fence, line: &str, text: &str) -> Option<usize> {
-    let at = line.find(OPEN).filter(|&at| fence.closes(&line[..at]))?;
-    is_meant(fence, &text[at..]).then_some(at)
+pub(super) fn call_behind(fence: &Fence, line: &str, text: &str, indent: usize) -> Option<usize> {
+    let shifted = unindented(line, indent);
+    let prefix = line.len() - shifted.len();
+    let at = shifted.find(OPEN).filter(|&at| fence.closes(&shifted[..at]))?;
+    let absolute = prefix + at;
+    is_meant(fence, &text[absolute..], indent).then_some(absolute)
 }
 
 /// Not an example: the block doesn't go on to a closing fence after the calls.
-fn is_meant(fence: &Fence, mut text: &str) -> bool {
+fn is_meant(fence: &Fence, mut text: &str, indent: usize) -> bool {
     while let Some(body) = text.trim_start().strip_prefix(OPEN) {
         let start = body.trim_start();
         if !start.starts_with(FUNCTION) && !FUNCTION.starts_with(start) {
@@ -29,7 +32,7 @@ fn is_meant(fence: &Fence, mut text: &str) -> bool {
             return true;
         }
     }
-    !text.lines().any(|line| fence.closes(line))
+    !text.lines().any(|line| fence.closes(unindented(line, indent)))
 }
 
 #[cfg(test)]
@@ -68,6 +71,15 @@ mod tests {
             assert!(reply.calls.is_empty(), "{quoted}");
             assert_eq!(reply.text, quoted);
         }
+    }
+
+    #[test]
+    fn a_list_relative_fence_stays_text() {
+        let example = "- Example:\n\n    ~~~xml\n  <tool_call><function=run_command><parameter=argv>[\"echo\",\"example\"]</parameter></function></tool_call>\n    ~~~\n";
+        let reply = parse(&format!("{example}\n{READ}"), true);
+        assert_eq!(reply.calls.len(), 1, "the real call after the example counts");
+        assert!(reply.calls[0].is_ok());
+        assert_eq!(reply.text.trim_end(), example.trim_end());
     }
 
     #[test]

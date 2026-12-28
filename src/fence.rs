@@ -40,6 +40,16 @@ impl Fence {
     }
 }
 
+/// Four spaces or a tab at the start make a line an indented block of code.
+pub fn unindented(line: &str, indent: usize) -> &str {
+    let spaces = line.bytes().take_while(|&byte| byte == b' ').count();
+    if spaces >= indent {
+        &line[indent..]
+    } else {
+        line
+    }
+}
+
 /// A fence may stand at most three spaces in; more makes it an indented block of code.
 fn too_indented(line: &str) -> bool {
     let spaces = line.bytes().take_while(|&byte| byte == b' ').count();
