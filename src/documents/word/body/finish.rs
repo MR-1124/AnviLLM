@@ -54,10 +54,12 @@ impl Body<'_> {
                 }
                 'f' => {
                     let Some(frame) = self.frames.pop() else { continue };
-                    let texts: Vec<_> = frame.paragraphs.into_iter().map(|(_, _, text)| text).collect();
                     match (frame.cell, self.tables.last_mut()) {
-                        (true, Some(table)) => table.cell(&texts, frame.span),
-                        _ => self.frame().paragraphs.extend(texts.into_iter().map(|text| (String::new(), false, text))),
+                        (true, Some(table)) => {
+                            let texts: Vec<_> = frame.paragraphs.into_iter().map(|(_, _, text)| text).collect();
+                            table.cell(&texts, frame.span);
+                        }
+                        _ => self.frame().paragraphs.extend(frame.paragraphs),
                     }
                 }
                 _ => {}

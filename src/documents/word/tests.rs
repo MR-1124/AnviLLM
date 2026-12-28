@@ -114,6 +114,16 @@ fn unpacking_stops_at_the_limit() {
 }
 
 #[test]
+fn a_table_in_an_open_text_box_stays_whole() {
+    let cell = |text: &str| format!("<w:tc>{}</w:tc>", p("", text));
+    let row = |left: &str, right: &str| format!("<w:tr>{}{}</w:tr>", cell(left), cell(right));
+    let table = format!("<w:tbl>{}{}</w:tbl>", row("Name", "Price"), row("1", "2"));
+    let body = format!("<w:p><w:r><w:drawing><w:txbxContent>{table}<");
+    let text = read(&document(&body)).unwrap().text;
+    assert!(text.contains("| Name | Price |\n|---|---|\n| 1 | 2 |\n\n"), "{text}");
+}
+
+#[test]
 fn an_unused_cut_note_does_not_mark_the_document_cut() {
     let cell = "<w:tc><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc>";
     let row = format!("<w:tbl><w:tr>{}</w:tr></w:tbl>", cell.repeat(201));
