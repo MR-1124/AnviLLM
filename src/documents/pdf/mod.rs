@@ -49,6 +49,9 @@ pub fn read(bytes: Vec<u8>) -> Result<Document, String> {
         text.push_str("\n\n");
     }
     let (letters, unknown) = (reader.letters, reader.unknown);
+    if letters == 0 && reader.cut {
+        return Err("it is too deeply nested or too large to read here, and no text was reached. Save the pages you need as a smaller file".to_owned());
+    }
     if letters == 0 {
         return Err("it has no text, only pictures of pages, as from a scanner. Add the pages you need as pictures instead".to_owned());
     }
