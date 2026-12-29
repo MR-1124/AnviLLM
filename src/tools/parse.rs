@@ -54,7 +54,8 @@ pub fn parse(source: &str, complete: bool) -> Reply {
     cache::clear();
     let mut reply = Reply::default();
     let mut rest = source;
-    while let Some((at, bare)) = find::find_open(rest, complete) {
+    let mut list: Option<usize> = None;
+    while let Some((at, bare)) = find::find_open(rest, complete, &mut list) {
         reply.text.push_str(rest[..at].trim_end());
         if bare {
             match complete {

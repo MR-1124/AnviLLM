@@ -5,12 +5,11 @@ use super::super::quoted::end_of_example;
 use super::{ends_with_calls, read_call, starts_bare_call, OPEN};
 use crate::fence::{unindented, Fence};
 
-pub(super) fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
+pub(super) fn find_open(text: &str, complete: bool, list: &mut Option<usize>) -> Option<(usize, bool)> {
     let mut at = 0;
     // The block of code that is open, where its text begins, and the list indent it lives under.
     let mut code: Option<(Fence, usize, usize)> = None;
     let mut paragraph = 0;
-    let mut list: Option<usize> = None;
     while let Some(line) = text[at..].split_inclusive('\n').next() {
         let in_block = code.is_some();
         let trimmed = line.trim();
@@ -23,16 +22,16 @@ pub(super) fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
                 code = None;
             }
         } else {
-            if !trimmed.is_empty() && list.is_some_and(|base| spaces < base) {
-                list = None;
+            if !trimmed.is_empty() && (*list).is_some_and(|base| spaces < base) {
+                *list = None;
             }
-            let relative = match list {
+            let relative = match *list {
                 Some(base) if spaces >= base => &line[base..],
                 _ => line,
             };
-            let nested = list.filter(|&base| spaces >= base).and_then(|base| list_indent(relative).map(|indent| base + indent));
+            let nested = (*list).filter(|&base| spaces >= base).and_then(|base| list_indent(relative).map(|indent| base + indent));
             if let Some((fence, _)) = Fence::opens(relative) {
-                code = Some((fence, at + line.len(), list.unwrap_or(0)));
+                code = Some((fence, at + line.len(), (*list).unwrap_or(0)));
             } else if nested.is_none() && Fence::indented(line) {
                 at += line.len();
                 if trimmed.is_empty() {
@@ -41,7 +40,7 @@ pub(super) fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
                 continue;
             } else {
                 if let Some(indent) = nested.or_else(|| list_indent(line)) {
-                    list = Some(indent);
+                    *list = Some(indent);
                 }
                 if let Some(found) = line.find(OPEN) {
                     if let Some(end) = end_of_example(text, paragraph, at + found, complete) {

@@ -99,6 +99,15 @@ mod tests {
     }
 
     #[test]
+    fn a_list_context_survives_a_previous_call() {
+        let text = "- Example:\n  <tool_call><function=read_file><parameter=path>a.rs</parameter></function></tool_call>\n\n    ~~~xml\n  <tool_call><function=run_command><parameter=argv>[\"echo\",\"example\"]</parameter></function></tool_call>\n    ~~~\n";
+        let reply = parse(text, true);
+        assert_eq!(reply.calls.len(), 1, "only the real read_file call counts");
+        assert!(reply.calls[0].is_ok());
+        assert!(reply.text.contains("~~~xml") && reply.text.contains("[\"echo\",\"example\"]"), "the example stays text: {}", reply.text);
+    }
+
+    #[test]
     fn it_never_shows_as_text_while_it_is_written() {
         let source = format!("```\ncode\n```{READ}");
         for (end, _) in source.char_indices() {
