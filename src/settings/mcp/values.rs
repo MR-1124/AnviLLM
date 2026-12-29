@@ -8,7 +8,8 @@ use super::form::{Values, SAVED};
 #[derive(Debug)]
 pub(super) struct Kept {
     pub(super) server: Server,
-    /// Each value that was written, and what the store had before.
+    /// Each value that was written, and what the store had before. `None` only when the store
+    /// confirmed there was no value.
     pub(super) before: Vec<(String, Option<String>)>,
     /// The old configuration's values that go once the list is saved.
     pub(super) forget: Vec<(String, String)>,
@@ -67,7 +68,7 @@ pub(super) fn keep_values(mut server: Server, values: &Values, old: Option<&Serv
     if let Some(old) = old.filter(|old| old.starts_like(&server)) {
         server.tools.clone_from(&old.tools);
     }
-    let before: Vec<(String, Option<String>)> = writes.iter().map(|(name, _)| (name.clone(), secrets::load(&server.name, name))).collect();
+    let before = backup(&server.name, &writes)?;
     for (at, (name, value)) in writes.iter().enumerate() {
         if let Err(problem) = secrets::save(&server.name, name, value) {
             put_back(&server.name, &before[..at]);
@@ -79,4 +80,37 @@ pub(super) fn keep_values(mut server: Server, values: &Values, old: Option<&Serv
         .flat_map(|old| old.values.iter().filter(|name| old.name != server.name || !server.values.contains(name)).map(move |name| (old.name.clone(), name.clone())))
         .collect();
     Ok(Kept { server, before, forget })
+}
+
+/// Reads what each value was before, and stops before any write if one cannot be read.
+fn backup(server: &str, writes: &[(String, String)]) -> Result<Vec<(String, Option<String>)>, String> {
+    backup_with(server, writes, secrets::try_load)
+}
+
+fn backup_with(server: &str, writes: &[(String, String)], mut read: impl FnMut(&str, &str) -> Result<Option<String>, String>) -> Result<Vec<(String, Option<String>)>, String> {
+    writes.iter().map(|(name, _)| read(server, name).map(|old| (name.clone(), old))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_backup_read_stops_before_any_write() {
+        let writes = vec![("TOKEN".to_owned(), "new".to_owned())];
+        let mut reads = Vec::new();
+        let result = backup_with("srv", &writes, |_, name| {
+            reads.push(name.to_owned());
+            Err("the keyring is locked".to_owned())
+        });
+        assert!(result.unwrap_err().contains("locked"));
+        assert_eq!(reads, ["TOKEN"]);
+    }
+
+    #[test]
+    fn a_backup_keeps_a_value_and_a_confirmed_absence_apart() {
+        let writes = vec![("TOKEN".to_owned(), "new".to_owned()), ("OTHER".to_owned(), "new".to_owned())];
+        let before = backup_with("srv", &writes, |_, name| if name == "TOKEN" { Ok(Some("old".to_owned())) } else { Ok(None) }).unwrap();
+        assert_eq!(before, vec![("TOKEN".to_owned(), Some("old".to_owned())), ("OTHER".to_owned(), None)]);
+    }
 }

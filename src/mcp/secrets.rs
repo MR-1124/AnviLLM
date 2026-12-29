@@ -35,6 +35,13 @@ pub fn load(server: &str, name: &str) -> Option<String> {
     key::load(&Secret { server, name }).map(|key| key.value().to_owned())
 }
 
+/// Reads the value and says why when the store could not be read.
+pub fn try_load(server: &str, name: &str) -> Result<Option<String>, String> {
+    key::try_load(&Secret { server, name })
+        .map(|key| key.map(|key| key.value().to_owned()))
+        .map_err(|problem| format!("The value of {name} could not be read: {problem}"))
+}
+
 pub fn forget(server: &str, name: &str) {
     key::forget(&Secret { server, name });
 }

@@ -92,7 +92,8 @@ impl Keyring {
             return Ok(None);
         };
         let (_, _, bytes, _): Secret = self.at(item, "org.freedesktop.Secret.Item")?.call::<_, _, (Secret,)>("GetSecret", &(self.session()?,))?.0;
-        Ok(std::str::from_utf8(&bytes).ok().and_then(|text| owner.read(text).ok()))
+        let text = std::str::from_utf8(&bytes).map_err(|_| Trouble::Broken)?;
+        owner.read(text).map(Some).map_err(|_| Trouble::Broken)
     }
 
     pub fn save(&self, owner: &dyn Owner, key: &Key) -> Outcome<()> {

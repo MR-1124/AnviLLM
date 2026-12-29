@@ -47,8 +47,20 @@ pub fn save(owner: &dyn Owner, key: &Key) -> Result<(), String> {
 
 /// May ask the user to unlock the keyring, and waits for that.
 pub fn load(owner: &dyn Owner) -> Option<Key> {
+    try_load(owner).ok().flatten()
+}
+
+/// Reads the key and says why when the store could not be read.
+pub fn try_load(owner: &dyn Owner) -> Result<Option<Key>, String> {
     let kept = here().get(&name(owner)).cloned();
-    kept.or_else(|| Keyring::load(&keyring()?, owner).ok()?)
+    if kept.is_some() {
+        return Ok(kept);
+    }
+    let Some(keyring) = keyring() else { return Ok(None) };
+    keyring.load(owner).map_err(|trouble| match trouble {
+        Trouble::Locked => "the keyring is locked".to_owned(),
+        Trouble::Broken => "the keyring did not read the key".to_owned(),
+    })
 }
 
 /// Never asks the user anything.
