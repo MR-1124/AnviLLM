@@ -15,9 +15,6 @@ pub(super) fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
         let in_block = code.is_some();
         let trimmed = line.trim();
         let spaces = line.bytes().take_while(|&byte| byte == b' ').count();
-        if !trimmed.is_empty() && list.is_some_and(|base| spaces < base) {
-            list = None;
-        }
         if let Some((fence, _, base)) = &code {
             if let Some(found) = call_behind(fence, line, &text[at..], *base) {
                 return Some((at + found, false));
@@ -26,6 +23,9 @@ pub(super) fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
                 code = None;
             }
         } else {
+            if !trimmed.is_empty() && list.is_some_and(|base| spaces < base) {
+                list = None;
+            }
             let relative = match list {
                 Some(base) if spaces >= base => &line[base..],
                 _ => line,
