@@ -72,14 +72,12 @@ impl Numbers {
                     let text = value().into_owned();
                     if let Some(level) = pattern.as_ref().and_then(|id| numbers.patterns.get_mut(id)).and_then(|levels| levels.get_mut(at)) {
                         set(level, name, &text);
-                    } else if let Some(id) = list.clone() {
-                        let base = numbers.lists.get(&id).and_then(|list| numbers.patterns.get(&list.pattern)).and_then(|levels| levels.get(at)).cloned();
-                        if let Some(list) = numbers.lists.get_mut(&id) {
+                    } else if let Some(id) = list.as_ref() {
+                        if let Some(list) = numbers.lists.get_mut(id) {
                             if name == "start" {
                                 list.own = true;
                             }
-                            let level = list.levels.entry(at).or_insert_with(|| base.unwrap_or_default());
-                            set(level, name, &text);
+                            set(list.levels.entry(at).or_default(), name, &text);
                         }
                     }
                 }
@@ -171,4 +169,29 @@ fn roman(count: u32) -> String {
         }
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn numbering(override_xml: &str) -> String {
+        format!(
+            r#"<w:numbering><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="upperRoman"/><w:lvlText w:val="label-%1"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/><w:lvlOverride w:ilvl="0"><w:lvl w:ilvl="0">{override_xml}</w:lvl></w:lvlOverride></w:num></w:numbering>"#
+        )
+    }
+
+    #[test]
+    fn a_list_override_keeps_only_the_fields_it_changes() {
+        let numbers = Numbers::read(&numbering(r#"<w:numFmt w:val="decimal"/>"#));
+        let level = numbers.lists["1"].levels.get(&0).unwrap();
+        assert_eq!(level.format, "decimal");
+        assert!(level.text.is_empty() && level.start == 0 && level.restart.is_none(), "inherited fields are not copied");
+    }
+
+    #[test]
+    fn a_list_override_uses_the_inherited_label() {
+        let mut numbers = Numbers::read(&numbering(r#"<w:numFmt w:val="decimal"/>"#));
+        assert_eq!(numbers.next("1", 0).as_deref(), Some("label-1"));
+    }
 }
