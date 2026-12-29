@@ -82,8 +82,35 @@ impl Values {
 
     /// A server may repeat a value in what it says. Neither the chat nor an error shows it.
     pub fn take_out_of(&self, text: String) -> String {
-        let long = self.0.iter().filter(|(_, value)| value.len() >= SHORTEST);
-        long.fold(text, |text, (name, value)| if text.contains(value) { text.replace(value, &format!("[{name}]")) } else { text })
+        let long: Vec<(&str, &str)> = self.0.iter().filter(|(_, value)| value.len() >= SHORTEST).map(|(name, value)| (name.as_str(), value.as_str())).collect();
+        if long.is_empty() {
+            return text;
+        }
+        let mut out = String::with_capacity(text.len());
+        let mut at = 0;
+        while at < text.len() {
+            let rest = &text[at..];
+            let mut found: Option<(&str, &str)> = None;
+            for &(name, value) in &long {
+                if rest.starts_with(value) && found.is_none_or(|(_, old)| value.len() > old.len()) {
+                    found = Some((name, value));
+                }
+            }
+            match found {
+                Some((name, value)) => {
+                    out.push('[');
+                    out.push_str(name);
+                    out.push(']');
+                    at += value.len();
+                }
+                None => {
+                    let letter = rest.chars().next().unwrap();
+                    out.push(letter);
+                    at += letter.len_utf8();
+                }
+            }
+        }
+        out
     }
 }
 
@@ -103,5 +130,25 @@ mod tests {
         assert!(save("secrets-test", "TOKEN", "two\nlines").is_err());
         forget("secrets-test", "TOKEN");
         assert!(load("secrets-test", "TOKEN").is_none());
+    }
+
+    #[test]
+    fn a_replacement_is_not_replaced_again() {
+        let values = Values::made(&[("MASKEDWORD", "secretword"), ("BRACKET", "[MASKEDWORD]")]);
+        assert_eq!(values.take_out_of("secretword".to_owned()), "[MASKEDWORD]");
+    }
+
+    #[test]
+    fn repeated_values_are_taken_out_once() {
+        let values = Values::made(&[("TOKENKEY_TOKENKEY_0", "TOKENKEY"), ("TOKENKEY_TOKENKEY_1", "TOKENKEY")]);
+        let out = values.take_out_of("TOKENKEY".to_owned());
+        assert_eq!(out, "[TOKENKEY_TOKENKEY_0]");
+        assert!(out.len() < 100, "the marker is not rescanned: {}", out.len());
+    }
+
+    #[test]
+    fn the_longest_configured_value_wins() {
+        let values = Values::made(&[("SHORT", "abcdefgh"), ("LONG", "abcdefghij")]);
+        assert_eq!(values.take_out_of("abcdefghij".to_owned()), "[LONG]");
     }
 }
