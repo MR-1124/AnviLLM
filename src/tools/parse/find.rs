@@ -30,16 +30,17 @@ pub(super) fn find_open(text: &str, complete: bool) -> Option<(usize, bool)> {
                 Some(base) if spaces >= base => &line[base..],
                 _ => line,
             };
+            let nested = list.filter(|&base| spaces >= base).and_then(|base| list_indent(relative).map(|indent| base + indent));
             if let Some((fence, _)) = Fence::opens(relative) {
                 code = Some((fence, at + line.len(), list.unwrap_or(0)));
-            } else if Fence::indented(line) {
+            } else if nested.is_none() && Fence::indented(line) {
                 at += line.len();
                 if trimmed.is_empty() {
                     paragraph = at;
                 }
                 continue;
             } else {
-                if let Some(indent) = list_indent(line) {
+                if let Some(indent) = nested.or_else(|| list_indent(line)) {
                     list = Some(indent);
                 }
                 if let Some(found) = line.find(OPEN) {

@@ -91,6 +91,14 @@ mod tests {
     }
 
     #[test]
+    fn a_nested_list_marker_keeps_its_own_indent() {
+        let example = "- Example:\n    - Nested:\n\n        ~~~xml\n  <tool_call><function=run_command><parameter=argv>[\"echo\",\"example\"]</parameter></function></tool_call>\n        ~~~\n";
+        let reply = parse(example, true);
+        assert!(reply.calls.is_empty(), "the nested list example stays text");
+        assert_eq!(reply.text, example);
+    }
+
+    #[test]
     fn it_never_shows_as_text_while_it_is_written() {
         let source = format!("```\ncode\n```{READ}");
         for (end, _) in source.char_indices() {
