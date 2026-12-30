@@ -55,6 +55,10 @@ fn a_new_file_goes_away_and_comes_back() {
     let mut project = project(&[]);
     let mut undo = write_file(&mut project, "new/a.txt", "hello");
     assert!(undo.made_it());
+    assert!(std::fs::read_dir(copies(&project))
+        .unwrap()
+        .next()
+        .is_none());
     flip(&project, &mut undo).unwrap();
     assert!(!project.folder.join("new/a.txt").exists());
     // As after a restart.

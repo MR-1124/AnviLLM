@@ -65,6 +65,20 @@ fn a_saved_edit_without_an_undo_copy_says_so_even_after_reopening_the_chat() {
 }
 
 #[test]
+fn a_new_file_is_saved_with_a_warning_when_copy_storage_is_blocked() {
+    let mut project = Project::new(&[]);
+    let blocked = project.around.join("blocked");
+    std::fs::write(&blocked, "a file instead of a directory").unwrap();
+    project.runner.copies = Some(blocked);
+    let saved = project.run("write_file", &[("path", "new.txt"), ("content", "text")]);
+    assert!(saved.worked && !saved.changes.is_empty());
+    assert_eq!(project.read("new.txt"), "text\n");
+    assert!(saved.undo_copy_failed && saved.undo.is_none());
+    assert!(saved.for_model.starts_with("Saved new.txt"));
+    assert!(saved.for_model.contains("can't be undone"));
+}
+
+#[test]
 fn only_the_part_that_saves_the_file_can_warn_about_undo() {
     let mut project = Project::new(&[]);
     let part = |which| [("path", "a.txt"), ("content", "one"), ("part", which)];
